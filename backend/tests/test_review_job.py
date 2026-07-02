@@ -241,14 +241,14 @@ def test_run_review_marks_failed_after_final_retry() -> None:
     mock_self.retry.side_effect = MaxRetriesExceededError()
     mark_failed = AsyncMock()
 
-    def fake_run_db(coro):
+    def fake_run_worker_async(coro):
         if coro.cr_code.co_name == "dispatch_review_job":
             coro.close()
             raise RuntimeError("boom")
         return asyncio.run(coro)
 
     with (
-        patch("app.jobs.review.run_db", side_effect=fake_run_db),
+        patch("app.jobs.review.run_worker_async", side_effect=fake_run_worker_async),
         patch("app.jobs.review._mark_review_failed", mark_failed),
     ):
         with pytest.raises(MaxRetriesExceededError):

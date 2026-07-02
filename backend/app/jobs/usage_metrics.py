@@ -3,8 +3,8 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 
-from app.database import run_db_fn
-from app.jobs.celery_app import celery_app
+from app.database import run_with_connection
+from app.jobs.celery_app import celery_app, run_worker_async
 from app.services.usage_metrics import compute_usage_metrics
 
 logger = logging.getLogger(__name__)
@@ -17,14 +17,16 @@ def recompute_usage_metrics(
     window_end_iso: str | None = None,
 ) -> dict[str, object]:
     try:
-        result = run_db_fn(
-            compute_usage_metrics,
-            window_days=window_days or 30,
-            window_end=(
-                datetime.fromisoformat(window_end_iso).astimezone(UTC)
-                if window_end_iso
-                else None
-            ),
+        result = run_worker_async(
+            run_with_connection(
+                compute_usage_metrics,
+                window_days=window_days or 30,
+                window_end=(
+                    datetime.fromisoformat(window_end_iso).astimezone(UTC)
+                    if window_end_iso
+                    else None
+                ),
+            )
         )
         return {
             "job_run_id": str(result.job_run_id),

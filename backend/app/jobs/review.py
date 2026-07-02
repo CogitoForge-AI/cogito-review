@@ -3,8 +3,8 @@ from uuid import UUID
 
 from celery.exceptions import MaxRetriesExceededError
 
-from app.database import run_db, run_with_connection
-from app.jobs.celery_app import celery_app
+from app.database import run_with_connection
+from app.jobs.celery_app import celery_app, run_worker_async
 from app.repositories.reviews import ReviewRepository
 from app.services.review_runner import dispatch_review_job
 
@@ -32,7 +32,7 @@ async def _update_review_failed(conn, review_id: UUID, error_message: str) -> No
 @celery_app.task(bind=True, max_retries=2, name="review.run")
 def run_review(self, review_id: str) -> None:
     try:
-        waits = run_db(dispatch_review_job(review_id))
+        waits = run_worker_async(dispatch_review_job(review_id))
         if not waits:
             logger.info(
                 "Review %s submitted asynchronously; completion via callback",
@@ -44,5 +44,5 @@ def run_review(self, review_id: str) -> None:
             raise self.retry(exc=exc, countdown=30) from exc
         except MaxRetriesExceededError:
             message = str(exc) or "Review dispatch failed"
-            run_db(_mark_review_failed(review_id, message))
+            run_worker_async(_mark_review_failed(review_id, message))
             raise

@@ -1,4 +1,3 @@
-import asyncio
 from collections.abc import Coroutine
 from contextlib import asynccontextmanager
 from typing import Any, TypeVar
@@ -54,11 +53,3 @@ async def with_connection(
 async def run_with_connection(fn: Any, *args: Any, **kwargs: Any) -> Any:
     async with acquire_connection() as conn:
         return await fn(conn, *args, **kwargs)
-
-
-def run_db(coro: Coroutine[Any, Any, T]) -> T:
-    return asyncio.run(coro)
-
-
-def run_db_fn(fn: Any, *args: Any, **kwargs: Any) -> Any:
-    return asyncio.run(run_with_connection(fn, *args, **kwargs))
