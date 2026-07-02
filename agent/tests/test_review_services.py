@@ -290,7 +290,8 @@ def test_format_summary_comment_adds_feedback_footer() -> None:
 
     assert "No issues found. LGTM!" in body
     assert "Reply with one of:" in body
-    assert "`Applied`" in body
+    assert "`Helpful`" in body
+    assert "`Not Helpful`" in body
 
 
 @pytest.mark.asyncio

@@ -430,5 +430,5 @@ async def test_gitlab_webhook_ignores_merge(client: AsyncClient) -> None:
         )
 
     assert response.status_code == 202
-    assert response.json()["detail"] == "event ignored"
+    assert response.json()["detail"] == "analytics event recorded"
     run_review.delay.assert_not_called()

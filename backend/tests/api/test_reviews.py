@@ -377,7 +377,9 @@ async def test_get_reviews_analytics_snapshot(client: AsyncClient) -> None:
         computed_at=now,
     )
     analytics_repo = AsyncMock()
-    analytics_repo.list_latest_metric_rows = AsyncMock(return_value=[metric_row])
+    analytics_repo.list_latest_metric_rows_for_providers = AsyncMock(
+        return_value=[metric_row]
+    )
 
     with patch(
         "app.api.v1.reviews.ReviewAnalyticsRepository",
@@ -435,7 +437,7 @@ async def test_get_reviews_analytics_team_scope_filters_rows(
         computed_at=now,
     )
     analytics_repo = AsyncMock()
-    analytics_repo.list_latest_metric_rows = AsyncMock(
+    analytics_repo.list_latest_metric_rows_for_providers = AsyncMock(
         return_value=[team_metric, repo_metric]
     )
 
@@ -477,7 +479,9 @@ async def test_get_reviews_analytics_repo_scope_returns_empty_snapshot(
         computed_at=now,
     )
     analytics_repo = AsyncMock()
-    analytics_repo.list_latest_metric_rows = AsyncMock(return_value=[team_metric])
+    analytics_repo.list_latest_metric_rows_for_providers = AsyncMock(
+        return_value=[team_metric]
+    )
 
     with patch(
         "app.api.v1.reviews.ReviewAnalyticsRepository",
@@ -519,11 +523,21 @@ async def test_get_reviews_analytics_history_returns_points_for_scope(
         computed_at=now,
     )
     analytics_repo = AsyncMock()
-    analytics_repo.list_metric_history = AsyncMock(return_value=[history_row])
+    analytics_repo.list_metric_history_for_providers = AsyncMock(
+        return_value=[history_row]
+    )
+    mock_integration_repo = MagicMock()
+    mock_integration_repo.get = AsyncMock(return_value=MagicMock(enabled=True))
 
-    with patch(
-        "app.api.v1.reviews.ReviewAnalyticsRepository",
-        return_value=analytics_repo,
+    with (
+        patch(
+            "app.api.v1.reviews.ReviewAnalyticsRepository",
+            return_value=analytics_repo,
+        ),
+        patch(
+            "app.api.v1.reviews.RepoIntegrationRepository",
+            return_value=mock_integration_repo,
+        ),
     ):
         response = await client.get(
             "/api/v1/reviews/analytics/history"
