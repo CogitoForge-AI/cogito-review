@@ -1,0 +1,36 @@
+# Docs theme UI strings (base language).
+
+[banner]
+dev = "Cogito Review is pre-1.0 and under active development — APIs, configuration, and deployment paths may change."
+
+[section]
+getting-started = "Getting started"
+deployment = "Deployment"
+architecture = "Architecture"
+security = "Security"
+operations = "Operations"
+reference = "Reference"
+
+[nav]
+home = "Home"
+tags = "Tags"
+categories = "Categories"
+previous = "Previous"
+next = "Next"
+
+[post]
+reading_time = "{minutes} min read"
+
+[term]
+tagged = "{count} page(s) tagged."
+
+[page]
+on_this_page = "On this page"
+linked_from = "Linked from"
+
+[theme]
+toggle = "Toggle color theme"
+aria_prefix = "Color theme: "
+auto = "Auto"
+light = "Light"
+dark = "Dark"
