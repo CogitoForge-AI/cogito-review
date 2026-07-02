@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="{{ lang or 'en' }}" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.title and page.title != "Home" %}{{ page.title|replace('`', '') }} | {% endif %}{{ site.title }}</title>
+{% if site.description %}<meta name="description" content="{{ site.description }}">{% endif %}
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css">
+{% if site.highlight_css %}<style>{{ site.highlight_css }}</style>{% endif %}
+{% for tr in translations %}<link rel="alternate" hreflang="{{ tr.lang }}" href="{{ tr.url }}">{% endfor %}
+</head>
+<body>
+<input type="checkbox" class="hidden-toggle" id="menu-control">
+<div class="dev-banner" role="note">{{ t("banner.dev") }}</div>
+<main class="container">
+  <aside class="book-menu">
+    <div class="book-menu-content">
+      <nav>
+        <p class="book-brand"><a href="/">{{ site.title }}</a></p>
+        {% set order = site.menu_order or [] %}
+        {% set ordered = [] %}
+        {% for key in order %}{% for sec in menu if sec.section == key %}{% set _ = ordered.append(sec) %}{% endfor %}{% endfor %}
+        {% for sec in menu if sec.section not in order %}{% set _ = ordered.append(sec) %}{% endfor %}
+        {% for sec in ordered %}
+          {% if sec.section %}<p class="book-section-title">{{ t("section." + sec.section) }}</p>{% endif %}
+          <ul>
+            {% for item in sec['items'] %}
+            <li><a href="{{ item.url }}"{% if item.url == page.url %} class="active"{% endif %}>{{ item.title|replace('`', '') }}</a></li>
+            {% endfor %}
+          </ul>
+        {% endfor %}
+        <div class="book-menu-footer">
+          {% if site.repo_url %}<a href="{{ site.repo_url }}">GitHub</a>{% endif %}
+          {% for tr in translations %}<a hreflang="{{ tr.lang }}" href="{{ tr.url }}">{{ tr.lang|upper }}</a>{% endfor %}
+        </div>
+      </nav>
+    </div>
+  </aside>
+  <label for="menu-control" class="book-menu-overlay"></label>
+
+  <div class="book-page">
+    <header class="book-header">
+      <label for="menu-control" class="menu-toggle" aria-label="Toggle menu">&#9776;</label>
+      <strong>{{ page.title|replace('`', '') }}</strong>
+      <span class="header-spacer"></span>
+    </header>
+    {% block content %}{% endblock %}
+  </div>
+
+  <aside class="book-toc">
+    <div class="book-toc-content">
+      {% block toc %}
+      {% if toc %}
+      <nav class="toc">
+        <p class="toc-title">{{ t("page.on_this_page") }}</p>
+        <ul>
+          {% for h in toc %}{% if h.level > 1 %}
+          <li class="toc-l{{ h.level }}"><a href="#{{ h.slug }}">{{ h.text|replace('`', '') }}</a></li>
+          {% endif %}{% endfor %}
+        </ul>
+      </nav>
+      {% endif %}
+      {% endblock %}
+    </div>
+  </aside>
+</main>
+{% if '<pre class="mermaid"' in content_html %}
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
+mermaid.initialize({ startOnLoad: true, theme: "default" });
+</script>
+{% endif %}
+</body>
+</html>

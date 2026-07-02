@@ -1,3 +1,8 @@
+# Build the documentation site and publish it to GitHub Pages.
+#
+# The site source lives under website/ and is built with Cogito Publish into
+# website/dist. Static root files such as CNAME are copied from website/static/
+# during the build.
 name: Deploy website
 
 on:
@@ -15,11 +20,11 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   deploy:
-    name: GitHub Pages
+    name: Build and deploy
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -27,13 +32,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Build documentation site
+        run: |
+          uvx --python 3.13 --from git+https://github.com/CogitoForge-AI/cogito-publish \
+            cogito-publish --site website build
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: website
+          path: website/dist
 
       - name: Deploy to GitHub Pages
         id: deployment

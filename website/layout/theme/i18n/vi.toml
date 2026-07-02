@@ -1,0 +1,36 @@
+# Docs theme UI strings, Vietnamese. Keys absent here fall back to en.toml.
+
+[banner]
+dev = "Cogito Review đang ở giai đoạn pre-1.0 và đang phát triển tích cực — API, cấu hình và đường triển khai có thể thay đổi."
+
+[section]
+getting-started = "Bắt đầu"
+deployment = "Triển khai"
+architecture = "Kiến trúc"
+security = "Bảo mật"
+operations = "Vận hành"
+reference = "Tham chiếu"
+
+[nav]
+home = "Trang chủ"
+tags = "Thẻ"
+categories = "Chuyên mục"
+previous = "Trước"
+next = "Tiếp"
+
+[post]
+reading_time = "{minutes} phút đọc"
+
+[term]
+tagged = "{count} trang được gắn thẻ."
+
+[page]
+on_this_page = "Trên trang này"
+linked_from = "Liên kết từ"
+
+[theme]
+toggle = "Chuyển giao diện sáng/tối"
+aria_prefix = "Giao diện: "
+auto = "Tự động"
+light = "Sáng"
+dark = "Tối"
