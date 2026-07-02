@@ -36,4 +36,5 @@ The generated output is written to `website/dist/`.
 ## Static publish files
 
 Files that must exist at the site root after build, such as `CNAME`, live in
-`website/static/` and are copied into `website/dist/` by the site config.
+`website/static/` and are copied into `website/dist/` by the `asset_copy`
+plugin configured in `pyssg.config.py`.
