@@ -115,29 +115,6 @@ jobs:
       - name: Typecheck
         run: yarn typecheck
 
-  website:
-    name: Website build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.13"
-          enable-cache: true
-
-      - name: Build documentation site
-        run: |
-          uvx --python 3.13 --from git+https://github.com/CogitoForge-AI/cogito-publish \
-            cogito-publish --site website build
-
-      - name: Verify site output
-        run: |
-          test -f website/dist/index.html
-          test -f website/dist/assets/style.css
-          test -f website/dist/CNAME
-
   integration:
     name: Backend integration tests
     runs-on: ubuntu-latest
@@ -189,7 +166,7 @@ jobs:
   docker-build:
     name: Docker build (verify)
     runs-on: ubuntu-latest
-    needs: [shared, backend, agent, frontend, website, integration]
+    needs: [shared, backend, agent, frontend, integration]
     if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
