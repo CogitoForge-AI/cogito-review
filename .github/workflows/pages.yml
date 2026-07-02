@@ -1,10 +1,11 @@
 # Build the documentation site and publish it to GitHub Pages.
 #
-# The site source lives under website/ and is built with Cogito Publish into
-# website/dist. Static root files such as CNAME are copied from website/static/
-# during the build.
+# GitHub Actions builds website/dist, writes the custom-domain CNAME, uploads the
+# artifact, and deploys it to the repository's Pages environment.
 name: Deploy website
 
+# Re-deploy when the docs site or this workflow changes on main; manual dispatch
+# stays available for ad-hoc deploys.
 on:
   push:
     branches: [main]
@@ -18,39 +19,40 @@ permissions:
   pages: write
   id-token: write
 
+# One deploy at a time; newer pushes supersede in-flight runs.
 concurrency:
-  group: pages
+  group: deploy-website
   cancel-in-progress: true
 
 jobs:
   deploy:
     name: Build and deploy
-    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.13"
           enable-cache: true
 
-      - name: Build documentation site
+      - uses: actions/configure-pages@v5
+
+      - name: Build site
         run: |
           uvx --python 3.13 --from git+https://github.com/CogitoForge-AI/cogito-publish \
             cogito-publish --site website build
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
+      - name: Write Pages custom domain
+        run: printf 'review.cogito-ai.org\n' > dist/CNAME
+        working-directory: website
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: website/dist
 
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4

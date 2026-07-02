@@ -38,3 +38,7 @@ The generated output is written to `website/dist/`.
 Files that must exist at the site root after build, such as `CNAME`, live in
 `website/static/` and are copied into `website/dist/` by the `asset_copy`
 plugin configured in `pyssg.config.py`.
+
+The GitHub Pages workflow also writes `website/dist/CNAME` after the build,
+matching the deploy pattern used by
+[Cogito Publish](https://github.com/CogitoForge-AI/cogito-publish/blob/main/.github/workflows/deploy-docs.yml).
