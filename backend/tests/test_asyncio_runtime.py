@@ -1,5 +1,5 @@
 import asyncio
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -16,6 +16,8 @@ def worker_runtime() -> None:
     with (
         patch("app.jobs.celery_app.celery_process_initializer"),
         patch("app.jobs.celery_app.celery_process_destructor"),
+        patch("app.database.init_db_pool", new_callable=AsyncMock),
+        patch("app.database.close_db_pool", new_callable=AsyncMock),
     ):
         _init_worker_process(app=None, hostname="test-worker")
         try:
@@ -61,6 +63,8 @@ def test_shutdown_allows_reinit() -> None:
     with (
         patch("app.jobs.celery_app.celery_process_initializer"),
         patch("app.jobs.celery_app.celery_process_destructor"),
+        patch("app.database.init_db_pool", new_callable=AsyncMock),
+        patch("app.database.close_db_pool", new_callable=AsyncMock),
     ):
         _init_worker_process(app=None, hostname="test-worker")
         first_loop = get_worker_loop()
