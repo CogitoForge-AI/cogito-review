@@ -5,7 +5,7 @@
 Production deployment does **not** require cloning this repository or running `make prod`.
 
 - **Production (Docker Compose):** copy only the files under [`deploy/docker/`](../deploy/docker/) to your host (or fetch that directory from a release artifact). Pull pre-built images from GHCR and start the stack with `docker compose` — see [`deploy/docker/README.md`](../deploy/docker/README.md).
-- **Production (Kubernetes):** apply manifests from [`deploy/k8s/`](../deploy/k8s/) and pin image tags or digests in your environment — see [`deploy/k8s/README.md`](../deploy/k8s/README.md).
+- **Production (Kubernetes):** install with Helm from [`deploy/helm/`](../deploy/helm/) or apply manifests from [`deploy/k8s/`](../deploy/k8s/) — see [`deploy/helm/README.md`](../deploy/helm/README.md) and [`deploy/k8s/README.md`](../deploy/k8s/README.md).
 - **`make prod` (repository root):** contributor convenience for a **local prod-like** stack when you already have the full monorepo checked out. It is not the production install path.
 
 The root [`docker-compose.yaml`](../docker-compose.yaml) documents deployment topology for developers; [`deploy/docker/docker-compose.yaml`](../deploy/docker/docker-compose.yaml) is the production-oriented Compose bundle.
@@ -162,7 +162,7 @@ Main components:
 
 - `cogito-review` namespace — API, worker, migration job, runtime policy CRs
 - `cogito-review-system` namespace — Operator deployment
-- external PostgreSQL and Redis (not bundled in the reference manifests)
+- PostgreSQL and Redis deployed in-cluster via `03-infra-postgres-redis.yaml`
 
 The worker is configured with `COGITO_REVIEW_RUNTIME_PROVIDER=k8s`. It does not mount the Docker socket. Instead it creates per-review Secrets and submits `CogitoReviewRun` CRs; the Operator creates the agent Job.
 

@@ -1,0 +1,9 @@
+Cogito Review has been installed.
+
+Namespaces:
+  - {{ .Values.namespace }}
+  - {{ .Values.operatorNamespace }}
+
+Smoke test:
+  kubectl port-forward -n {{ .Values.namespace }} svc/cogito-review-api 8000:8000
+  curl -s http://localhost:8000/api/v1/health

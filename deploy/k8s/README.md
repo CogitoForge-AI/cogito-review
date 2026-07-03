@@ -1,8 +1,10 @@
 # Kubernetes deployment
 
-Deploy Cogito Review on Kubernetes from scratch using the manifests in this directory.
+Deploy Cogito Review on Kubernetes using the manifests in this directory.
 
-This is the **Kubernetes mode** installation path. Review agents run as one-shot Jobs reconciled by the Cogito Review Operator. Docker Compose remains the alternative for local or non-Kubernetes environments.
+The installation includes in-cluster **PostgreSQL** and **Redis** alongside the API, worker, and Operator. Review agents run as one-shot Jobs reconciled by the Cogito Review Operator.
+
+For local kind testing with locally built images, use [`scripts/kind-local-test.sh`](../../scripts/kind-local-test.sh). It uses the same manifests and `deploy.sh` as production.
 
 ## Container images
 
@@ -12,14 +14,16 @@ This is the **Kubernetes mode** installation path. Review agents run as one-shot
 | Review agent (Jobs) | `ghcr.io/cogitoforge-ai/cogito-review-agent:latest` |
 | Operator | `ghcr.io/cogitoforge-ai/cogito-review-operator:latest` |
 
-Pin a release tag instead of `:latest` in production, for example `:0.1.0`.
+Pin a release tag instead of `:latest` in production. Update image references in:
+
+- `02-operator.yaml` — operator image
+- `07-configmap.yaml` — `COGITO_REVIEW_AGENT_IMAGE`
+- `08-migrate-job.yaml`, `09-api.yaml`, `10-worker.yaml` — app image
 
 ## Prerequisites
 
 - Kubernetes 1.28+
 - `kubectl` configured for your cluster
-- **External PostgreSQL** reachable from the cluster
-- **External Redis** reachable from the cluster (Celery broker)
 - Pull access to `ghcr.io/cogitoforge-ai/*` (public images; use an image pull secret if your cluster requires it)
 
 ## Manifest layout
@@ -27,13 +31,15 @@ Pin a release tag instead of `:latest` in production, for example `:0.1.0`.
 ```
 deploy/k8s/
 ├── README.md
+├── deploy.sh                  # install script
 ├── 01-namespace.yaml          # cogito-review + cogito-review-system
 ├── 02-operator.yaml           # Operator RBAC + Deployment
+├── 03-infra-postgres-redis.yaml
 ├── crd/                       # CustomResourceDefinitions (4 files)
 ├── 04-secrets.example.yaml    # Template — copy to secrets.yaml
-├── 05-configmap.yaml
-├── 06-app-rbac.yaml           # API / worker / agent ServiceAccounts
-├── 07-policies.yaml           # RuntimePolicy + ScalingPolicy CRs
+├── 05-app-rbac.yaml           # API / worker / agent ServiceAccounts
+├── 06-policies.yaml           # RuntimePolicy + ScalingPolicy CRs
+├── 07-configmap.yaml          # Runtime provider and agent settings
 ├── 08-migrate-job.yaml
 ├── 09-api.yaml                # API Deployment + Service
 └── 10-worker.yaml             # Celery worker Deployment
@@ -47,7 +53,7 @@ deploy/k8s/
 cp deploy/k8s/04-secrets.example.yaml deploy/k8s/secrets.yaml
 ```
 
-Edit `deploy/k8s/secrets.yaml`:
+Edit `deploy/k8s/secrets.yaml` if needed. The example defaults target the in-cluster `postgres` and `redis` Services.
 
 | Secret | Key | Purpose |
 |--------|-----|---------|
@@ -59,26 +65,29 @@ Edit `deploy/k8s/secrets.yaml`:
 
 Do not commit `secrets.yaml`.
 
-### 2. Install platform components
+### 2. Deploy
 
-Apply manifests in order:
+```bash
+./deploy/k8s/deploy.sh
+```
+
+Or apply manually:
 
 ```bash
 kubectl apply -f deploy/k8s/01-namespace.yaml
 kubectl apply -f deploy/k8s/crd/
 kubectl apply -f deploy/k8s/02-operator.yaml
+kubectl apply -f deploy/k8s/03-infra-postgres-redis.yaml
 
 kubectl wait --for=condition=available deployment/cogito-review-operator \
-  -n cogito-review-system --timeout=120s
-```
+  -n cogito-review-system --timeout=180s
+kubectl wait --for=condition=ready statefulset/postgres -n cogito-review --timeout=180s
+kubectl wait --for=condition=available deployment/redis -n cogito-review --timeout=180s
 
-### 3. Install application
-
-```bash
 kubectl apply -f deploy/k8s/secrets.yaml
-kubectl apply -f deploy/k8s/05-configmap.yaml
-kubectl apply -f deploy/k8s/06-app-rbac.yaml
-kubectl apply -f deploy/k8s/07-policies.yaml
+kubectl apply -f deploy/k8s/07-configmap.yaml
+kubectl apply -f deploy/k8s/05-app-rbac.yaml
+kubectl apply -f deploy/k8s/06-policies.yaml
 kubectl apply -f deploy/k8s/08-migrate-job.yaml
 
 kubectl wait --for=condition=complete job/cogito-review-migrate \
@@ -88,7 +97,7 @@ kubectl apply -f deploy/k8s/09-api.yaml
 kubectl apply -f deploy/k8s/10-worker.yaml
 ```
 
-### 4. Verify
+### 3. Verify
 
 ```bash
 kubectl get pods -n cogito-review
@@ -115,32 +124,21 @@ The worker does **not** mount the Docker socket. Agent workspace is ephemeral (`
 
 ## Customization
 
-### Image tags
-
-Update image references in:
-
-- `05-configmap.yaml` — `COGITO_REVIEW_AGENT_IMAGE`
-- `08-migrate-job.yaml`, `09-api.yaml`, `10-worker.yaml` — app image
-- `02-operator.yaml` — operator image
-
 ### Runtime policy
 
-Edit `07-policies.yaml` to change agent Job resources, TTL, timeout, or the agent ServiceAccount.
+Edit `06-policies.yaml` to change agent Job resources, TTL, timeout, or the agent ServiceAccount.
 
 ### Ingress / public URL
 
-These manifests expose the API as a cluster-internal Service only. Add an Ingress or Gateway API resource pointing to `cogito-review-api.cogito-review.svc:8000`, then set `COGITO_REVIEW_FRONTEND_URL` in the ConfigMap if needed.
-
-### Operator-managed installation (alternative)
-
-Instead of applying `08`–`10` manually, you can use a `CogitoReviewInstallation` CR and let the Operator manage api/worker/migrate. That path is intended for GitOps-style lifecycle control. The manifests in this directory use explicit Deployments for clarity and easier first-time setup.
+These manifests expose the API as a cluster-internal Service only. Add an Ingress or Gateway API resource pointing to `cogito-review-api.cogito-review.svc:8000`, then set `COGITO_REVIEW_FRONTEND_URL` in `07-configmap.yaml` if needed.
 
 ## Upgrades
 
-1. Update image tags in the manifest files (or your overlay).
+1. Update image tags in the manifest files listed above.
 2. Re-apply changed manifests:
 
 ```bash
+kubectl apply -f deploy/k8s/02-operator.yaml
 kubectl apply -f deploy/k8s/09-api.yaml
 kubectl apply -f deploy/k8s/10-worker.yaml
 ```
@@ -168,13 +166,33 @@ cp config/crd/bases/*.yaml ../deploy/k8s/crd/
 kubectl delete -f deploy/k8s/10-worker.yaml --ignore-not-found
 kubectl delete -f deploy/k8s/09-api.yaml --ignore-not-found
 kubectl delete -f deploy/k8s/08-migrate-job.yaml --ignore-not-found
-kubectl delete -f deploy/k8s/07-policies.yaml --ignore-not-found
-kubectl delete -f deploy/k8s/06-app-rbac.yaml --ignore-not-found
-kubectl delete -f deploy/k8s/05-configmap.yaml --ignore-not-found
+kubectl delete -f deploy/k8s/06-policies.yaml --ignore-not-found
+kubectl delete -f deploy/k8s/05-app-rbac.yaml --ignore-not-found
+kubectl delete -f deploy/k8s/07-configmap.yaml --ignore-not-found
 kubectl delete -f deploy/k8s/secrets.yaml --ignore-not-found
+kubectl delete -f deploy/k8s/03-infra-postgres-redis.yaml --ignore-not-found
 kubectl delete -f deploy/k8s/02-operator.yaml --ignore-not-found
 kubectl delete -f deploy/k8s/crd/ --ignore-not-found
 kubectl delete -f deploy/k8s/01-namespace.yaml --ignore-not-found
 ```
 
 Deleting CRDs removes all custom resources in the cluster.
+
+## Local development (kind)
+
+```bash
+./scripts/kind-local-test.sh
+```
+
+This builds local images and deploys via Helm (`deploy/helm/`).
+
+## Helm chart
+
+An equivalent Helm chart is available under [`deploy/helm/`](../helm/). Prefer Helm for installs and upgrades:
+
+```bash
+cp deploy/helm/values-secrets.example.yaml deploy/helm/values-secrets.yaml
+./deploy/helm/deploy.sh
+```
+
+See [`deploy/helm/README.md`](../helm/README.md).

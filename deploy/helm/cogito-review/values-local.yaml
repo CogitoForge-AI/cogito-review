@@ -1,0 +1,10 @@
+# Local kind overrides. Used by scripts/kind-local-test.sh.
+images:
+  app:
+    tag: local
+    pullPolicy: Never
+  agent:
+    tag: local
+  operator:
+    tag: local
+    pullPolicy: Never

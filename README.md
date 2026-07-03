@@ -68,7 +68,7 @@ Cogito Review is built as a container-first system. The application stack, revie
 
 ### Native Kubernetes
 
-- Deploy the platform with Kubernetes manifests in `deploy/k8s/`
+- Deploy with Helm (`deploy/helm/`) or raw manifests (`deploy/k8s/`)
 - Integrate through the dedicated Cogito Review Kubernetes Operator in `operator/`
 - Manage installation and platform resources through Kubernetes-native APIs and CRDs
 - Align the deployment model with cluster-native operations and GitOps workflows
@@ -80,7 +80,8 @@ Cogito Review is built as a container-first system. The application stack, revie
 Production does not require cloning this repository. Use the deployment bundle and published images only:
 
 - **Docker Compose:** [`deploy/docker/README.md`](deploy/docker/README.md) — copy `deploy/docker/`, configure `.env`, then `docker compose pull && docker compose up -d`
-- **Kubernetes:** [`deploy/k8s/README.md`](deploy/k8s/README.md)
+- **Kubernetes (Helm):** [`deploy/helm/README.md`](deploy/helm/README.md)
+- **Kubernetes (manifests):** [`deploy/k8s/README.md`](deploy/k8s/README.md)
 
 Pin image tags or digests in production; do not rely on floating `latest`.
 

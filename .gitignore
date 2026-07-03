@@ -21,3 +21,4 @@ opencode.generated.json
 .tools/
 operator/bin/
 deploy/k8s/secrets.yaml
+deploy/helm/values-secrets.yaml

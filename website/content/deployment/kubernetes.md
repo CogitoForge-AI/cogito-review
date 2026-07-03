@@ -5,9 +5,7 @@ order: 2
 
 # Kubernetes deployment
 
-Kubernetes is a supported production deployment path alongside Docker Compose. Review agents run as one-shot Jobs reconciled by the Cogito Review Operator from `CogitoReviewRun` custom resources.
-
-> **Note:** The reference manifests under `deploy/k8s/` use explicit Deployments for API and worker. An alternative GitOps-style path uses a `CogitoReviewInstallation` CR and lets the Operator manage lifecycle.
+Kubernetes is a supported deployment path alongside Docker Compose. The reference manifests install PostgreSQL, Redis, the API, worker, and Operator in-cluster. Review agents run as one-shot Jobs reconciled from `CogitoReviewRun` custom resources.
 
 ## Container images
 
@@ -23,8 +21,6 @@ Pin a release tag instead of `:latest` in production.
 
 - Kubernetes 1.28+
 - `kubectl` configured for your cluster
-- external PostgreSQL reachable from the cluster
-- external Redis reachable from the cluster (Celery broker)
 - pull access to `ghcr.io/cogitoforge-ai/*`
 
 ## Manifest layout
@@ -33,14 +29,16 @@ The manifests live under `deploy/k8s/`:
 
 - `01-namespace.yaml` — `cogito-review` and `cogito-review-system` namespaces
 - `02-operator.yaml` — Operator RBAC and Deployment
+- `03-infra-postgres-redis.yaml` — in-cluster PostgreSQL and Redis
 - `crd/` — CustomResourceDefinitions
 - `04-secrets.example.yaml` — template for required secrets
-- `05-configmap.yaml` — runtime provider and agent settings
-- `06-app-rbac.yaml` — ServiceAccounts for API, worker, and agent Jobs
-- `07-policies.yaml` — `CogitoReviewRuntimePolicy` and `CogitoReviewScalingPolicy`
+- `05-app-rbac.yaml` — ServiceAccounts for API, worker, and agent Jobs
+- `06-policies.yaml` — `CogitoReviewRuntimePolicy` and `CogitoReviewScalingPolicy`
+- `07-configmap.yaml` — runtime provider and agent settings
 - `08-migrate-job.yaml` — database migration job
 - `09-api.yaml` — API Deployment and Service
 - `10-worker.yaml` — Celery worker Deployment
+- `deploy.sh` — install script
 
 Full install and upgrade commands are documented in [`deploy/k8s/README.md`](https://github.com/CogitoForge-AI/cogito-review/blob/main/deploy/k8s/README.md).
 
@@ -52,44 +50,17 @@ Full install and upgrade commands are documented in [`deploy/k8s/README.md`](htt
 cp deploy/k8s/04-secrets.example.yaml deploy/k8s/secrets.yaml
 ```
 
-Edit `deploy/k8s/secrets.yaml` with:
-
-- PostgreSQL `DATABASE_URL`
-- Redis `REDIS_URL` for Celery
-- agent callback HMAC secret
-- session signing secret
-- encryption key for stored credentials
+Edit `deploy/k8s/secrets.yaml` if needed. The example defaults target the in-cluster `postgres` and `redis` Services.
 
 Do not commit `secrets.yaml`.
 
-### 2. Install platform components
+### 2. Deploy
 
 ```bash
-kubectl apply -f deploy/k8s/01-namespace.yaml
-kubectl apply -f deploy/k8s/crd/
-kubectl apply -f deploy/k8s/02-operator.yaml
-
-kubectl wait --for=condition=available deployment/cogito-review-operator \
-  -n cogito-review-system --timeout=120s
+./deploy/k8s/deploy.sh
 ```
 
-### 3. Install application
-
-```bash
-kubectl apply -f deploy/k8s/secrets.yaml
-kubectl apply -f deploy/k8s/05-configmap.yaml
-kubectl apply -f deploy/k8s/06-app-rbac.yaml
-kubectl apply -f deploy/k8s/07-policies.yaml
-kubectl apply -f deploy/k8s/08-migrate-job.yaml
-
-kubectl wait --for=condition=complete job/cogito-review-migrate \
-  -n cogito-review --timeout=300s
-
-kubectl apply -f deploy/k8s/09-api.yaml
-kubectl apply -f deploy/k8s/10-worker.yaml
-```
-
-### 4. Verify
+### 3. Verify
 
 ```bash
 kubectl get pods -n cogito-review
@@ -123,11 +94,19 @@ The reference ConfigMap sets:
 - `COGITO_REVIEW_AGENT_IMAGE`
 - `COGITO_REVIEW_AGENT_CALLBACK_URL` pointing at the in-cluster API Service
 
-Runtime policy CRs in `07-policies.yaml` control agent Job resources, TTL, timeout, and the agent ServiceAccount.
+Runtime policy CRs in `06-policies.yaml` control agent Job resources, TTL, timeout, and the agent ServiceAccount.
 
 ## Ingress and public URL
 
 The reference manifests expose the API as a cluster-internal Service only. Add an Ingress or Gateway API resource pointing to `cogito-review-api.cogito-review.svc:8000`, then set `COGITO_REVIEW_FRONTEND_URL` in the ConfigMap when browser users need the correct redirect URLs.
+
+## Local development (kind)
+
+```bash
+./scripts/kind-local-test.sh
+```
+
+This builds local images, loads them into kind, and runs the same `deploy/k8s/deploy.sh` script used for cluster installs.
 
 ## When to choose Kubernetes
 
@@ -135,6 +114,6 @@ Choose Kubernetes when you want:
 
 - cluster-native review execution without Docker socket access on workers
 - Operator-managed agent Jobs and runtime policy CRs
-- GitOps-friendly installation and upgrade workflows
+- a self-contained cluster install including PostgreSQL and Redis
 
 Choose Docker Compose when you want the fastest local or small self-hosted setup without a cluster.

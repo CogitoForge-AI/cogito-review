@@ -1,0 +1,46 @@
+apiVersion: platform.cogito.review/v1alpha1
+kind: CogitoReviewRuntimePolicy
+metadata:
+  name: default
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "cogito-review.labels" . | nindent 4 }}
+spec:
+  executor:
+    type: kubernetes-job
+    namespace: {{ .Values.namespace }}
+    serviceAccountName: cogito-review-agent
+  job:
+    ttlSecondsAfterFinished: 3600
+    backoffLimit: 0
+    activeDeadlineSeconds: 900
+    cleanup:
+      deleteFailedJobsAfterSeconds: 86400
+      deleteSucceededJobsAfterSeconds: 3600
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  execution:
+    timeoutSeconds: 600
+---
+apiVersion: platform.cogito.review/v1alpha1
+kind: CogitoReviewScalingPolicy
+metadata:
+  name: default
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "cogito-review.labels" . | nindent 4 }}
+spec:
+  api:
+    replicas: {{ .Values.api.replicas }}
+  worker:
+    replicas: {{ .Values.worker.replicas }}
+    concurrency:
+      celeryWorkerConcurrency: {{ .Values.worker.concurrency }}
+      maxQueuedReviewsPerWorker: 10
+  execution:
+    maxConcurrentReviewJobs: 10

@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cogito-review-worker
+  namespace: {{ .Values.namespace }}
+  labels:
+    app.kubernetes.io/name: cogito-review
+    app.kubernetes.io/component: worker
+    {{- include "cogito-review.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cogito-review
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cogito-review
+        app.kubernetes.io/component: worker
+    spec:
+      serviceAccountName: cogito-review-worker
+      containers:
+      - name: worker
+        image: {{ include "cogito-review.appImage" . }}
+        imagePullPolicy: {{ .Values.images.app.pullPolicy }}
+        ports:
+        - containerPort: 9090
+          name: metrics
+        command: ["cogito-review", "job", "worker", "--concurrency", {{ .Values.worker.concurrency | quote }}]
+        envFrom:
+        - configMapRef:
+            name: cogito-review-config
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: review-db
+              key: DATABASE_URL
+        - name: COGITO_REVIEW_CELERY_BROKER_URL
+          valueFrom:
+            secretKeyRef:
+              name: review-redis
+              key: REDIS_URL
+        - name: COGITO_REVIEW_AGENT_CALLBACK_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: review-callback
+              key: secret
+        - name: COGITO_REVIEW_SESSION_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: review-session
+              key: secret
+        - name: COGITO_REVIEW_SECRETS_ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: review-encryption
+              key: key
+        resources:
+          {{- toYaml .Values.worker.resources | nindent 10 }}
