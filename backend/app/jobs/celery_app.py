@@ -38,7 +38,7 @@ celery_app.conf.update(
         "review-analytics-recompute": {
             "task": "review.analytics.recompute",
             "schedule": settings.analytics_rollup_interval_seconds,
-            "args": (settings.analytics_rollup_window_days, None),
+            "args": (settings.analytics_backfill_days, None),
         },
         "usage-metrics-recompute": {
             "task": "usage.metrics.recompute",

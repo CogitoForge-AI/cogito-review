@@ -99,6 +99,10 @@ class CodeReviewSettings(BaseSettings):
     frontend_url: str = "http://localhost:5173"
     analytics_rollup_interval_seconds: int = 86400
     analytics_rollup_window_days: int = 30
+    analytics_backfill_days: int = 30
+    analytics_recompute_backfill_days: int = 90
+    analytics_rolling_days: int = 7
+    analytics_low_sample_threshold: int = 5
     usage_rollup_interval_seconds: int = 86400
     usage_rollup_window_days: int = 30
     metrics_enabled: bool = True

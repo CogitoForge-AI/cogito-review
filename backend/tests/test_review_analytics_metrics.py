@@ -21,7 +21,7 @@ async def test_compute_review_analytics_rolls_up_six_metrics(
     captured_rows: list[dict[str, object]] = []
 
     analytics_repo = AsyncMock()
-    analytics_repo.list_engagement_events = AsyncMock(
+    analytics_repo.list_engagement_events_between = AsyncMock(
         return_value=[
             ReviewEngagementEventRow(
                 id=uuid4(),
@@ -223,12 +223,14 @@ async def test_compute_review_analytics_rolls_up_six_metrics(
 
     result = await compute_review_analytics(
         object(),
-        window_days=30,
+        window_days=1,
         window_end=window_end,
     )
 
-    assert result.rows_upserted == 18
-    assert len(captured_rows) == 18
+    assert result.rows_upserted == 60
+    assert len(captured_rows) == 60
+    granularities = {row["granularity"] for row in captured_rows}
+    assert granularities == {"day", "rolling_7d"}
     assert {row["metric_key"] for row in captured_rows} == {
         "pr_time_to_merge",
         "review_ready_to_merge",
@@ -242,3 +244,12 @@ async def test_compute_review_analytics_rolls_up_six_metrics(
         f"team:{repo.team_id}",
         f"repo:{repo.id}",
     }
+    aggregate_rows = [row for row in captured_rows if row["provider"] == "all"]
+    assert len(aggregate_rows) == 24
+    rolling_rows = [
+        row
+        for row in captured_rows
+        if row["granularity"] == "rolling_7d"
+        and row["metric_key"] == "pr_time_to_merge"
+    ]
+    assert any(row["sample_size"] == 1 for row in rolling_rows)

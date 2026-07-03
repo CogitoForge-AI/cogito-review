@@ -29,9 +29,10 @@ from app.schemas.dashboard import (
     DashboardUsageSection,
 )
 from app.schemas.review import ReviewResponse
-from app.services.review_analytics_events import (
-    analytics_provider_ids,
-    supports_applied_fixed_metric,
+from app.services.review_analytics_metrics import (
+    AGGREGATE_PROVIDER,
+    GRANULARITY_ROLLING_7D,
+    is_low_sample,
 )
 
 DASHBOARD_METRIC_KEYS = (
@@ -144,61 +145,40 @@ async def _build_analytics_section(
     if not _can_read_reviews(auth):
         return None
 
-    all_rows = await ReviewAnalyticsRepository(
-        conn
-    ).list_latest_metric_rows_for_providers(
-        providers=list(analytics_provider_ids()),
-    )
-    if not all_rows:
-        return None
+    scope, team_id = _resolve_analytics_scope(auth)
+    team_name: str | None = None
+    dimension_key = "all"
+    if scope == "team" and team_id is not None:
+        dimension_key = f"team:{team_id}"
+        team = await TeamRepository(conn).get(team_id)
+        team_name = team.name if team else None
 
-    allowed_team_ids = set(auth.accessible_team_ids)
-    rows = [
-        row
-        for row in all_rows
-        if row.team_id is None or row.team_id in allowed_team_ids
-    ]
+    analytics_repo = ReviewAnalyticsRepository(conn)
+    rows = await analytics_repo.list_latest_snapshot_rows(
+        provider=AGGREGATE_PROVIDER,
+        dimension_key=dimension_key,
+        granularity=GRANULARITY_ROLLING_7D,
+    )
     if not rows:
         return None
 
-    scope, team_id = _resolve_analytics_scope(auth)
-    team_name: str | None = None
-
-    if scope == "team" and team_id is not None:
-        team = await TeamRepository(conn).get(team_id)
-        team_name = team.name if team else None
-        scoped_rows = [
-            row
-            for row in rows
-            if row.dimension_key == f"team:{team_id}" or row.team_id == team_id
-        ]
-    else:
-        scoped_rows = [row for row in rows if row.dimension_key == "all"]
-        if not scoped_rows:
-            scoped_rows = rows
-
-    latest = max(all_rows, key=lambda row: row.computed_at)
+    latest = max(rows, key=lambda row: row.window_end)
     metrics: list[DashboardAnalyticsMetric] = []
     for metric_key in DASHBOARD_METRIC_KEYS:
-        if metric_key == "applied_or_fixed_findings_rate":
-            candidates = [
-                row
-                for row in scoped_rows
-                if row.metric_key == metric_key
-                and supports_applied_fixed_metric(row.provider)
-            ]
-        else:
-            candidates = [row for row in scoped_rows if row.metric_key == metric_key]
+        candidates = [row for row in rows if row.metric_key == metric_key]
         if not candidates:
             continue
         match = candidates[0]
         metrics.append(
             DashboardAnalyticsMetric(
                 metric_key=match.metric_key,
-                metric_value_num=match.metric_value_num,
+                metric_value_num=match.metric_value_num
+                if match.sample_size > 0
+                else None,
                 numerator=match.numerator,
                 denominator=match.denominator,
                 sample_size=match.sample_size,
+                low_sample=is_low_sample(match.sample_size),
             )
         )
 

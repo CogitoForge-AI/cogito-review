@@ -15,6 +15,7 @@ import { toast } from "sonner"
 
 import { AppShell } from "@/components/layout/AppShell"
 import { DataPanel } from "@/components/patterns/data-panel"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -35,6 +36,8 @@ import {
 import { useOrgRepositoriesOptions, useTeams } from "@/hooks/use-teams"
 import { isOrgAdmin } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
+
+import type { ReviewAnalyticsHistoryPoint } from "@/api/types"
 
 export const Route = createFileRoute("/analytics/")({
   validateSearch: (
@@ -140,8 +143,11 @@ function scopeLabel(scope: "all" | "team" | "repo"): string {
   }
 }
 
-function formatMetricNumber(metricKey: string, value: number): string {
-  if (!Number.isFinite(value)) {
+function formatMetricNumber(
+  metricKey: string,
+  value: number | null | undefined,
+): string {
+  if (value == null || !Number.isFinite(value)) {
     return "—"
   }
   switch (metricKey) {
@@ -182,15 +188,51 @@ function buildChartColor(color: string): { line: string; fill: string; glow: str
   }
 }
 
+function gapTooltipLabel(
+  metricKey: keyof typeof METRIC_LABELS,
+  gapReason: string | null,
+): string {
+  if (gapReason === "no_merges") {
+    return "No merges"
+  }
+  if (
+    metricKey === "pr_time_to_merge" ||
+    metricKey === "review_ready_to_merge"
+  ) {
+    return "No merges"
+  }
+  return "No data"
+}
+
+function findLatestValuePoint(
+  points: ReviewAnalyticsHistoryPoint[],
+): ReviewAnalyticsHistoryPoint | undefined {
+  for (let index = points.length - 1; index >= 0; index -= 1) {
+    if (points[index]?.metric_value_num != null) {
+      return points[index]
+    }
+  }
+  return undefined
+}
+
+function findPreviousValuePoint(
+  points: ReviewAnalyticsHistoryPoint[],
+  latestIndex: number,
+): ReviewAnalyticsHistoryPoint | undefined {
+  for (let index = latestIndex - 1; index >= 0; index -= 1) {
+    if (points[index]?.metric_value_num != null) {
+      return points[index]
+    }
+  }
+  return undefined
+}
+
 function TimelineChart({
   metricKey,
   points,
 }: {
   metricKey: keyof typeof METRIC_LABELS
-  points: Array<{
-    computed_at: string
-    metric_value_num: number
-  }>
+  points: ReviewAnalyticsHistoryPoint[]
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
@@ -200,7 +242,7 @@ function TimelineChart({
     return {
       type: "line",
       data: {
-        labels: points.map((point) => formatTimelineTick(point.computed_at)),
+        labels: points.map((point) => formatTimelineTick(point.bucket_date)),
         datasets: [
           {
             label: METRIC_LABELS[metricKey],
@@ -211,10 +253,11 @@ function TimelineChart({
             pointBorderColor: "#111827",
             pointHoverBackgroundColor: palette.line,
             pointHoverBorderColor: "#E5E7EB",
-            pointHoverRadius: 4,
-            pointRadius: 0,
+            pointHoverRadius: 5,
+            pointRadius: 3,
             borderWidth: 2,
-            tension: 0.32,
+            tension: 0,
+            spanGaps: false,
             fill: true,
           },
         ],
@@ -238,8 +281,13 @@ function TimelineChart({
             bodyColor: "#E5E7EB",
             displayColors: false,
             callbacks: {
-              label: (context: TooltipItem<"line">) =>
-                formatMetricNumber(metricKey, Number(context.parsed.y ?? NaN)),
+              label: (context: TooltipItem<"line">) => {
+                const point = points[context.dataIndex]
+                if (!point || point.metric_value_num == null) {
+                  return gapTooltipLabel(metricKey, point?.gap_reason ?? null)
+                }
+                return `${formatMetricNumber(metricKey, point.metric_value_num)} · n=${point.sample_size}`
+              },
             },
           },
         },
@@ -312,10 +360,17 @@ function AnalyticsTrendPanel({
     metric_key: metricKey,
   })
   const historyPoints = history.data?.items ?? []
-  const latestPoint = historyPoints[historyPoints.length - 1]
-  const previousPoint = historyPoints[historyPoints.length - 2]
+  const latestPoint = findLatestValuePoint(historyPoints)
+  const latestIndex = latestPoint
+    ? historyPoints.findIndex((point) => point.bucket_date === latestPoint.bucket_date)
+    : -1
+  const previousPoint =
+    latestIndex > 0 ? findPreviousValuePoint(historyPoints, latestIndex) : undefined
   const change =
-    latestPoint && previousPoint
+    latestPoint &&
+    previousPoint &&
+    latestPoint.metric_value_num != null &&
+    previousPoint.metric_value_num != null
       ? latestPoint.metric_value_num - previousPoint.metric_value_num
       : null
 
@@ -345,16 +400,18 @@ function AnalyticsTrendPanel({
                     />
                     <p className="text-sm font-medium">{METRIC_LABELS[metricKey]}</p>
                   </div>
-                  <div className="flex items-end gap-3">
+                  <div className="flex flex-wrap items-end gap-3">
                     <p className="text-3xl font-semibold tracking-tight">
-                      {formatMetricNumber(
-                        metricKey,
-                        latestPoint?.metric_value_num ?? NaN,
-                      )}
+                      {formatMetricNumber(metricKey, latestPoint?.metric_value_num)}
                     </p>
+                    {latestPoint?.low_sample ? (
+                      <Badge variant="outline" className="mb-1 text-[10px] uppercase">
+                        Low sample
+                      </Badge>
+                    ) : null}
                     <p className="pb-1 text-xs text-muted-foreground">
                       {history.data
-                        ? `${historyPoints.length} points`
+                        ? `${historyPoints.length} points · 7-day rolling`
                         : "Waiting for data"}
                     </p>
                   </div>
@@ -382,7 +439,9 @@ function AnalyticsTrendPanel({
                         )}`}
                   </p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {latestPoint ? formatRelativeDate(latestPoint.computed_at) : "—"}
+                    {latestPoint
+                      ? formatRelativeDate(latestPoint.bucket_date)
+                      : "—"}
                   </p>
                 </div>
               </div>
@@ -489,7 +548,7 @@ function AnalyticsPage() {
 
   async function handleRecompute() {
     try {
-      const result = await recompute.mutateAsync({ window_days: 30 })
+      const result = await recompute.mutateAsync({ window_days: 90 })
       toast.success(`Analytics recompute queued: ${result.task_id}`)
     } catch (error) {
       const message =
@@ -538,7 +597,7 @@ function AnalyticsPage() {
       title="Analytics"
       description={
         analytics.data
-          ? `Latest snapshot for ${formatWindow(
+          ? `7-day rolling median through ${formatWindow(
               analytics.data.window_start,
               analytics.data.window_end,
             )}`
@@ -717,7 +776,8 @@ function AnalyticsPage() {
           <div>
             <h3 className="text-lg font-semibold tracking-tight">Line charts</h3>
             <p className="text-sm text-muted-foreground">
-              Trendlines for every key review metric in the selected scope.
+              Rolling 7-day median trendlines for every key review metric in the
+              selected scope. Buckets use UTC; labels follow your local timezone.
             </p>
           </div>
         </div>
