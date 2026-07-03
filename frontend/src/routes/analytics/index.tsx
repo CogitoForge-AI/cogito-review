@@ -621,8 +621,8 @@ function AnalyticsPage() {
       <section className="rounded-[28px] border border-border/70 bg-background shadow-sm">
         <div className="p-5 sm:p-6">
           <div className="grid gap-4">
-            <div className="grid gap-3 lg:grid-cols-[180px_minmax(240px,1fr)_180px] lg:items-end">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+              <div className="w-44 shrink-0">
                 <Label className="mb-2 flex items-center gap-2 text-[11px] font-semibold tracking-[0.18em] text-muted-foreground uppercase">
                   <Filter className="size-3.5" />
                   <span>Scope filter</span>
@@ -633,7 +633,7 @@ function AnalyticsPage() {
                     handleScopeChange(value)
                   }
                 >
-                  <SelectTrigger className="h-10 border-border/70 bg-background shadow-none">
+                  <SelectTrigger className="h-10 w-full border-border/70 bg-background shadow-none">
                     <SelectValue placeholder="Select scope" />
                   </SelectTrigger>
                   <SelectContent>
@@ -644,7 +644,7 @@ function AnalyticsPage() {
                 </Select>
               </div>
 
-              <div className="min-w-0">
+              <div className="w-64 shrink-0">
                 <Label className="mb-2 flex items-center gap-2 text-[11px] font-semibold tracking-[0.18em] text-muted-foreground uppercase">
                   <GitBranch className="size-3.5" />
                   <span>Target</span>
@@ -656,7 +656,7 @@ function AnalyticsPage() {
                       updateScope({ scope: "team", team_id: value })
                     }
                   >
-                    <SelectTrigger className="h-10 border-border/70 bg-background shadow-none">
+                    <SelectTrigger className="h-10 w-full border-border/70 bg-background shadow-none">
                       <SelectValue placeholder={selectedTeamName} />
                     </SelectTrigger>
                     <SelectContent>
@@ -674,7 +674,7 @@ function AnalyticsPage() {
                       updateScope({ scope: "repo", repo_integration_id: value })
                     }
                   >
-                    <SelectTrigger className="h-10 border-border/70 bg-background shadow-none">
+                    <SelectTrigger className="h-10 w-full border-border/70 bg-background shadow-none">
                       <SelectValue placeholder={selectedRepoName} />
                     </SelectTrigger>
                     <SelectContent>
@@ -686,13 +686,13 @@ function AnalyticsPage() {
                     </SelectContent>
                   </Select>
                 ) : (
-                  <div className="flex h-10 items-center rounded-md border border-dashed border-border/70 bg-muted/20 px-3 text-sm text-muted-foreground">
-                    All enabled repositories
+                  <div className="flex h-10 w-full items-center overflow-hidden rounded-md border border-dashed border-border/70 bg-muted/20 px-3 text-sm text-muted-foreground">
+                    <span className="truncate">All enabled repositories</span>
                   </div>
                 )}
               </div>
 
-              <div className="min-w-0">
+              <div className="w-40 shrink-0">
                 <Label className="mb-2 flex items-center gap-2 text-[11px] font-semibold tracking-[0.18em] text-muted-foreground uppercase">
                   <CalendarRange className="size-3.5" />
                   <span>Time range</span>
@@ -701,7 +701,7 @@ function AnalyticsPage() {
                   value={historyRange}
                   onValueChange={(value: HistoryRangeOption) => setHistoryRange(value)}
                 >
-                  <SelectTrigger className="h-10 border-border/70 bg-background shadow-none">
+                  <SelectTrigger className="h-10 w-full border-border/70 bg-background shadow-none">
                     <SelectValue placeholder="Select range" />
                   </SelectTrigger>
                   <SelectContent>

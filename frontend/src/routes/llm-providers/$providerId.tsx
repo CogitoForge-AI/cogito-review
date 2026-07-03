@@ -33,7 +33,7 @@ function LlmProviderDetailPage() {
       }
     >
       {providerQuery.isPending ? (
-        <Skeleton className="h-96 max-w-lg" />
+        <Skeleton className="h-96 w-full" />
       ) : providerQuery.isError || !provider ? (
         <p className="text-destructive text-sm">LLM provider not found.</p>
       ) : (
