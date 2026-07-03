@@ -239,13 +239,17 @@ Update `.env` (or your orchestrator):
 COGITO_REVIEW_AGENT_IMAGE=ghcr.io/cogitoforge-ai/cogito-review-agent:0.2.0
 ```
 
-Deploy with Compose:
+Deploy with Compose (production hosts do not need the full repository — use `deploy/docker/` only):
 
 ```bash
-make prod
+cd deploy/docker
+docker compose pull
+docker compose up -d
 ```
 
 Migrations run automatically via the `migrate` init service on stack bring-up.
+
+Do not use `make prod` on production servers; that target is for local prod-like testing from a repository checkout.
 
 ## Hotfix flow
 
@@ -328,7 +332,7 @@ feature/* ──PR──► dev ──PR──► main ──push──► GHCR 
 | Release to production | merge `dev` → `main` |
 | Semver release | `git tag -a vX.Y.Z && git push origin vX.Y.Z` |
 | Pull release images | `docker pull ghcr.io/cogitoforge-ai/cogito-review:VERSION` |
-| Deploy | `make prod` |
+| Deploy (Docker Compose) | `cd deploy/docker && docker compose pull && docker compose up -d` |
 
 ## Related docs
 

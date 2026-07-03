@@ -40,14 +40,16 @@ make pre-commit-install   # optional: lint/format on git commit
 
 On Docker Desktop (macOS/Windows), set `CHOKIDAR_USEPOLLING=true` in `.env` if HMR misses file changes.
 
-### Production
+### Local prod-like stack
 
 ```bash
 cp .env.example .env
 make prod   # docker compose -f docker-compose.yaml pull && up -d --wait
 ```
 
-Production uses only the base compose file; `docker-compose.override.yaml` is not merged. Init jobs (migrate, opencode config, agent image) run automatically before `app` and `worker` start.
+This target is for contributors who already have the repository checked out. It is **not** the production install path — production deploys from [`deploy/docker/`](../deploy/docker/) (images only; no `make prod`). See [docs/deployment.md](docs/deployment.md).
+
+`make prod` uses only the base compose file; `docker-compose.override.yaml` is not merged. Init jobs (migrate, opencode config, agent image) run automatically before `app` and `worker` start.
 
 ## Compose layout
 
@@ -231,8 +233,8 @@ cd backend && uv run pytest tests/api/test_reviews.py -k webhook
 | Command | Description |
 |---------|-------------|
 | `make dev` | Docker dev with Compose Watch |
-| `make prod` | Production stack (pull GHCR images, auto migrate) |
-| `make prod-down` | Stop the production-like stack |
+| `make prod` | Local prod-like stack from repo root (not production deploy) |
+| `make prod-down` | Stop the local prod-like stack |
 | `make migrate` / `make migrate-down` | dbmate up / down via Compose |
 | `make render-opencode-config` | Regenerate `opencode.generated.json` on host (optional debug) |
 | `make build-agent` | Build agent image locally (`docker build`) |

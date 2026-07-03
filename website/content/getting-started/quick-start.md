@@ -20,12 +20,18 @@ For Kubernetes, see [Kubernetes deployment](../deployment/kubernetes.md).
 
 ## 1. Start the stack
 
-From the repository root:
+Production deployment does not require cloning the full repository or running `make prod`. Use the production bundle under `deploy/docker/`:
 
 ```bash
+cd deploy/docker
 cp .env.example .env
-make prod
+# Edit .env: secrets, COGITO_REVIEW_FRONTEND_URL, bootstrap admin email
+
+docker compose pull
+docker compose up -d
 ```
+
+If you have cloned the repository for local evaluation, you may instead use `make prod` from the repository root — that target is for a **local prod-like** stack only, not for production servers.
 
 This starts the main application image, worker, PostgreSQL, Redis, and the migration job.
 
