@@ -7,11 +7,19 @@ from app.api.pagination import PaginationParams
 from app.auth.dependencies import require_team_action_dep
 from app.dependencies import get_conn
 from app.rbac.catalog import ActionKey
+from app.repositories.repo_integrations import RepoIntegrationRepository
 from app.schemas.repo_integration import (
+    GitConfigValidationResponse,
     RepoIntegrationCreate,
     RepoIntegrationListResponse,
     RepoIntegrationResponse,
     RepoIntegrationUpdate,
+    RepoIntegrationValidate,
+)
+from app.services.git_credential_validation import (
+    GitCredentialValidationError,
+    merge_create_with_current_for_validation,
+    validate_git_credentials_for_integration,
 )
 from app.services.repo_integrations import (
     create_repo_integration,
@@ -22,6 +30,46 @@ from app.services.repo_integrations import (
 )
 
 router = APIRouter()
+
+
+@router.post(
+    "/validate-credentials",
+    response_model=GitConfigValidationResponse,
+)
+async def validate_repo_credentials(
+    team_id: UUID,
+    payload: RepoIntegrationValidate,
+    conn: asyncpg.Connection = Depends(get_conn),
+    _user=Depends(require_team_action_dep(ActionKey.REPO_CONFIGURE_CREDENTIALS)),
+) -> GitConfigValidationResponse:
+    current = None
+    if payload.integration_id is not None:
+        row = await RepoIntegrationRepository(conn).get(payload.integration_id)
+        if row is None or row.team_id != team_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Not found"
+            )
+        current = row
+
+    if current is not None:
+        runtime = merge_create_with_current_for_validation(current, payload)
+        from app.providers.factory import build_git_provider
+
+        git = build_git_provider(runtime)
+        repo_full_name = (
+            payload.repo_full_name.strip() or current.repo_full_name.strip()
+        )
+        result = await git.validate_git_config(repo_full_name)
+        if not result.ok:
+            raise GitCredentialValidationError(result)
+    else:
+        result = await validate_git_credentials_for_integration(payload=payload)
+
+    return GitConfigValidationResponse(
+        ok=True,
+        message=result.message or "Connection successful.",
+        details=result.details,
+    )
 
 
 @router.get("", response_model=RepoIntegrationListResponse)
@@ -59,6 +107,8 @@ async def post_repo(
 ) -> RepoIntegrationResponse:
     try:
         return await create_repo_integration(conn, team_id, payload)
+    except GitCredentialValidationError:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
@@ -95,6 +145,8 @@ async def put_repo(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
     try:
         return await update_repo_integration(conn, integration_id, payload)
+    except GitCredentialValidationError:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 

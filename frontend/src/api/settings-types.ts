@@ -89,6 +89,16 @@ export interface RepoIntegrationCreate {
   enabled?: boolean
 }
 
+export interface GitConfigValidationResponse {
+  ok: boolean
+  message: string
+  details?: Record<string, string> | null
+}
+
+export interface RepoIntegrationValidate extends RepoIntegrationCreate {
+  integration_id?: string | null
+}
+
 export interface RepoIntegrationUpdate {
   name?: string
   git_provider?: string

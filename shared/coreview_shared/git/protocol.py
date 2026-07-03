@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Protocol
 
 from coreview_shared.git.models import (
+    GitConfigValidationResult,
     InlineComment,
     InlineCommentsResult,
     PreparedReview,
@@ -88,3 +89,7 @@ class GitProvider(Protocol):
         file_path: str,
         line: int | None = None,
     ) -> str | None: ...
+
+    async def validate_git_config(
+        self, repo_full_name: str
+    ) -> GitConfigValidationResult: ...

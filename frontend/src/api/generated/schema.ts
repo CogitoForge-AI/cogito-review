@@ -535,6 +535,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/teams/{team_id}/repos/validate-credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate Repo Credentials */
+        post: operations["validate_repo_credentials_api_v1_teams__team_id__repos_validate_credentials_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teams/{team_id}/repos": {
         parameters: {
             query?: never;
@@ -1126,6 +1143,20 @@ export interface components {
              * Format: date-time
              */
             window_end: string;
+        };
+        /** GitConfigValidationResponse */
+        GitConfigValidationResponse: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Message */
+            message: string;
+            /** Details */
+            details?: {
+                [key: string]: string;
+            } | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1848,6 +1879,124 @@ export interface components {
              * @default false
              */
             clear_llm_provider_id: boolean;
+        };
+        /** RepoIntegrationValidate */
+        RepoIntegrationValidate: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Git Provider
+             * @default github
+             */
+            git_provider: string;
+            /**
+             * Repo Full Name
+             * @description owner/repo or org/project/repo — empty accepts all repositories
+             * @default
+             */
+            repo_full_name: string;
+            /**
+             * Github Webhook Secret
+             * @default
+             */
+            github_webhook_secret: string;
+            /**
+             * Github Token
+             * @default
+             */
+            github_token: string;
+            /**
+             * Ado Organization
+             * @default
+             */
+            ado_organization: string;
+            /**
+             * Ado Project
+             * @default
+             */
+            ado_project: string;
+            /**
+             * Ado Pat
+             * @default
+             */
+            ado_pat: string;
+            /**
+             * Ado Webhook Username
+             * @default
+             */
+            ado_webhook_username: string;
+            /**
+             * Ado Webhook Password
+             * @default
+             */
+            ado_webhook_password: string;
+            /**
+             * Gitlab Base Url
+             * @description GitLab instance URL; empty uses https://gitlab.com
+             * @default
+             */
+            gitlab_base_url: string;
+            /**
+             * Gitlab Token
+             * @default
+             */
+            gitlab_token: string;
+            /**
+             * Gitlab Webhook Secret
+             * @default
+             */
+            gitlab_webhook_secret: string;
+            /**
+             * Bitbucket Token
+             * @default
+             */
+            bitbucket_token: string;
+            /**
+             * Bitbucket Webhook Secret
+             * @default
+             */
+            bitbucket_webhook_secret: string;
+            /**
+             * Bitbucket Dc Base Url
+             * @default
+             */
+            bitbucket_dc_base_url: string;
+            /**
+             * Bitbucket Dc Token
+             * @default
+             */
+            bitbucket_dc_token: string;
+            /**
+             * Bitbucket Dc Webhook Username
+             * @default
+             */
+            bitbucket_dc_webhook_username: string;
+            /**
+             * Bitbucket Dc Webhook Password
+             * @default
+             */
+            bitbucket_dc_webhook_password: string;
+            /**
+             * System Prompt
+             * @description Custom OpenCode agent system prompt; empty uses the default
+             * @default
+             */
+            system_prompt: string;
+            /** Llm Provider Id */
+            llm_provider_id?: string | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Integration Id
+             * @description When set, empty credential fields fall back to stored integration values
+             */
+            integration_id?: string | null;
         };
         /** ReviewAnalyticsHistoryPointResponse */
         ReviewAnalyticsHistoryPointResponse: {
@@ -3620,6 +3769,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_repo_credentials_api_v1_teams__team_id__repos_validate_credentials_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepoIntegrationValidate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitConfigValidationResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

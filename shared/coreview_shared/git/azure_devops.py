@@ -7,12 +7,18 @@ from urllib.parse import urlparse
 import httpx
 
 from coreview_shared.git.models import (
+    GitConfigValidationResult,
     InlineComment,
     InlineCommentsResult,
     PreparedReview,
     RemoteRepoAccess,
     ReviewCommentArtifact,
     WebhookEvent,
+)
+from coreview_shared.git.validation_helpers import (
+    ensure_token_present,
+    result_from_http,
+    validation_success,
 )
 from coreview_shared.review import PRContext, PRMetadata
 from coreview_shared.workspace.git_workspace import GitWorkspace
@@ -492,3 +498,129 @@ class AzureDevOpsProvider:
                 len(comments),
             )
         return InlineCommentsResult(posted=(), skipped=tuple(comments))
+
+    async def validate_git_config(
+        self, repo_full_name: str
+    ) -> GitConfigValidationResult:
+        missing = ensure_token_present(self._pat, "azure-devops", token_label="PAT")
+        if missing:
+            return missing
+
+        repo = repo_full_name.strip()
+        organization = self._organization
+        project = self._project
+        if repo:
+            try:
+                organization, project, _repo = parse_repo_full_name(
+                    repo,
+                    organization=organization,
+                    project=project,
+                )
+            except ValueError:
+                return GitConfigValidationResult(
+                    ok=False,
+                    error_code="invalid_config",
+                    message=(
+                        "Azure DevOps repository must use org/project/repo format "
+                        f"(received {repo!r})."
+                    ),
+                    details={"provider": "azure-devops", "repo": repo},
+                )
+
+        if not organization.strip():
+            return GitConfigValidationResult(
+                ok=False,
+                error_code="invalid_config",
+                message=(
+                    "Azure DevOps organization is required. Set org/project/repo "
+                    "or configure organization and project."
+                ),
+                details={"provider": "azure-devops"},
+            )
+
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            connection_response = await client.get(
+                self._api_url(organization, "", "/connectionData"),
+                headers=self._auth_headers(),
+            )
+            if connection_response.status_code >= 400:
+                return result_from_http(
+                    connection_response.status_code,
+                    git_provider="azure-devops",
+                    context="authentication",
+                )
+
+            if not repo:
+                details = {"provider": "azure-devops", "note": "CI validation skipped"}
+                return GitConfigValidationResult(
+                    ok=True,
+                    message="Connection successful.",
+                    details=details,
+                )
+
+            _organization, _project, repo_name = parse_repo_full_name(
+                repo,
+                organization=organization,
+                project=project,
+            )
+            if not _project.strip():
+                return GitConfigValidationResult(
+                    ok=False,
+                    error_code="invalid_config",
+                    message=(
+                        f"Azure DevOps project is required to access repository {repo}."
+                    ),
+                    details={"provider": "azure-devops", "repo": repo},
+                )
+
+            repository_response = await client.get(
+                self._api_url(
+                    _organization, _project, f"/git/repositories/{repo_name}"
+                ),
+                headers=self._auth_headers(),
+            )
+            if repository_response.status_code >= 400:
+                return result_from_http(
+                    repository_response.status_code,
+                    git_provider="azure-devops",
+                    repo_full_name=repo,
+                    context="repository access",
+                )
+
+            repository_id = repository_response.json().get("id")
+            if not repository_id:
+                return validation_success("azure-devops")
+
+            pr_response = await client.get(
+                self._api_url(
+                    _organization,
+                    _project,
+                    f"/git/repositories/{repository_id}/pullrequests",
+                ),
+                headers=self._auth_headers(),
+                params={"searchCriteria.status": "active", "$top": 1},
+            )
+            if pr_response.status_code == 403:
+                return result_from_http(
+                    403,
+                    git_provider="azure-devops",
+                    repo_full_name=repo,
+                    context="pull request read",
+                )
+            if pr_response.status_code >= 400 and pr_response.status_code != 404:
+                return result_from_http(
+                    pr_response.status_code,
+                    git_provider="azure-devops",
+                    repo_full_name=repo,
+                    context="pull request read",
+                )
+
+        details = {
+            "provider": "azure-devops",
+            "note": "CI validation skipped (Azure DevOps CI is not used during review)",
+        }
+        return GitConfigValidationResult(
+            ok=True,
+            message="Connection successful.",
+            details=details,
+        )

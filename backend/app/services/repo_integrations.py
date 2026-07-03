@@ -16,6 +16,10 @@ from app.schemas.repo_integration import (
     RepoIntegrationResponse,
     RepoIntegrationUpdate,
 )
+from app.services.git_credential_validation import (
+    credentials_or_repo_changed,
+    validate_git_credentials_for_integration,
+)
 from app.services.llm_validation import llm_provider_name, validate_llm_provider_for_org
 
 logger = logging.getLogger(__name__)
@@ -176,6 +180,7 @@ async def create_repo_integration(
         msg = "team not found"
         raise ValueError(msg)
     await validate_llm_provider_for_org(conn, payload.llm_provider_id)
+    await validate_git_credentials_for_integration(payload=payload)
     repo = RepoIntegrationRepository(conn)
     ado_organization, ado_project = _infer_ado_org_project(
         payload.git_provider,
@@ -223,6 +228,11 @@ async def update_repo_integration(
     data = payload.model_dump(exclude_unset=True)
     if payload.llm_provider_id is not None:
         await validate_llm_provider_for_org(conn, payload.llm_provider_id)
+    if credentials_or_repo_changed(current, payload):
+        await validate_git_credentials_for_integration(
+            current=current,
+            payload=payload,
+        )
     git_provider = data.get("git_provider", current.git_provider)
     repo_full_name = data.get("repo_full_name", current.repo_full_name)
     ado_organization, ado_project = _infer_ado_org_project(

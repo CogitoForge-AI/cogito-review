@@ -12,6 +12,32 @@ export class ApiError extends Error {
   }
 }
 
+export function apiErrorMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof ApiError)) {
+    return fallback
+  }
+  try {
+    const parsed = JSON.parse(error.body) as {
+      detail?: string | { message?: string }
+    }
+    const detail = parsed.detail
+    if (typeof detail === "string" && detail.trim()) {
+      return detail
+    }
+    if (
+      detail &&
+      typeof detail === "object" &&
+      typeof detail.message === "string" &&
+      detail.message.trim()
+    ) {
+      return detail.message
+    }
+  } catch {
+    // ignore malformed error bodies
+  }
+  return fallback
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   if (init?.body && !headers.has("Content-Type")) {

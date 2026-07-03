@@ -2,12 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/api/client"
 import type {
+  GitConfigValidationResponse,
   LlmProvider,
   LlmProviderCreate,
   LlmProviderUpdate,
   RepoIntegration,
   RepoIntegrationCreate,
   RepoIntegrationUpdate,
+  RepoIntegrationValidate,
 } from "@/api/settings-types"
 import { usePaginatedList } from "@/hooks/use-paginated-list"
 
@@ -126,6 +128,19 @@ export function useLlmProvider(id: string) {
     ...query,
     data: query.data?.items.find((provider) => provider.id === id),
   }
+}
+
+export function useValidateRepoIntegrationCredentials(teamId: string) {
+  return useMutation({
+    mutationFn: (payload: RepoIntegrationValidate) =>
+      api<GitConfigValidationResponse>(
+        `${reposPath(teamId)}/validate-credentials`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      ),
+  })
 }
 
 export function useCreateRepoIntegration(teamId: string) {
