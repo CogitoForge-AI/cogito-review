@@ -1,0 +1,66 @@
+namespace: cogito-review
+operatorNamespace: cogito-review-system
+
+images:
+  app:
+    repository: ghcr.io/cogitoforge-ai/cogito-review
+    tag: latest
+    pullPolicy: IfNotPresent
+  agent:
+    repository: ghcr.io/cogitoforge-ai/cogito-review-agent
+    tag: latest
+  operator:
+    repository: ghcr.io/cogitoforge-ai/cogito-review-operator
+    tag: latest
+    pullPolicy: IfNotPresent
+
+postgres:
+  image: postgres:16-alpine
+  storage: 10Gi
+  user: app
+  password: app
+  database: app
+
+redis:
+  image: redis:7-alpine
+
+api:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+worker:
+  replicas: 1
+  concurrency: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+operator:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+runtime:
+  installationRef: main
+  runtimePolicyRef: default
+  scalingPolicyRef: default
+  workspaceRoot: /workspaces
+
+secrets:
+  callback: change-me-callback-secret
+  session: change-me-session-secret
+  encryptionKey: change-me-encryption-key-32chars-min

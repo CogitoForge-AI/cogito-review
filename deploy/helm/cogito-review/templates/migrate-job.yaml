@@ -1,0 +1,40 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cogito-review-migrate
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "cogito-review.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "5"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: migrate
+        image: {{ include "cogito-review.appImage" . }}
+        imagePullPolicy: {{ .Values.images.app.pullPolicy }}
+        command: ["dbmate", "-d", "/app/migrations", "--wait", "up"]
+        envFrom:
+        - configMapRef:
+            name: cogito-review-config
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: review-db
+              key: DATABASE_URL
+        - name: COGITO_REVIEW_CELERY_BROKER_URL
+          valueFrom:
+            secretKeyRef:
+              name: review-redis
+              key: REDIS_URL
+        - name: COGITO_REVIEW_AGENT_CALLBACK_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: review-callback
+              key: secret

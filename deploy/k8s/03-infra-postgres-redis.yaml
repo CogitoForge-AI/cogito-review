@@ -1,11 +1,11 @@
-# Optional in-cluster PostgreSQL and Redis for local / kind testing.
-# Skip this file when using external managed databases.
+# In-cluster PostgreSQL and Redis for the Cogito Review installation.
 apiVersion: v1
 kind: Service
 metadata:
   name: postgres
   namespace: cogito-review
 spec:
+  clusterIP: None
   selector:
     app.kubernetes.io/name: postgres
   ports:
@@ -13,11 +13,12 @@ spec:
     targetPort: 5432
 ---
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: postgres
   namespace: cogito-review
 spec:
+  serviceName: postgres
   replicas: 1
   selector:
     matchLabels:
@@ -39,11 +40,23 @@ spec:
           value: app
         - name: POSTGRES_DB
           value: app
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
         readinessProbe:
           exec:
             command: [pg_isready, -U, app]
           initialDelaySeconds: 5
           periodSeconds: 5
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 10Gi
 ---
 apiVersion: v1
 kind: Service
