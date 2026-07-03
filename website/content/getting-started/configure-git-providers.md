@@ -41,7 +41,7 @@ The backend uses this record to validate webhooks and prepare review jobs. The a
 
 Before adding repositories, connect each Git provider once per team under **Team → Git Connections**:
 
-- **GitHub.com:** install the Cogito Review **GitHub App** (no PAT). Requires server configuration — see [GitHub App setup](../deployment/github-app-setup.md).
+- **GitHub.com:** each deployment uses **your own GitHub App** (self-hosted — not a shared SaaS app). Platform operator creates the App and configures server env vars; team admins install it from the UI. See **[GitHub App setup](../deployment/github-app-setup.md)** for the full guide (create App, webhook/Setup URL, permissions, events, env vars, troubleshooting).
 - **Other providers:** personal access token stored encrypted on the team connection.
 
 ## Common configuration flow
@@ -75,12 +75,13 @@ Webhook secrets are not live-tested during credential validation; only API token
 
 ### GitHub
 
-- Team connection: **GitHub App** install from **Team → Git Connections**
-- Webhook endpoint: `/api/v1/webhooks/github/app` (App-level; configured on the GitHub App, not per repository)
-- Verification: App webhook secret (`COGITO_REVIEW_GITHUB_APP_WEBHOOK_SECRET`)
-- Review events: PR open, reopen, and synchronize flows
-- Comment support: inline review comments plus summary comments
-- Per-repo webhook secret: not required when using a GitHub App connection
+- **Self-hosted:** create and own a GitHub App per deployment (see [GitHub App setup](../deployment/github-app-setup.md)).
+- Team connection: **Install GitHub App** from **Team → Git Connections** (no PAT).
+- Webhook endpoint: `/api/v1/webhooks/github/app` (configured on your GitHub App, not per repository).
+- Verification: App webhook secret (`COGITO_REVIEW_GITHUB_APP_WEBHOOK_SECRET`).
+- Review events: `pull_request` (open, reopen, synchronize).
+- Analytics: `pull_request_review_comment` (thread replies `Helpful` / `Not Helpful`).
+- Per-repo webhook secret: not required for GitHub App connections.
 
 ### GitLab
 

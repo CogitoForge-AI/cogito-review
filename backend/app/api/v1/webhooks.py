@@ -335,7 +335,7 @@ async def github_app_webhook(
             content={"detail": "installation repository event acknowledged"},
         )
 
-    if event_type != "pull_request":
+    if event_type not in {"pull_request", "pull_request_review_comment"}:
         record_webhook_event("github", "ignored")
         return JSONResponse(status_code=202, content={"detail": "event ignored"})
 

@@ -137,15 +137,19 @@ Kubernetes-only:
 
 ### GitHub App (GitHub.com)
 
+Each **self-hosted deployment** uses a **GitHub App you create** in your GitHub org or account. There is no shared Cogito Review GitHub App in production — register your own App once per deployment.
+
 Required for team-level GitHub connections (`auth_type=app`). GitHub.com no longer accepts PAT connections.
 
 - `COGITO_REVIEW_GITHUB_APP_ID` — numeric App ID from GitHub App settings
 - `COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY` — PEM private key generated when the App is created (see [GitHub App credentials](#github-app-credentials))
 - `COGITO_REVIEW_GITHUB_APP_WEBHOOK_SECRET` — webhook secret from GitHub App settings (verifies inbound App webhooks)
-- `COGITO_REVIEW_GITHUB_APP_SLUG` — public app slug (for example `cogito-review`), used in the install URL
+- `COGITO_REVIEW_GITHUB_APP_SLUG` — public app slug (for example `acme-code-review`), used in the install URL
 
 Setup URL (GitHub App settings): `{backend}/api/v1/github/app/callback`
 Webhook URL: `{backend}/api/v1/webhooks/github/app`
+
+**Full step-by-step guide (create App, permissions, events, env vars, troubleshooting):** `website/content/deployment/github-app-setup.md`
 
 ## GitHub App credentials
 
@@ -163,7 +167,7 @@ This is separate from **installation access tokens** (minted at runtime, ~1 hour
 
 1. GitHub → **Settings → Developer settings → GitHub Apps → New GitHub App** (or open the existing Cogito Review app).
 2. Configure permissions: Contents (read), Pull requests (read/write), Checks (read), Metadata (read).
-3. Subscribe to events: `pull_request`, `installation`, `installation_repositories`.
+3. Subscribe to events: `pull_request`, `pull_request_review_comment`, `installation`, `installation_repositories`.
 4. Click **Generate a private key**. GitHub downloads a `.pem` file **once**; store it securely.
 5. Copy the **App ID** and **Webhook secret** from the same page.
 

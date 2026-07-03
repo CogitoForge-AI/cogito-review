@@ -125,15 +125,17 @@ This allows webhook routes to reuse a common review-enqueue flow after provider 
 
 ### GitHub
 
-GitHub.com uses a **GitHub App** team connection (`auth_type=app`), not PAT:
+GitHub.com uses a **GitHub App** team connection (`auth_type=app`), not PAT. **Each self-hosted deployment registers its own GitHub App** on github.com (org or user account).
 
-1. Platform operator configures `COGITO_REVIEW_GITHUB_APP_*` on the server.
+1. Platform operator creates the GitHub App and configures `COGITO_REVIEW_GITHUB_APP_*` on the server — see `website/content/deployment/github-app-setup.md`.
 2. Team admin installs the app under **Team → Git Connections → Connect GitHub**.
 3. Runtime mints installation access tokens from `installation_id` stored on `git_provider_connections`.
 4. Pull request webhooks are delivered to `/api/v1/webhooks/github/app` using the App webhook secret; per-repo webhook secrets are not required for App connections.
+5. The GitHub App must subscribe to `pull_request_review_comment` so replies such as `Helpful` on AI inline comments update review finding feedback.
 
 - webhook signature: HMAC SHA-256 (`X-Hub-Signature-256`) with App webhook secret
 - handled actions: `opened`, `synchronize`, `reopened`
+- analytics feedback: threaded replies on AI inline comments via `pull_request_review_comment`
 - supports inline review comments and issue-style summary comments
 
 ### GitLab
@@ -168,7 +170,7 @@ does not auto-subscribe analytics events.
 
 | Provider | Events to enable | Notes |
 | --- | --- | --- |
-| GitHub | `pull_request`, `pull_request_review_comment` | Uses existing repository webhook |
+| GitHub | `pull_request`, `pull_request_review_comment` | GitHub App webhook (`/webhooks/github/app`) must subscribe to both events |
 | GitLab | Merge request events, Comments (`Note Hook`) | Same project webhook URL |
 | Bitbucket Cloud | `pullrequest:created`, `pullrequest:updated`, `pullrequest:fulfilled`, `pullrequest:comment_created` | Same workspace/repo webhook URL |
 | Bitbucket Data Center | `pr:opened`, `pr:reopened`, `pr:merged`, `pr:comment:added` (or `pr:comment_added`) | Same webhook URL |
