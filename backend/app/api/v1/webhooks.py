@@ -17,7 +17,7 @@ from app.repositories.repo_integrations import RepoIntegrationRepository
 from app.repositories.reviews import ReviewRepository
 from app.schemas.review import ReviewResponse
 from app.services.provider_resolution import (
-    build_review_runtime_config,
+    build_review_runtime_config_for_integration,
     resolve_llm_provider_for_repo,
 )
 from app.services.review_analytics_events import ingest_provider_analytics_event
@@ -128,7 +128,8 @@ async def _enqueue_webhook_review(
     _assert_repo_matches_integration(repo_integration, repo_full_name)
 
     llm_provider = await resolve_llm_provider_for_repo(conn, repo_integration)
-    runtime_config = build_review_runtime_config(
+    runtime_config = await build_review_runtime_config_for_integration(
+        conn,
         repo_integration,
         llm_provider or _dummy_llm_provider(),
     )

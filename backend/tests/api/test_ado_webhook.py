@@ -12,9 +12,9 @@ from app.dependencies import get_conn
 from app.main import create_app
 from app.repositories.llm_providers import LlmProviderRow
 from app.repositories.organizations import DEFAULT_ORG_ID
-from app.repositories.repo_integrations import RepoIntegrationRow
 from app.repositories.teams import DEFAULT_TEAM_ID
 from tests.conftest import make_dev_user, make_review_row
+from tests.helpers.webhooks import make_test_repo_integration, runtime_config_patch
 
 
 @pytest.fixture
@@ -59,35 +59,15 @@ def _llm_row() -> LlmProviderRow:
     )
 
 
-def _ado_repo_row(llm: LlmProviderRow) -> RepoIntegrationRow:
-    now = datetime.now(UTC)
-    return RepoIntegrationRow(
-        id=uuid4(),
-        team_id=DEFAULT_TEAM_ID,
-        name="fabrikam/MyProject/Repo",
+def _ado_repo_integration():
+    return make_test_repo_integration(
         git_provider="azure-devops",
+        name="fabrikam/MyProject/Repo",
         repo_full_name="fabrikam/MyProject/Repo",
-        llm_provider_id=None,
-        github_webhook_secret="",
-        github_token="",
-        system_prompt="",
-        enabled=True,
         ado_organization="fabrikam",
         ado_project="MyProject",
-        ado_pat="ado-pat",
         ado_webhook_username="hook-user",
         ado_webhook_password="hook-pass",
-        gitlab_base_url="",
-        gitlab_token="",
-        gitlab_webhook_secret="",
-        bitbucket_token="",
-        bitbucket_webhook_secret="",
-        bitbucket_dc_base_url="",
-        bitbucket_dc_token="",
-        bitbucket_dc_webhook_username="",
-        bitbucket_dc_webhook_password="",
-        created_at=now,
-        updated_at=now,
     )
 
 
@@ -117,10 +97,14 @@ def _basic_auth_header(username: str, password: str) -> str:
     return f"Basic {token}"
 
 
+def _ado_runtime_patch():
+    return runtime_config_patch(git_provider="azure-devops", ado_pat="ado-pat")
+
+
 @pytest.mark.asyncio
 async def test_ado_webhook_enqueues_review(client: AsyncClient) -> None:
     llm = _llm_row()
-    repo_integration = _ado_repo_row(llm)
+    repo_integration = _ado_repo_integration()
     payload = _ado_payload()
     body = json.dumps(payload).encode()
     delivery_id = payload["id"]
@@ -157,6 +141,7 @@ async def test_ado_webhook_enqueues_review(client: AsyncClient) -> None:
         ),
         patch("app.api.v1.webhooks.ReviewRepository", return_value=mock_repo),
         patch("app.api.v1.webhooks.run_review") as run_review,
+        _ado_runtime_patch(),
     ):
         run_review.delay = MagicMock()
         response = await client.post(
@@ -175,7 +160,7 @@ async def test_ado_webhook_enqueues_review(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_ado_webhook_invalid_auth(client: AsyncClient) -> None:
     llm = _llm_row()
-    repo_integration = _ado_repo_row(llm)
+    repo_integration = _ado_repo_integration()
     body = json.dumps(_ado_payload()).encode()
 
     mock_integration_repo = MagicMock()
@@ -192,6 +177,7 @@ async def test_ado_webhook_invalid_auth(client: AsyncClient) -> None:
             "app.api.v1.webhooks.resolve_llm_provider_for_repo",
             AsyncMock(return_value=llm),
         ),
+        _ado_runtime_patch(),
     ):
         response = await client.post(
             f"/api/v1/webhooks/azure-devops/{repo_integration.id}",
@@ -208,7 +194,7 @@ async def test_ado_webhook_invalid_auth(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_ado_webhook_ignores_completed(client: AsyncClient) -> None:
     llm = _llm_row()
-    repo_integration = _ado_repo_row(llm)
+    repo_integration = _ado_repo_integration()
     payload = _ado_payload()
     payload["eventType"] = "git.pullrequest.updated"
     payload["resource"]["status"] = "completed"
@@ -229,6 +215,7 @@ async def test_ado_webhook_ignores_completed(client: AsyncClient) -> None:
             AsyncMock(return_value=llm),
         ),
         patch("app.api.v1.webhooks.run_review") as run_review,
+        _ado_runtime_patch(),
     ):
         run_review.delay = MagicMock()
         response = await client.post(

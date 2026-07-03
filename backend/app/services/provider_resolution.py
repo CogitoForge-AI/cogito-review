@@ -16,6 +16,7 @@ from app.repositories.repo_integrations import (
     RepoIntegrationRow,
 )
 from app.repositories.teams import TeamRepository
+from app.services.git_credentials import ResolvedGitCredentials, resolve_git_credentials
 
 logger = logging.getLogger(__name__)
 
@@ -59,23 +60,31 @@ async def resolve_llm_provider_by_id(
 def build_review_runtime_config(
     repo_integration: RepoIntegrationRow,
     llm_provider: LlmProviderRow,
+    *,
+    git_credentials: ResolvedGitCredentials,
 ) -> ReviewRuntimeConfig:
+    gitlab_base_url = repo_integration.gitlab_base_url.strip()
+    if not gitlab_base_url:
+        gitlab_base_url = git_credentials.gitlab_base_url
+    bitbucket_dc_base_url = repo_integration.bitbucket_dc_base_url.strip()
+    if not bitbucket_dc_base_url:
+        bitbucket_dc_base_url = git_credentials.bitbucket_dc_base_url
     return ReviewRuntimeConfig(
         git_provider=repo_integration.git_provider,
         github_webhook_secret=repo_integration.github_webhook_secret,
-        github_token=repo_integration.github_token,
+        github_token=git_credentials.github_token,
         ado_organization=repo_integration.ado_organization,
         ado_project=repo_integration.ado_project,
-        ado_pat=repo_integration.ado_pat,
+        ado_pat=git_credentials.ado_pat,
         ado_webhook_username=repo_integration.ado_webhook_username,
         ado_webhook_password=repo_integration.ado_webhook_password,
-        gitlab_base_url=repo_integration.gitlab_base_url,
-        gitlab_token=repo_integration.gitlab_token,
+        gitlab_base_url=gitlab_base_url,
+        gitlab_token=git_credentials.gitlab_token,
         gitlab_webhook_secret=repo_integration.gitlab_webhook_secret,
-        bitbucket_token=repo_integration.bitbucket_token,
+        bitbucket_token=git_credentials.bitbucket_token,
         bitbucket_webhook_secret=repo_integration.bitbucket_webhook_secret,
-        bitbucket_dc_base_url=repo_integration.bitbucket_dc_base_url,
-        bitbucket_dc_token=repo_integration.bitbucket_dc_token,
+        bitbucket_dc_base_url=bitbucket_dc_base_url,
+        bitbucket_dc_token=git_credentials.bitbucket_dc_token,
         bitbucket_dc_webhook_username=repo_integration.bitbucket_dc_webhook_username,
         bitbucket_dc_webhook_password=repo_integration.bitbucket_dc_webhook_password,
         llm_provider_id=llm_provider.provider_id,
@@ -83,6 +92,19 @@ def build_review_runtime_config(
         llm_api_token=llm_provider.api_token,
         llm_model=llm_provider.model,
         opencode_model=llm_provider.opencode_model,
+    )
+
+
+async def build_review_runtime_config_for_integration(
+    conn,
+    repo_integration: RepoIntegrationRow,
+    llm_provider: LlmProviderRow,
+) -> ReviewRuntimeConfig:
+    git_credentials = await resolve_git_credentials(conn, repo_integration)
+    return build_review_runtime_config(
+        repo_integration,
+        llm_provider,
+        git_credentials=git_credentials,
     )
 
 
@@ -105,7 +127,11 @@ async def build_providers_for_repo(
     if llm_provider is None:
         msg = "No LLM provider configured"
         raise ValueError(msg)
-    runtime = build_review_runtime_config(repo_integration, llm_provider)
+    runtime = await build_review_runtime_config_for_integration(
+        conn,
+        repo_integration,
+        llm_provider,
+    )
     return build_providers(runtime, infra=infra)
 
 

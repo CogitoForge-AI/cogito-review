@@ -23,6 +23,7 @@ class ActionKey(StrEnum):
     REPO_UPDATE = "repo.update"
     REPO_DELETE = "repo.delete"
     REPO_CONFIGURE_CREDENTIALS = "repo.configure_credentials"
+    GIT_CONNECTION_MANAGE = "git_connection.manage"
     REVIEW_READ = "review.read"
     REVIEW_RERUN = "review.rerun"
     REVIEW_FINDING_READ = "review.finding.read"
@@ -82,6 +83,7 @@ ACTION_DEFAULT_SCOPE: dict[ActionKey, ScopeKey] = {
     ActionKey.REPO_UPDATE: ScopeKey.TEAM,
     ActionKey.REPO_DELETE: ScopeKey.TEAM,
     ActionKey.REPO_CONFIGURE_CREDENTIALS: ScopeKey.TEAM,
+    ActionKey.GIT_CONNECTION_MANAGE: ScopeKey.TEAM,
     ActionKey.REVIEW_READ: ScopeKey.TEAM,
     ActionKey.REVIEW_RERUN: ScopeKey.TEAM,
     ActionKey.REVIEW_FINDING_READ: ScopeKey.TEAM,

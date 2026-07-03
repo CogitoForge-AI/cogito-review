@@ -34,6 +34,19 @@ Current supported provider keys:
 
 Provider selection happens through `repo_integrations.git_provider`.
 
+## Git Connection layer
+
+Team-scoped Git API credentials are stored in `git_provider_connections`, not on individual repository integrations.
+
+- Each team connects a Git provider once per instance (SaaS or self-hosted URL).
+- Repository integrations reference the connection through `repo_integrations.connection_id`.
+- Runtime credential resolution (`resolve_git_credentials`) reads tokens exclusively from the linked connection.
+- Webhook secrets remain on `repo_integrations` because they are per-repository webhook endpoints.
+
+Team admins manage connections through **Team → Git Connections** (`git_connection.manage` RBAC action). Members with `repo.create` can list repositories from an active connection when adding a repo integration.
+
+Migration `023_git_provider_connections.sql` backfills connections from legacy per-repo tokens and removes token columns from `repo_integrations`.
+
 ## Provider assembly
 
 Provider construction is centralized in:

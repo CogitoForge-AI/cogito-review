@@ -4,6 +4,7 @@ from app.api.v1 import (
     agent_callbacks,
     auth,
     dashboard,
+    git_connections,
     health,
     identity_provider,
     install,
@@ -37,6 +38,11 @@ v1_router.include_router(
     team_repos.router,
     prefix="/teams/{team_id}/repos",
     tags=["repos"],
+)
+v1_router.include_router(
+    git_connections.router,
+    prefix="/teams/{team_id}/git-connections",
+    tags=["git-connections"],
 )
 v1_router.include_router(
     identity_provider.router,

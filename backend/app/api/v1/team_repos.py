@@ -18,8 +18,7 @@ from app.schemas.repo_integration import (
 )
 from app.services.git_credential_validation import (
     GitCredentialValidationError,
-    merge_create_with_current_for_validation,
-    validate_git_credentials_for_integration,
+    validate_repo_integration_payload,
 )
 from app.services.repo_integrations import (
     create_repo_integration,
@@ -42,28 +41,23 @@ async def validate_repo_credentials(
     conn: asyncpg.Connection = Depends(get_conn),
     _user=Depends(require_team_action_dep(ActionKey.REPO_CONFIGURE_CREDENTIALS)),
 ) -> GitConfigValidationResponse:
-    current = None
     if payload.integration_id is not None:
         row = await RepoIntegrationRepository(conn).get(payload.integration_id)
         if row is None or row.team_id != team_id:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Not found"
             )
-        current = row
 
-    if current is not None:
-        runtime = merge_create_with_current_for_validation(current, payload)
-        from app.providers.factory import build_git_provider
-
-        git = build_git_provider(runtime)
-        repo_full_name = (
-            payload.repo_full_name.strip() or current.repo_full_name.strip()
+    try:
+        result = await validate_repo_integration_payload(
+            conn,
+            team_id=team_id,
+            payload=payload,
         )
-        result = await git.validate_git_config(repo_full_name)
-        if not result.ok:
-            raise GitCredentialValidationError(result)
-    else:
-        result = await validate_git_credentials_for_integration(payload=payload)
+    except GitCredentialValidationError:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
     return GitConfigValidationResponse(
         ok=True,

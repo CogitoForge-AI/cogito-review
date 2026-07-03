@@ -18,6 +18,7 @@ from app.repositories.repo_integrations import (
     RepoIntegrationRow,
 )
 from app.repositories.reviews import ReviewRepository, ReviewRow
+from app.services.git_credentials import ResolvedGitCredentials, resolve_git_credentials
 from app.services.provider_resolution import resolve_llm_provider_for_repo
 
 
@@ -55,6 +56,7 @@ def build_agent_environment(
     review: ReviewRow,
     repo_integration: RepoIntegrationRow,
     llm_provider,
+    git_credentials: ResolvedGitCredentials,
     infra: CodeReviewSettings,
 ) -> dict[str, str]:
     if not infra.agent_callback_url.strip():
@@ -64,12 +66,19 @@ def build_agent_environment(
         msg = "COGITO_REVIEW_AGENT_CALLBACK_SECRET is not configured"
         raise ValueError(msg)
 
+    gitlab_base_url = repo_integration.gitlab_base_url.strip()
+    if not gitlab_base_url:
+        gitlab_base_url = git_credentials.gitlab_base_url
+    bitbucket_dc_base_url = repo_integration.bitbucket_dc_base_url.strip()
+    if not bitbucket_dc_base_url:
+        bitbucket_dc_base_url = git_credentials.bitbucket_dc_base_url
+
     env: dict[str, str] = {
         "COGITO_REVIEW_REPO_FULL_NAME": review.repo_full_name,
         "COGITO_REVIEW_PR_NUMBER": str(review.pr_number),
         "COGITO_REVIEW_HEAD_SHA": review.head_sha,
         "COGITO_REVIEW_GIT_PROVIDER": repo_integration.git_provider,
-        "COGITO_REVIEW_GITHUB_TOKEN": repo_integration.github_token,
+        "COGITO_REVIEW_GITHUB_TOKEN": git_credentials.github_token,
         "COGITO_REVIEW_LLM_PROVIDER_ID": llm_provider.provider_id,
         "COGITO_REVIEW_LLM_BASE_URL": llm_provider.base_url,
         "COGITO_REVIEW_LLM_API_TOKEN": llm_provider.api_token,
@@ -90,17 +99,15 @@ def build_agent_environment(
     if repo_integration.git_provider == "azure-devops":
         env["COGITO_REVIEW_ADO_ORGANIZATION"] = repo_integration.ado_organization
         env["COGITO_REVIEW_ADO_PROJECT"] = repo_integration.ado_project
-        env["COGITO_REVIEW_ADO_PAT"] = repo_integration.ado_pat
+        env["COGITO_REVIEW_ADO_PAT"] = git_credentials.ado_pat
     if repo_integration.git_provider == "gitlab":
-        env["COGITO_REVIEW_GITLAB_BASE_URL"] = repo_integration.gitlab_base_url
-        env["COGITO_REVIEW_GITLAB_TOKEN"] = repo_integration.gitlab_token
+        env["COGITO_REVIEW_GITLAB_BASE_URL"] = gitlab_base_url
+        env["COGITO_REVIEW_GITLAB_TOKEN"] = git_credentials.gitlab_token
     if repo_integration.git_provider == "bitbucket":
-        env["COGITO_REVIEW_BITBUCKET_TOKEN"] = repo_integration.bitbucket_token
+        env["COGITO_REVIEW_BITBUCKET_TOKEN"] = git_credentials.bitbucket_token
     if repo_integration.git_provider == "bitbucket-dc":
-        env["COGITO_REVIEW_BITBUCKET_DC_BASE_URL"] = (
-            repo_integration.bitbucket_dc_base_url
-        )
-        env["COGITO_REVIEW_BITBUCKET_DC_TOKEN"] = repo_integration.bitbucket_dc_token
+        env["COGITO_REVIEW_BITBUCKET_DC_BASE_URL"] = bitbucket_dc_base_url
+        env["COGITO_REVIEW_BITBUCKET_DC_TOKEN"] = git_credentials.bitbucket_dc_token
     return env
 
 
@@ -109,6 +116,7 @@ def _secret_env_from_integration(
     review: ReviewRow,
     repo_integration: RepoIntegrationRow,
     llm_provider,
+    git_credentials: ResolvedGitCredentials,
     infra: CodeReviewSettings,
 ) -> dict[str, str]:
     env = build_agent_environment(
@@ -116,6 +124,7 @@ def _secret_env_from_integration(
         review=review,
         repo_integration=repo_integration,
         llm_provider=llm_provider,
+        git_credentials=git_credentials,
         infra=infra,
     )
     secret_keys = {
@@ -140,6 +149,7 @@ def build_review_execution_request(
     review: ReviewRow,
     repo_integration: RepoIntegrationRow,
     llm_provider,
+    git_credentials: ResolvedGitCredentials,
     infra: CodeReviewSettings,
 ) -> ReviewExecutionRequest:
     namespace = infra.k8s_run_namespace or infra.k8s_namespace
@@ -195,6 +205,7 @@ def build_review_execution_request(
             review=review,
             repo_integration=repo_integration,
             llm_provider=llm_provider,
+            git_credentials=git_credentials,
             infra=infra,
         ),
     )
@@ -224,11 +235,14 @@ async def prepare_review_execution(
         msg = "No LLM provider configured"
         raise ValueError(msg)
 
+    git_credentials = await resolve_git_credentials(conn, repo_integration)
+
     return build_review_execution_request(
         review_id=review_id,
         review=review,
         repo_integration=repo_integration,
         llm_provider=llm_provider,
+        git_credentials=git_credentials,
         infra=infra,
     )
 
@@ -257,11 +271,14 @@ async def prepare_review_job(
         msg = "No LLM provider configured"
         raise ValueError(msg)
 
+    git_credentials = await resolve_git_credentials(conn, repo_integration)
+
     environment = build_agent_environment(
         review_id=review_id,
         review=review,
         repo_integration=repo_integration,
         llm_provider=llm_provider,
+        git_credentials=git_credentials,
         infra=infra,
     )
     return ReviewJobRequest(review_id=review_id, environment=environment)

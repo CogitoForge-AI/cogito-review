@@ -7,7 +7,6 @@ import pytest
 
 from app.repositories.repo_integrations import RepoIntegrationRow
 from app.repositories.review_analytics import ReviewCommentArtifactRow
-from app.repositories.teams import DEFAULT_TEAM_ID
 from app.services.review_analytics_events import (
     analytics_provider_ids,
     ingest_provider_analytics_event,
@@ -16,37 +15,15 @@ from app.services.review_analytics_events import (
     supports_applied_fixed_metric,
     supports_review_analytics,
 )
+from tests.helpers.git_connections import make_repo_integration_row
 
 
 def _integration(git_provider: str) -> RepoIntegrationRow:
-    now = datetime.now(UTC)
-    return RepoIntegrationRow(
-        id=uuid4(),
-        team_id=DEFAULT_TEAM_ID,
-        name="acme/backend",
+    return make_repo_integration_row(
         git_provider=git_provider,
-        repo_full_name="acme/backend",
-        llm_provider_id=None,
-        github_webhook_secret="",
-        github_token="",
-        system_prompt="",
-        enabled=True,
         ado_organization="fabrikam",
         ado_project="MyProject",
-        ado_pat="",
-        ado_webhook_username="",
-        ado_webhook_password="",
         gitlab_base_url="https://gitlab.example.com",
-        gitlab_token="",
-        gitlab_webhook_secret="",
-        bitbucket_token="",
-        bitbucket_webhook_secret="",
-        bitbucket_dc_base_url="",
-        bitbucket_dc_token="",
-        bitbucket_dc_webhook_username="",
-        bitbucket_dc_webhook_password="",
-        created_at=now,
-        updated_at=now,
     )
 
 

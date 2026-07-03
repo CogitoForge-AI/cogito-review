@@ -1,12 +1,28 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from coreview_shared.git.azure_devops import parse_repo_full_name
 from coreview_shared.git.models import GitConfigValidationResult
 
 from app.config import ReviewRuntimeConfig
 from app.providers.factory import build_git_provider
-from app.repositories.repo_integrations import RepoIntegrationRow
-from app.schemas.repo_integration import RepoIntegrationCreate, RepoIntegrationUpdate
+from app.repositories.repo_integrations import (
+    RepoIntegrationRepository,
+    RepoIntegrationRow,
+)
+from app.schemas.repo_integration import RepoIntegrationValidate
+from app.services.git_credentials import (
+    connection_to_runtime_config,
+    get_active_connection_for_team,
+    resolve_git_credentials,
+)
+
+
+class GitCredentialValidationError(ValueError):
+    def __init__(self, result: GitConfigValidationResult) -> None:
+        self.result = result
+        super().__init__(result.message or "Git credential validation failed")
 
 
 def _infer_ado_org_project(git_provider: str, repo_full_name: str) -> tuple[str, str]:
@@ -19,182 +35,111 @@ def _infer_ado_org_project(git_provider: str, repo_full_name: str) -> tuple[str,
     return organization, project
 
 
-class GitCredentialValidationError(ValueError):
-    def __init__(self, result: GitConfigValidationResult) -> None:
-        self.result = result
-        super().__init__(result.message or "Git credential validation failed")
-
-
-def _runtime_from_values(
+def _runtime_from_credentials(
     *,
     git_provider: str,
-    repo_full_name: str,
-    github_token: str = "",
-    ado_organization: str = "",
-    ado_project: str = "",
-    ado_pat: str = "",
-    gitlab_base_url: str = "",
-    gitlab_token: str = "",
-    bitbucket_token: str = "",
-    bitbucket_dc_base_url: str = "",
-    bitbucket_dc_token: str = "",
+    credentials,
+    repo_integration: RepoIntegrationRow | None = None,
 ) -> ReviewRuntimeConfig:
-    ado_organization, ado_project = _infer_ado_org_project(git_provider, repo_full_name)
+    ado_organization = ""
+    ado_project = ""
+    if repo_integration is not None:
+        ado_organization = repo_integration.ado_organization
+        ado_project = repo_integration.ado_project
+    gitlab_base_url = credentials.gitlab_base_url
+    bitbucket_dc_base_url = credentials.bitbucket_dc_base_url
+    if repo_integration is not None:
+        if repo_integration.gitlab_base_url.strip():
+            gitlab_base_url = repo_integration.gitlab_base_url.strip()
+        if repo_integration.bitbucket_dc_base_url.strip():
+            bitbucket_dc_base_url = repo_integration.bitbucket_dc_base_url.strip()
     return ReviewRuntimeConfig(
         git_provider=git_provider,
-        github_webhook_secret="",
-        github_token=github_token,
+        github_webhook_secret=repo_integration.github_webhook_secret
+        if repo_integration
+        else "",
+        github_token=credentials.github_token,
         ado_organization=ado_organization,
         ado_project=ado_project,
-        ado_pat=ado_pat,
+        ado_pat=credentials.ado_pat,
         gitlab_base_url=gitlab_base_url,
-        gitlab_token=gitlab_token,
+        gitlab_token=credentials.gitlab_token,
+        bitbucket_token=credentials.bitbucket_token,
+        bitbucket_dc_base_url=bitbucket_dc_base_url,
+        bitbucket_dc_token=credentials.bitbucket_dc_token,
         llm_provider_id="",
         llm_base_url="",
         llm_api_token="",
         llm_model="",
-        bitbucket_token=bitbucket_token,
-        bitbucket_dc_base_url=bitbucket_dc_base_url,
-        bitbucket_dc_token=bitbucket_dc_token,
     )
-
-
-def merge_effective_git_config(
-    *,
-    current: RepoIntegrationRow | None,
-    payload: RepoIntegrationCreate | RepoIntegrationUpdate,
-) -> ReviewRuntimeConfig:
-    if current is None:
-        assert isinstance(payload, RepoIntegrationCreate)
-        return _runtime_from_values(
-            git_provider=payload.git_provider,
-            repo_full_name=payload.repo_full_name,
-            github_token=payload.github_token,
-            ado_pat=payload.ado_pat,
-            gitlab_base_url=payload.gitlab_base_url,
-            gitlab_token=payload.gitlab_token,
-            bitbucket_token=payload.bitbucket_token,
-            bitbucket_dc_base_url=payload.bitbucket_dc_base_url,
-            bitbucket_dc_token=payload.bitbucket_dc_token,
-        )
-
-    assert isinstance(payload, RepoIntegrationUpdate)
-    data = payload.model_dump(exclude_unset=True)
-    git_provider = data.get("git_provider", current.git_provider)
-    repo_full_name = data.get("repo_full_name", current.repo_full_name)
-
-    def _token(field: str, stored: str) -> str:
-        if field not in data:
-            return stored
-        value = data[field]
-        return "" if value is None else str(value)
-
-    return _runtime_from_values(
-        git_provider=git_provider,
-        repo_full_name=repo_full_name,
-        github_token=_token("github_token", current.github_token),
-        ado_pat=_token("ado_pat", current.ado_pat),
-        gitlab_base_url=data.get("gitlab_base_url", current.gitlab_base_url) or "",
-        gitlab_token=_token("gitlab_token", current.gitlab_token),
-        bitbucket_token=_token("bitbucket_token", current.bitbucket_token),
-        bitbucket_dc_base_url=data.get(
-            "bitbucket_dc_base_url", current.bitbucket_dc_base_url
-        )
-        or "",
-        bitbucket_dc_token=_token("bitbucket_dc_token", current.bitbucket_dc_token),
-    )
-
-
-_CREDENTIAL_FIELDS = frozenset(
-    {
-        "git_provider",
-        "repo_full_name",
-        "github_token",
-        "gitlab_token",
-        "gitlab_base_url",
-        "ado_pat",
-        "ado_organization",
-        "ado_project",
-        "bitbucket_token",
-        "bitbucket_dc_token",
-        "bitbucket_dc_base_url",
-    }
-)
-
-
-def credentials_or_repo_changed(
-    current: RepoIntegrationRow,
-    payload: RepoIntegrationUpdate,
-) -> bool:
-    data = payload.model_dump(exclude_unset=True)
-    if not _CREDENTIAL_FIELDS.intersection(data):
-        return False
-    for field in (
-        "github_token",
-        "gitlab_token",
-        "ado_pat",
-        "bitbucket_token",
-        "bitbucket_dc_token",
-    ):
-        if field in data and data[field] == "":
-            return True
-    return True
-
-
-def merge_create_with_current_for_validation(
-    current: RepoIntegrationRow,
-    payload: RepoIntegrationCreate,
-) -> ReviewRuntimeConfig:
-    def _pick(create_value: str, stored: str) -> str:
-        return create_value if create_value.strip() else stored
-
-    git_provider = payload.git_provider or current.git_provider
-    repo_full_name = (
-        payload.repo_full_name
-        if payload.repo_full_name is not None
-        else current.repo_full_name
-    )
-    return _runtime_from_values(
-        git_provider=git_provider,
-        repo_full_name=repo_full_name,
-        github_token=_pick(payload.github_token, current.github_token),
-        ado_pat=_pick(payload.ado_pat, current.ado_pat),
-        gitlab_base_url=payload.gitlab_base_url.strip()
-        if payload.gitlab_base_url.strip()
-        else current.gitlab_base_url,
-        gitlab_token=_pick(payload.gitlab_token, current.gitlab_token),
-        bitbucket_token=_pick(payload.bitbucket_token, current.bitbucket_token),
-        bitbucket_dc_base_url=payload.bitbucket_dc_base_url.strip()
-        if payload.bitbucket_dc_base_url.strip()
-        else current.bitbucket_dc_base_url,
-        bitbucket_dc_token=_pick(
-            payload.bitbucket_dc_token, current.bitbucket_dc_token
-        ),
-    )
-
-
-def _resolve_repo_full_name(
-    *,
-    current: RepoIntegrationRow | None,
-    payload: RepoIntegrationCreate | RepoIntegrationUpdate,
-) -> str:
-    if current is None:
-        assert isinstance(payload, RepoIntegrationCreate)
-        return payload.repo_full_name
-    assert isinstance(payload, RepoIntegrationUpdate)
-    data = payload.model_dump(exclude_unset=True)
-    return data.get("repo_full_name", current.repo_full_name)
 
 
 async def validate_git_credentials_for_integration(
+    conn,
     *,
-    current: RepoIntegrationRow | None = None,
-    payload: RepoIntegrationCreate | RepoIntegrationUpdate,
+    team_id: UUID,
+    connection_id: UUID,
+    repo_full_name: str,
 ) -> GitConfigValidationResult:
-    runtime = merge_effective_git_config(current=current, payload=payload)
+    connection = await get_active_connection_for_team(
+        conn,
+        team_id=team_id,
+        connection_id=connection_id,
+    )
+    runtime = connection_to_runtime_config(connection)
     git = build_git_provider(runtime)
-    repo_full_name = _resolve_repo_full_name(current=current, payload=payload)
     result = await git.validate_git_config(repo_full_name.strip())
     if not result.ok:
         raise GitCredentialValidationError(result)
     return result
+
+
+async def validate_repo_integration_credentials(
+    conn,
+    *,
+    integration: RepoIntegrationRow,
+    repo_full_name: str | None = None,
+) -> GitConfigValidationResult:
+    credentials = await resolve_git_credentials(conn, integration)
+    runtime = _runtime_from_credentials(
+        git_provider=integration.git_provider,
+        credentials=credentials,
+        repo_integration=integration,
+    )
+    git = build_git_provider(runtime)
+    target_repo = (
+        repo_full_name.strip()
+        if repo_full_name is not None
+        else integration.repo_full_name.strip()
+    )
+    result = await git.validate_git_config(target_repo)
+    if not result.ok:
+        raise GitCredentialValidationError(result)
+    return result
+
+
+async def validate_repo_integration_payload(
+    conn,
+    *,
+    team_id: UUID,
+    payload: RepoIntegrationValidate,
+) -> GitConfigValidationResult:
+    if payload.integration_id is not None:
+        integration = await RepoIntegrationRepository(conn).get(payload.integration_id)
+        if integration is None or integration.team_id != team_id:
+            msg = "repo integration not found"
+            raise ValueError(msg)
+        return await validate_repo_integration_credentials(
+            conn,
+            integration=integration,
+            repo_full_name=payload.repo_full_name or None,
+        )
+    if payload.connection_id is None:
+        msg = "connection_id is required"
+        raise ValueError(msg)
+    return await validate_git_credentials_for_integration(
+        conn,
+        team_id=team_id,
+        connection_id=payload.connection_id,
+        repo_full_name=payload.repo_full_name,
+    )
