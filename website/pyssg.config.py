@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from pyssg.contrib.llms import llms
 from pyssg.presets import docs
 from pyssg.plugins import asset_copy
 
@@ -40,6 +41,10 @@ site_config = docs(
     },
     base_url="https://review.cogito-ai.org",
     layout="layout/theme",
+    extra_plugins=[
+        # /llms.txt, /llms-full.txt and per-page .md for AI/IDE agents.
+        llms(markdown_pages=True),
+    ],
 )
 
 site_config.plugins = _with_static_publish_mounts(site_config.plugins)
