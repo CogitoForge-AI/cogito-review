@@ -13,9 +13,9 @@ from app.dependencies import get_conn
 from app.main import create_app
 from app.repositories.llm_providers import LlmProviderRow
 from app.repositories.organizations import DEFAULT_ORG_ID
-from app.repositories.repo_integrations import RepoIntegrationRow
 from app.repositories.teams import DEFAULT_TEAM_ID
 from tests.conftest import make_dev_user, make_review_row
+from tests.helpers.webhooks import make_test_repo_integration, runtime_config_patch
 
 
 @pytest.fixture
@@ -60,35 +60,13 @@ def _llm_row() -> LlmProviderRow:
     )
 
 
-def _bitbucket_repo_row(llm: LlmProviderRow) -> RepoIntegrationRow:
-    now = datetime.now(UTC)
-    return RepoIntegrationRow(
-        id=uuid4(),
-        team_id=DEFAULT_TEAM_ID,
-        name="acme/backend",
+def _bitbucket_repo_integration(llm: LlmProviderRow):
+    return make_test_repo_integration(
         git_provider="bitbucket",
+        name="acme/backend",
         repo_full_name="acme/backend",
         llm_provider_id=llm.id,
-        github_webhook_secret="",
-        github_token="",
-        system_prompt="",
-        enabled=True,
-        ado_organization="",
-        ado_project="",
-        ado_pat="",
-        ado_webhook_username="",
-        ado_webhook_password="",
-        gitlab_base_url="",
-        gitlab_token="",
-        gitlab_webhook_secret="",
-        bitbucket_token="bb-token",
         bitbucket_webhook_secret="hook-secret",
-        bitbucket_dc_base_url="",
-        bitbucket_dc_token="",
-        bitbucket_dc_webhook_username="",
-        bitbucket_dc_webhook_password="",
-        created_at=now,
-        updated_at=now,
     )
 
 
@@ -109,10 +87,14 @@ def _sign(body: bytes, secret: str) -> str:
     return f"sha256={digest}"
 
 
+def _bitbucket_runtime_patch():
+    return runtime_config_patch(git_provider="bitbucket", bitbucket_token="bb-token")
+
+
 @pytest.mark.asyncio
 async def test_bitbucket_webhook_enqueues_review(client: AsyncClient) -> None:
     llm = _llm_row()
-    repo_row = _bitbucket_repo_row(llm)
+    repo_row = _bitbucket_repo_integration(llm)
     body = json.dumps(_payload()).encode()
     signature = _sign(body, "hook-secret")
 
@@ -143,6 +125,7 @@ async def test_bitbucket_webhook_enqueues_review(client: AsyncClient) -> None:
             return_value=make_review_row(repo_integration_id=repo_row.id),
         ),
         patch("app.api.v1.webhooks.run_review.delay") as mock_delay,
+        _bitbucket_runtime_patch(),
     ):
         response = await client.post(
             f"/api/v1/webhooks/bitbucket/{repo_row.id}",
@@ -163,7 +146,7 @@ async def test_bitbucket_webhook_rejects_invalid_signature(
     client: AsyncClient,
 ) -> None:
     llm = _llm_row()
-    repo_row = _bitbucket_repo_row(llm)
+    repo_row = _bitbucket_repo_integration(llm)
     body = json.dumps(_payload()).encode()
 
     with (
@@ -177,6 +160,7 @@ async def test_bitbucket_webhook_rejects_invalid_signature(
             new_callable=AsyncMock,
             return_value=llm,
         ),
+        _bitbucket_runtime_patch(),
     ):
         response = await client.post(
             f"/api/v1/webhooks/bitbucket/{repo_row.id}",

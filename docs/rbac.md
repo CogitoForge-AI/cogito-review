@@ -102,6 +102,7 @@ Evaluated against organization role (for `org_admin` override) and/or team role 
 | `repo.update` | `team` |
 | `repo.delete` | `team` |
 | `repo.configure_credentials` | `team` |
+| `git_connection.manage` | `team` |
 | `review.read` | `team` |
 | `review.rerun` | `team` |
 | `review.finding.read` | `team` |
@@ -137,6 +138,7 @@ Seeded in `015_rbac_foundation.sql`. Org admins may change **team-scoped** rows 
 | Can `member` rerun reviews? | **Yes by default**; org admins can revoke via permission matrix |
 | Superuser bypass RBAC? | **No** — superuser receives `org_admin` assignment |
 | Separate credential action? | Action exists (`repo.configure_credentials`); routes currently use `repo.update` |
+| Git Connection management? | **`git_connection.manage`** for connect/revoke; list uses `repo.read`; repo picker uses `repo.create` |
 | Policy ownership | Single-organization install; matrix is global per deployment |
 
 ---

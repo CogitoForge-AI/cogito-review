@@ -5,23 +5,23 @@ from uuid import UUID
 import asyncpg
 
 _ADO_COLUMNS = """
-    ado_organization, ado_project, ado_pat,
+    ado_organization, ado_project,
     ado_webhook_username, ado_webhook_password
 """
 
 _GITLAB_COLUMNS = """
-    gitlab_base_url, gitlab_token, gitlab_webhook_secret
+    gitlab_base_url, gitlab_webhook_secret
 """
 
 _BITBUCKET_COLUMNS = """
-    bitbucket_token, bitbucket_webhook_secret,
-    bitbucket_dc_base_url, bitbucket_dc_token,
+    bitbucket_webhook_secret,
+    bitbucket_dc_base_url,
     bitbucket_dc_webhook_username, bitbucket_dc_webhook_password
 """
 
 _SELECT_COLUMNS = f"""
-    id, team_id, name, git_provider, repo_full_name, llm_provider_id,
-    github_webhook_secret, github_token, system_prompt, enabled,
+    id, team_id, connection_id, external_repo_id, name, git_provider, repo_full_name,
+    llm_provider_id, github_webhook_secret, system_prompt, enabled,
     {_ADO_COLUMNS},
     {_GITLAB_COLUMNS},
     {_BITBUCKET_COLUMNS},
@@ -33,26 +33,23 @@ _SELECT_COLUMNS = f"""
 class RepoIntegrationRow:
     id: UUID
     team_id: UUID
+    connection_id: UUID
+    external_repo_id: str
     name: str
     git_provider: str
     repo_full_name: str
     llm_provider_id: UUID | None
     github_webhook_secret: str
-    github_token: str
     system_prompt: str
     enabled: bool
     ado_organization: str
     ado_project: str
-    ado_pat: str
     ado_webhook_username: str
     ado_webhook_password: str
     gitlab_base_url: str
-    gitlab_token: str
     gitlab_webhook_secret: str
-    bitbucket_token: str
     bitbucket_webhook_secret: str
     bitbucket_dc_base_url: str
-    bitbucket_dc_token: str
     bitbucket_dc_webhook_username: str
     bitbucket_dc_webhook_password: str
     created_at: datetime
@@ -154,13 +151,13 @@ class RepoIntegrationRepository:
             return []
         rows = await self._conn.fetch(
             """
-            SELECT ri.id, ri.team_id, ri.name, ri.git_provider, ri.repo_full_name,
-                   ri.llm_provider_id, ri.github_webhook_secret, ri.github_token,
-                   ri.system_prompt, ri.enabled, ri.ado_organization, ri.ado_project,
-                   ri.ado_pat, ri.ado_webhook_username, ri.ado_webhook_password,
-                   ri.gitlab_base_url, ri.gitlab_token, ri.gitlab_webhook_secret,
-                   ri.bitbucket_token, ri.bitbucket_webhook_secret,
-                   ri.bitbucket_dc_base_url, ri.bitbucket_dc_token,
+            SELECT ri.id, ri.team_id, ri.connection_id, ri.external_repo_id, ri.name,
+                   ri.git_provider, ri.repo_full_name, ri.llm_provider_id,
+                   ri.github_webhook_secret, ri.system_prompt, ri.enabled,
+                   ri.ado_organization, ri.ado_project,
+                   ri.ado_webhook_username, ri.ado_webhook_password,
+                   ri.gitlab_base_url, ri.gitlab_webhook_secret,
+                   ri.bitbucket_webhook_secret, ri.bitbucket_dc_base_url,
                    ri.bitbucket_dc_webhook_username, ri.bitbucket_dc_webhook_password,
                    ri.created_at, ri.updated_at, t.name AS team_name
             FROM repo_integrations ri
@@ -219,13 +216,13 @@ class RepoIntegrationRepository:
             idx += 1
         args.extend([limit, offset])
         query = f"""
-            SELECT ri.id, ri.team_id, ri.name, ri.git_provider, ri.repo_full_name,
-                   ri.llm_provider_id, ri.github_webhook_secret, ri.github_token,
-                   ri.system_prompt, ri.enabled, ri.ado_organization, ri.ado_project,
-                   ri.ado_pat, ri.ado_webhook_username, ri.ado_webhook_password,
-                   ri.gitlab_base_url, ri.gitlab_token, ri.gitlab_webhook_secret,
-                   ri.bitbucket_token, ri.bitbucket_webhook_secret,
-                   ri.bitbucket_dc_base_url, ri.bitbucket_dc_token,
+            SELECT ri.id, ri.team_id, ri.connection_id, ri.external_repo_id, ri.name,
+                   ri.git_provider, ri.repo_full_name, ri.llm_provider_id,
+                   ri.github_webhook_secret, ri.system_prompt, ri.enabled,
+                   ri.ado_organization, ri.ado_project,
+                   ri.ado_webhook_username, ri.ado_webhook_password,
+                   ri.gitlab_base_url, ri.gitlab_webhook_secret,
+                   ri.bitbucket_webhook_secret, ri.bitbucket_dc_base_url,
                    ri.bitbucket_dc_webhook_username, ri.bitbucket_dc_webhook_password,
                    ri.created_at, ri.updated_at, t.name AS team_name
             FROM repo_integrations ri
@@ -371,25 +368,22 @@ class RepoIntegrationRepository:
         self,
         *,
         team_id: UUID,
+        connection_id: UUID,
+        external_repo_id: str = "",
         name: str,
         git_provider: str,
         repo_full_name: str,
         github_webhook_secret: str,
-        github_token: str,
         system_prompt: str = "",
         enabled: bool = True,
         ado_organization: str = "",
         ado_project: str = "",
-        ado_pat: str = "",
         ado_webhook_username: str = "",
         ado_webhook_password: str = "",
         gitlab_base_url: str = "",
-        gitlab_token: str = "",
         gitlab_webhook_secret: str = "",
-        bitbucket_token: str = "",
         bitbucket_webhook_secret: str = "",
         bitbucket_dc_base_url: str = "",
-        bitbucket_dc_token: str = "",
         bitbucket_dc_webhook_username: str = "",
         bitbucket_dc_webhook_password: str = "",
         llm_provider_id: UUID | None = None,
@@ -397,43 +391,38 @@ class RepoIntegrationRepository:
         row = await self._conn.fetchrow(
             f"""
             INSERT INTO repo_integrations (
-                team_id, name, git_provider, repo_full_name, llm_provider_id,
-                github_webhook_secret, github_token, system_prompt, enabled,
-                ado_organization, ado_project, ado_pat,
+                team_id, connection_id, external_repo_id, name, git_provider,
+                repo_full_name, llm_provider_id, github_webhook_secret, system_prompt,
+                enabled, ado_organization, ado_project,
                 ado_webhook_username, ado_webhook_password,
-                gitlab_base_url, gitlab_token, gitlab_webhook_secret,
-                bitbucket_token, bitbucket_webhook_secret,
-                bitbucket_dc_base_url, bitbucket_dc_token,
+                gitlab_base_url, gitlab_webhook_secret,
+                bitbucket_webhook_secret, bitbucket_dc_base_url,
                 bitbucket_dc_webhook_username, bitbucket_dc_webhook_password
             )
             VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-                $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-                $21, $22, $23
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+                $16, $17, $18, $19, $20
             )
             RETURNING {_SELECT_COLUMNS}
             """,
             team_id,
+            connection_id,
+            external_repo_id.strip(),
             name,
             git_provider,
             repo_full_name.strip(),
             llm_provider_id,
             github_webhook_secret,
-            github_token,
             system_prompt,
             enabled,
             ado_organization,
             ado_project,
-            ado_pat,
             ado_webhook_username,
             ado_webhook_password,
             gitlab_base_url,
-            gitlab_token,
             gitlab_webhook_secret,
-            bitbucket_token,
             bitbucket_webhook_secret,
             bitbucket_dc_base_url,
-            bitbucket_dc_token,
             bitbucket_dc_webhook_username,
             bitbucket_dc_webhook_password,
         )
@@ -446,36 +435,28 @@ class RepoIntegrationRepository:
         self,
         integration_id: UUID,
         *,
+        connection_id: UUID | None = None,
+        external_repo_id: str | None = None,
         name: str | None = None,
         git_provider: str | None = None,
         repo_full_name: str | None = None,
         github_webhook_secret: str | None = None,
-        github_token: str | None = None,
         system_prompt: str | None = None,
         enabled: bool | None = None,
         clear_webhook_secret: bool = False,
-        clear_github_token: bool = False,
         ado_organization: str | None = None,
         ado_project: str | None = None,
-        ado_pat: str | None = None,
         ado_webhook_username: str | None = None,
         ado_webhook_password: str | None = None,
-        clear_ado_pat: bool = False,
         clear_ado_webhook_password: bool = False,
         gitlab_base_url: str | None = None,
-        gitlab_token: str | None = None,
         gitlab_webhook_secret: str | None = None,
-        clear_gitlab_token: bool = False,
         clear_gitlab_webhook_secret: bool = False,
-        bitbucket_token: str | None = None,
         bitbucket_webhook_secret: str | None = None,
-        clear_bitbucket_token: bool = False,
         clear_bitbucket_webhook_secret: bool = False,
         bitbucket_dc_base_url: str | None = None,
-        bitbucket_dc_token: str | None = None,
         bitbucket_dc_webhook_username: str | None = None,
         bitbucket_dc_webhook_password: str | None = None,
-        clear_bitbucket_dc_token: bool = False,
         clear_bitbucket_dc_webhook_password: bool = False,
         llm_provider_id: UUID | None = None,
         clear_llm_provider_id: bool = False,
@@ -494,86 +475,65 @@ class RepoIntegrationRepository:
         row = await self._conn.fetchrow(
             f"""
             UPDATE repo_integrations
-            SET name = $2,
-                git_provider = $3,
-                repo_full_name = $4,
-                llm_provider_id = $18,
+            SET connection_id = COALESCE($2, connection_id),
+                external_repo_id = COALESCE($3, external_repo_id),
+                name = $4,
+                git_provider = $5,
+                repo_full_name = $6,
+                llm_provider_id = $19,
                 github_webhook_secret = CASE
-                    WHEN $12 THEN '' ELSE COALESCE($5, github_webhook_secret)
+                    WHEN $13 THEN '' ELSE COALESCE($7, github_webhook_secret)
                 END,
-                github_token = CASE
-                    WHEN $13 THEN '' ELSE COALESCE($6, github_token)
-                END,
-                system_prompt = COALESCE($7, system_prompt),
-                enabled = $8,
-                ado_organization = COALESCE($9, ado_organization),
-                ado_project = COALESCE($10, ado_project),
-                ado_pat = CASE
-                    WHEN $14 THEN '' ELSE COALESCE($11, ado_pat)
-                END,
-                ado_webhook_username = COALESCE($15, ado_webhook_username),
+                system_prompt = COALESCE($8, system_prompt),
+                enabled = $9,
+                ado_organization = COALESCE($10, ado_organization),
+                ado_project = COALESCE($11, ado_project),
+                ado_webhook_username = COALESCE($14, ado_webhook_username),
                 ado_webhook_password = CASE
-                    WHEN $16 THEN '' ELSE COALESCE($17, ado_webhook_password)
+                    WHEN $15 THEN '' ELSE COALESCE($12, ado_webhook_password)
                 END,
-                gitlab_base_url = COALESCE($19, gitlab_base_url),
-                gitlab_token = CASE
-                    WHEN $20 THEN '' ELSE COALESCE($21, gitlab_token)
-                END,
+                gitlab_base_url = COALESCE($16, gitlab_base_url),
                 gitlab_webhook_secret = CASE
-                    WHEN $22 THEN '' ELSE COALESCE($23, gitlab_webhook_secret)
-                END,
-                bitbucket_token = CASE
-                    WHEN $24 THEN '' ELSE COALESCE($25, bitbucket_token)
+                    WHEN $17 THEN '' ELSE COALESCE($18, gitlab_webhook_secret)
                 END,
                 bitbucket_webhook_secret = CASE
-                    WHEN $26 THEN '' ELSE COALESCE($27, bitbucket_webhook_secret)
+                    WHEN $20 THEN '' ELSE COALESCE($21, bitbucket_webhook_secret)
                 END,
-                bitbucket_dc_base_url = COALESCE($28, bitbucket_dc_base_url),
-                bitbucket_dc_token = CASE
-                    WHEN $29 THEN '' ELSE COALESCE($30, bitbucket_dc_token)
-                END,
+                bitbucket_dc_base_url = COALESCE($22, bitbucket_dc_base_url),
                 bitbucket_dc_webhook_username = COALESCE(
-                    $31, bitbucket_dc_webhook_username
+                    $23, bitbucket_dc_webhook_username
                 ),
                 bitbucket_dc_webhook_password = CASE
-                    WHEN $32 THEN '' ELSE COALESCE($33, bitbucket_dc_webhook_password)
+                    WHEN $24 THEN '' ELSE COALESCE($25, bitbucket_dc_webhook_password)
                 END,
                 updated_at = now()
             WHERE id = $1
             RETURNING {_SELECT_COLUMNS}
             """,
             integration_id,
+            connection_id,
+            external_repo_id,
             name if name is not None else current.name,
             git_provider if git_provider is not None else current.git_provider,
             repo_full_name.strip()
             if repo_full_name is not None
             else current.repo_full_name,
             github_webhook_secret,
-            github_token,
             system_prompt,
             enabled if enabled is not None else current.enabled,
             ado_organization,
             ado_project,
-            ado_pat,
+            ado_webhook_password,
             clear_webhook_secret,
-            clear_github_token,
-            clear_ado_pat,
             ado_webhook_username,
             clear_ado_webhook_password,
-            ado_webhook_password,
-            resolved_llm,
             gitlab_base_url,
-            clear_gitlab_token,
-            gitlab_token,
             clear_gitlab_webhook_secret,
             gitlab_webhook_secret,
-            clear_bitbucket_token,
-            bitbucket_token,
+            resolved_llm,
             clear_bitbucket_webhook_secret,
             bitbucket_webhook_secret,
             bitbucket_dc_base_url,
-            clear_bitbucket_dc_token,
-            bitbucket_dc_token,
             bitbucket_dc_webhook_username,
             clear_bitbucket_dc_webhook_password,
             bitbucket_dc_webhook_password,
@@ -594,26 +554,23 @@ def _row_to_repo_integration(row: asyncpg.Record) -> RepoIntegrationRow:
     return RepoIntegrationRow(
         id=row["id"],
         team_id=row["team_id"],
+        connection_id=row["connection_id"],
+        external_repo_id=row["external_repo_id"],
         name=row["name"],
         git_provider=row["git_provider"],
         repo_full_name=row["repo_full_name"],
         llm_provider_id=row["llm_provider_id"],
         github_webhook_secret=row["github_webhook_secret"],
-        github_token=row["github_token"],
         system_prompt=row["system_prompt"],
         enabled=row["enabled"],
         ado_organization=row["ado_organization"],
         ado_project=row["ado_project"],
-        ado_pat=row["ado_pat"],
         ado_webhook_username=row["ado_webhook_username"],
         ado_webhook_password=row["ado_webhook_password"],
         gitlab_base_url=row["gitlab_base_url"],
-        gitlab_token=row["gitlab_token"],
         gitlab_webhook_secret=row["gitlab_webhook_secret"],
-        bitbucket_token=row["bitbucket_token"],
         bitbucket_webhook_secret=row["bitbucket_webhook_secret"],
         bitbucket_dc_base_url=row["bitbucket_dc_base_url"],
-        bitbucket_dc_token=row["bitbucket_dc_token"],
         bitbucket_dc_webhook_username=row["bitbucket_dc_webhook_username"],
         bitbucket_dc_webhook_password=row["bitbucket_dc_webhook_password"],
         created_at=row["created_at"],

@@ -13,6 +13,8 @@ import {
   TABLE_ACTIONS_HEAD_CLASS,
   TableRowActions,
 } from "@/components/patterns/table-actions"
+import { GitConnectionConnectDialog } from "@/components/git-connections/GitConnectionConnectDialog"
+import { GitConnectionsPanel } from "@/components/git-connections/GitConnectionsPanel"
 import { TeamMemberAddDialog } from "@/components/teams/TeamMemberAddDialog"
 import { TeamRepositoryAddDialog } from "@/components/teams/TeamRepositoryAddDialog"
 import { TeamSettingsDialog } from "@/components/teams/TeamSettingsDialog"
@@ -58,9 +60,13 @@ function TeamDetailPage() {
   const [memberDialogSession, setMemberDialogSession] = useState(0)
   const [settingsDialogOpen, setSettingsDialogOpen] = useState(false)
   const [settingsDialogSession, setSettingsDialogSession] = useState(0)
+  const [gitConnectionDialogOpen, setGitConnectionDialogOpen] = useState(false)
+  const [gitConnectionDialogSession, setGitConnectionDialogSession] = useState(0)
 
   const canUpdateTeam = usePermission("team.update", teamId)
   const canAddRepo = usePermission("repo.create", teamId)
+  const canReadGitConnections = usePermission("repo.read", teamId)
+  const canManageGitConnections = usePermission("git_connection.manage", teamId)
   const canAddMember = usePermission("team.member.add", teamId)
   const canRemoveMember = usePermission("team.member.remove", teamId)
   const team = teams.data?.items.find((row) => row.id === teamId)
@@ -78,6 +84,36 @@ function TeamDetailPage() {
   function openSettingsDialog() {
     setSettingsDialogSession((session) => session + 1)
     setSettingsDialogOpen(true)
+  }
+
+  function openGitConnectionDialog() {
+    setGitConnectionDialogSession((session) => session + 1)
+    setGitConnectionDialogOpen(true)
+  }
+
+  function tabActionButton() {
+    if (tab === "repositories" && canAddRepo) {
+      return (
+        <Button type="button" size="sm" onClick={openRepositoryDialog}>
+          Add repository
+        </Button>
+      )
+    }
+    if (tab === "git-connections" && canManageGitConnections) {
+      return (
+        <Button type="button" size="sm" onClick={openGitConnectionDialog}>
+          Connect provider
+        </Button>
+      )
+    }
+    if (tab === "members" && canAddMember) {
+      return (
+        <Button type="button" size="sm" onClick={openMemberDialog}>
+          Add member
+        </Button>
+      )
+    }
+    return null
   }
 
   return (
@@ -110,19 +146,12 @@ function TeamDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList variant="line">
             <TabsTrigger value="repositories">Repositories</TabsTrigger>
+            {canReadGitConnections ? (
+              <TabsTrigger value="git-connections">Git Connections</TabsTrigger>
+            ) : null}
             <TabsTrigger value="members">Members</TabsTrigger>
           </TabsList>
-          {tab === "repositories" ? (
-            canAddRepo ? (
-              <Button type="button" size="sm" onClick={openRepositoryDialog}>
-                Add repository
-              </Button>
-            ) : null
-          ) : canAddMember ? (
-            <Button type="button" size="sm" onClick={openMemberDialog}>
-              Add member
-            </Button>
-          ) : null}
+          {tabActionButton()}
         </div>
 
         {canAddRepo ? (
@@ -131,6 +160,15 @@ function TeamDetailPage() {
             open={repositoryDialogOpen}
             onOpenChange={setRepositoryDialogOpen}
             sessionKey={repositoryDialogSession}
+          />
+        ) : null}
+
+        {canManageGitConnections ? (
+          <GitConnectionConnectDialog
+            teamId={teamId}
+            open={gitConnectionDialogOpen}
+            onOpenChange={setGitConnectionDialogOpen}
+            sessionKey={gitConnectionDialogSession}
           />
         ) : null}
 
@@ -180,6 +218,15 @@ function TeamDetailPage() {
             )}
           </PaginatedListPanel>
         </TabsContent>
+
+        {canReadGitConnections ? (
+          <TabsContent value="git-connections" className="mt-4">
+            <GitConnectionsPanel
+              teamId={teamId}
+              canManage={canManageGitConnections}
+            />
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="members" className="mt-4">
           {canAddMember ? (

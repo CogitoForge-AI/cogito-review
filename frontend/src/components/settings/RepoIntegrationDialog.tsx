@@ -9,6 +9,7 @@ import type {
   RepoIntegrationUpdate,
   RepoIntegrationValidate,
 } from "@/api/settings-types"
+import { GitConnectionRepoPicker } from "@/components/git-connections/GitConnectionRepoPicker"
 import { Field } from "@/components/forms/Field"
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog"
 import { ProviderPicker } from "@/components/settings/repo-integration/ProviderPicker"
@@ -41,6 +42,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { useGitConnections } from "@/hooks/use-git-connections"
 import {
   useCreateRepoIntegration,
   useDeleteRepoIntegration,
@@ -65,6 +67,8 @@ function repoFormFromIntegration(
 ): RepoIntegrationCreate {
   if (!repo) return emptyRepoForm()
   return {
+    connection_id: repo.connection_id,
+    external_repo_id: repo.external_repo_id,
     name: repo.name,
     git_provider: repo.git_provider,
     repo_full_name: repo.repo_full_name,
@@ -87,14 +91,11 @@ function gitProviderSelectValue(
   return gitProvider
 }
 
-function resolveGitlabBaseUrlForSubmit(
-  isSelfHosted: boolean,
-  gitlabBaseUrl: string,
+function connectionLabel(
+  gitProvider: string,
+  instanceUrl: string,
 ): string {
-  if (!isSelfHosted) {
-    return ""
-  }
-  return gitlabBaseUrl.trim().replace(/\/$/, "")
+  return instanceUrl ? `${gitProvider} (${instanceUrl})` : gitProvider
 }
 
 function RepoIntegrationForm({
@@ -116,6 +117,7 @@ function RepoIntegrationForm({
   const hideProviderSelect = !isEdit && Boolean(preset)
   const hideDisplayName = hideProviderSelect
   const llmProviders = useLlmProviders()
+  const gitConnections = useGitConnections(teamId)
   const createRepo = useCreateRepoIntegration(teamId)
   const updateRepo = useUpdateRepoIntegration(teamId)
   const deleteRepo = useDeleteRepoIntegration(teamId)
@@ -132,21 +134,10 @@ function RepoIntegrationForm({
   )
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [webhookSecret, setWebhookSecret] = useState("")
-  const [githubToken, setGithubToken] = useState("")
-  const [adoPat, setAdoPat] = useState("")
   const [adoWebhookUsername, setAdoWebhookUsername] = useState("")
   const [adoWebhookPassword, setAdoWebhookPassword] = useState("")
-  const [gitlabBaseUrl, setGitlabBaseUrl] = useState(
-    () => repo?.gitlab_base_url ?? "",
-  )
-  const [gitlabToken, setGitlabToken] = useState("")
   const [gitlabWebhookSecret, setGitlabWebhookSecret] = useState("")
-  const [bitbucketToken, setBitbucketToken] = useState("")
   const [bitbucketWebhookSecret, setBitbucketWebhookSecret] = useState("")
-  const [bitbucketDcBaseUrl, setBitbucketDcBaseUrl] = useState(
-    () => repo?.bitbucket_dc_base_url ?? "",
-  )
-  const [bitbucketDcToken, setBitbucketDcToken] = useState("")
   const [bitbucketDcWebhookUsername, setBitbucketDcWebhookUsername] = useState("")
   const [bitbucketDcWebhookPassword, setBitbucketDcWebhookPassword] = useState("")
   const [systemPrompt, setSystemPrompt] = useState(() => repo?.system_prompt ?? "")
@@ -163,8 +154,12 @@ function RepoIntegrationForm({
   const isGitLabSelfHosted =
     isGitLab &&
     (displayPreset?.requireGitlabBaseUrl === true ||
-      !isGitLabCloudUrl(gitlabBaseUrl))
+      !isGitLabCloudUrl(repo?.gitlab_base_url ?? ""))
   const isGitHub = !isAzureDevOps && !isGitLab && !isBitbucket && !isBitbucketDc
+
+  const currentConnection = (gitConnections.data?.items ?? []).find(
+    (connection) => connection.id === (repo?.connection_id ?? form.connection_id),
+  )
 
   const isPending =
     createRepo.isPending ||
@@ -173,42 +168,23 @@ function RepoIntegrationForm({
     validateCredentials.isPending
 
   function buildValidatePayload(): RepoIntegrationValidate {
-    const repoFullName = form.repo_full_name?.trim() ?? ""
-    const resolvedGitlabBaseUrl = isGitLab
-      ? resolveGitlabBaseUrlForSubmit(isGitLabSelfHosted, gitlabBaseUrl)
-      : ""
-    const payload: RepoIntegrationValidate = {
-      name: form.name?.trim() || deriveRepoName(repoFullName),
-      git_provider: form.git_provider,
-      repo_full_name: repoFullName,
-      system_prompt: systemPrompt,
-      enabled: true,
-      llm_provider_id: llmProviderId === "__default__" ? null : llmProviderId,
+    const connectionId = isEdit && repo ? repo.connection_id : form.connection_id
+    return {
+      connection_id: connectionId,
+      repo_full_name: form.repo_full_name?.trim() ?? "",
       integration_id: isEdit && repo ? repo.id : null,
     }
-    if (isAzureDevOps) {
-      payload.ado_pat = adoPat
-    } else if (isGitLab) {
-      payload.gitlab_base_url = resolvedGitlabBaseUrl
-      payload.gitlab_token = gitlabToken
-    } else if (isBitbucket) {
-      payload.bitbucket_token = bitbucketToken
-    } else if (isBitbucketDc) {
-      payload.bitbucket_dc_base_url = bitbucketDcBaseUrl.trim().replace(/\/$/, "")
-      payload.bitbucket_dc_token = bitbucketDcToken
-    } else {
-      payload.github_token = githubToken
-    }
-    return payload
   }
 
   async function handleTestConnection() {
-    if (isGitLab && isGitLabSelfHosted && !gitlabBaseUrl.trim()) {
-      toast.error("GitLab instance URL is required for self-hosted integrations")
+    const connectionId = isEdit && repo ? repo.connection_id : form.connection_id
+    if (!connectionId) {
+      toast.error("Select a Git connection first")
       return
     }
-    if (isBitbucketDc && !bitbucketDcBaseUrl.trim()) {
-      toast.error("Bitbucket Data Center instance URL is required")
+    const repoFullName = form.repo_full_name?.trim() ?? ""
+    if (!repoFullName) {
+      toast.error("Repository is required")
       return
     }
     try {
@@ -224,17 +200,16 @@ function RepoIntegrationForm({
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     const repoFullName = form.repo_full_name?.trim() ?? ""
-    if (isGitLab && isGitLabSelfHosted && !gitlabBaseUrl.trim()) {
-      toast.error("GitLab instance URL is required for self-hosted integrations")
-      return
+    if (!isEdit) {
+      if (!form.connection_id) {
+        toast.error("Select a Git connection first")
+        return
+      }
+      if (!repoFullName) {
+        toast.error("Select a repository")
+        return
+      }
     }
-    if (isBitbucketDc && !bitbucketDcBaseUrl.trim()) {
-      toast.error("Bitbucket Data Center instance URL is required")
-      return
-    }
-    const resolvedGitlabBaseUrl = isGitLab
-      ? resolveGitlabBaseUrlForSubmit(isGitLabSelfHosted, gitlabBaseUrl)
-      : ""
     try {
       if (isEdit && repo) {
         const payload: RepoIntegrationUpdate = {
@@ -248,25 +223,19 @@ function RepoIntegrationForm({
           payload.llm_provider_id = llmProviderId
         }
         if (isAzureDevOps) {
-          if (adoPat) payload.ado_pat = adoPat
           if (adoWebhookUsername) {
             payload.ado_webhook_username = adoWebhookUsername
           }
           if (adoWebhookPassword) payload.ado_webhook_password = adoWebhookPassword
         } else if (isGitLab) {
-          payload.gitlab_base_url = resolvedGitlabBaseUrl
-          if (gitlabToken) payload.gitlab_token = gitlabToken
           if (gitlabWebhookSecret) {
             payload.gitlab_webhook_secret = gitlabWebhookSecret
           }
         } else if (isBitbucket) {
-          if (bitbucketToken) payload.bitbucket_token = bitbucketToken
           if (bitbucketWebhookSecret) {
             payload.bitbucket_webhook_secret = bitbucketWebhookSecret
           }
         } else if (isBitbucketDc) {
-          payload.bitbucket_dc_base_url = bitbucketDcBaseUrl.trim().replace(/\/$/, "")
-          if (bitbucketDcToken) payload.bitbucket_dc_token = bitbucketDcToken
           if (bitbucketDcWebhookUsername) {
             payload.bitbucket_dc_webhook_username = bitbucketDcWebhookUsername
           }
@@ -275,15 +244,15 @@ function RepoIntegrationForm({
           }
         } else {
           if (webhookSecret) payload.github_webhook_secret = webhookSecret
-          if (githubToken) payload.github_token = githubToken
         }
         await updateRepo.mutateAsync({ id: repo.id, payload })
         toast.success("Repository updated")
       } else {
-        const repoFullName = form.repo_full_name?.trim() ?? ""
         const payload: RepoIntegrationCreate = {
-          ...form,
+          connection_id: form.connection_id,
+          external_repo_id: form.external_repo_id,
           name: form.name?.trim() || deriveRepoName(repoFullName),
+          git_provider: form.git_provider,
           repo_full_name: repoFullName,
           system_prompt: systemPrompt,
           enabled: true,
@@ -291,24 +260,17 @@ function RepoIntegrationForm({
             llmProviderId === "__default__" ? null : llmProviderId,
         }
         if (isAzureDevOps) {
-          payload.ado_pat = adoPat
           payload.ado_webhook_username = adoWebhookUsername
           payload.ado_webhook_password = adoWebhookPassword
         } else if (isGitLab) {
-          payload.gitlab_base_url = resolvedGitlabBaseUrl
-          payload.gitlab_token = gitlabToken
           payload.gitlab_webhook_secret = gitlabWebhookSecret
         } else if (isBitbucket) {
-          payload.bitbucket_token = bitbucketToken
           payload.bitbucket_webhook_secret = bitbucketWebhookSecret
         } else if (isBitbucketDc) {
-          payload.bitbucket_dc_base_url = bitbucketDcBaseUrl.trim().replace(/\/$/, "")
-          payload.bitbucket_dc_token = bitbucketDcToken
           payload.bitbucket_dc_webhook_username = bitbucketDcWebhookUsername
           payload.bitbucket_dc_webhook_password = bitbucketDcWebhookPassword
         } else {
           payload.github_webhook_secret = webhookSecret
-          payload.github_token = githubToken
         }
         await createRepo.mutateAsync(payload)
         toast.success("Repository created")
@@ -344,7 +306,7 @@ function RepoIntegrationForm({
       : "Add repository"
 
   const formDescription = isEdit
-    ? "Git credentials, LLM provider, and review prompt for this repository."
+    ? "Git connection, webhooks, LLM provider, and review prompt for this repository."
     : preset
       ? preset.description
       : "Connect a repository for automated code reviews."
@@ -411,12 +373,11 @@ function RepoIntegrationForm({
               <Select
                 value={gitProviderSelectValue(
                   form.git_provider ?? "github",
-                  gitlabBaseUrl,
+                  repo?.gitlab_base_url ?? "",
                 )}
                 onValueChange={(value) => {
                   if (value === "gitlab") {
                     setForm({ ...form, git_provider: "gitlab" })
-                    setGitlabBaseUrl("")
                     return
                   }
                   if (value === "gitlab-self-hosted") {
@@ -442,16 +403,57 @@ function RepoIntegrationForm({
             </Field>
           ) : null}
 
-          <Field label={repoLabel}>
-            <Input
-              required
-              value={form.repo_full_name ?? ""}
-              onChange={(e) =>
-                setForm({ ...form, repo_full_name: e.target.value })
+          {isEdit ? (
+            <>
+              <Field label="Git connection">
+                <Input
+                  readOnly
+                  value={
+                    currentConnection
+                      ? connectionLabel(
+                          currentConnection.git_provider,
+                          currentConnection.instance_url,
+                        )
+                      : repo?.connection_id ?? ""
+                  }
+                  className="bg-muted"
+                />
+              </Field>
+              {repo?.connection_status ? (
+                <p className="text-muted-foreground text-sm">
+                  Connection status: {repo.connection_status}
+                </p>
+              ) : null}
+              <Field label={repoLabel}>
+                <Input
+                  required
+                  value={form.repo_full_name ?? ""}
+                  onChange={(e) =>
+                    setForm({ ...form, repo_full_name: e.target.value })
+                  }
+                  placeholder={repoPlaceholder}
+                />
+              </Field>
+            </>
+          ) : (
+            <GitConnectionRepoPicker
+              teamId={teamId}
+              gitProvider={form.git_provider ?? "github"}
+              connectionId={form.connection_id ?? ""}
+              onConnectionChange={(connectionId) =>
+                setForm({ ...form, connection_id: connectionId })
               }
-              placeholder={repoPlaceholder}
+              repoFullName={form.repo_full_name ?? ""}
+              externalRepoId={form.external_repo_id ?? ""}
+              onRepoChange={({ fullName, externalRepoId }) =>
+                setForm({
+                  ...form,
+                  repo_full_name: fullName,
+                  external_repo_id: externalRepoId,
+                })
+              }
             />
-          </Field>
+          )}
 
           <Field label="LLM provider">
             <Select value={llmProviderId} onValueChange={setLlmProviderId}>
@@ -471,27 +473,30 @@ function RepoIntegrationForm({
             </Select>
           </Field>
 
+          {isEdit && isGitLabSelfHosted && repo?.gitlab_base_url ? (
+            <Field label="GitLab instance">
+              <Input readOnly value={repo.gitlab_base_url} className="bg-muted" />
+            </Field>
+          ) : null}
+
+          {isEdit && isGitLab && !isGitLabSelfHosted ? (
+            <Field label="GitLab instance">
+              <Input readOnly value={GITLAB_CLOUD_BASE_URL} className="bg-muted" />
+            </Field>
+          ) : null}
+
+          {isEdit && isBitbucketDc && repo?.bitbucket_dc_base_url ? (
+            <Field label="Bitbucket Data Center URL">
+              <Input
+                readOnly
+                value={repo.bitbucket_dc_base_url}
+                className="bg-muted"
+              />
+            </Field>
+          ) : null}
+
           {isAzureDevOps ? (
             <>
-              <Field
-                label={
-                  isEdit ? "PAT (leave blank to keep)" : "Personal Access Token"
-                }
-              >
-                <Input
-                  type="password"
-                  required={!isEdit}
-                  value={adoPat}
-                  onChange={(e) => setAdoPat(e.target.value)}
-                  placeholder={
-                    isEdit
-                      ? repo?.ado_pat_configured
-                        ? "Configured"
-                        : "Not set"
-                      : undefined
-                  }
-                />
-              </Field>
               <Field label="Webhook username">
                 <Input
                   required={!isEdit}
@@ -527,144 +532,51 @@ function RepoIntegrationForm({
               </Field>
             </>
           ) : isGitLab ? (
-            <>
-              {isGitLabSelfHosted ? (
-                <Field label="GitLab instance URL">
-                  <Input
-                    required
-                    value={gitlabBaseUrl}
-                    onChange={(e) => setGitlabBaseUrl(e.target.value)}
-                    placeholder="https://gitlab.example.com"
-                  />
-                </Field>
-              ) : (
-                <Field label="GitLab instance">
-                  <Input
-                    readOnly
-                    value={GITLAB_CLOUD_BASE_URL}
-                    className="bg-muted"
-                  />
-                </Field>
-              )}
-              <Field
-                label={
+            <Field
+              label={
+                isEdit
+                  ? "Webhook signing token (leave blank to keep)"
+                  : "Webhook signing token"
+              }
+            >
+              <Input
+                type="password"
+                required={!isEdit}
+                value={gitlabWebhookSecret}
+                onChange={(e) => setGitlabWebhookSecret(e.target.value)}
+                placeholder={
                   isEdit
-                    ? "Personal Access Token (leave blank to keep)"
-                    : "Personal Access Token"
+                    ? repo?.gitlab_webhook_secret_configured
+                      ? "Configured"
+                      : "Not set"
+                    : "Signing token (whsec_...) from GitLab project webhook"
                 }
-              >
-                <Input
-                  type="password"
-                  required={!isEdit}
-                  value={gitlabToken}
-                  onChange={(e) => setGitlabToken(e.target.value)}
-                  placeholder={
-                    isEdit
-                      ? repo?.gitlab_token_configured
-                        ? "Configured"
-                        : "Not set"
-                      : "Scopes: api, read_repository, write_repository"
-                  }
-                />
-              </Field>
-              <Field
-                label={
-                  isEdit
-                    ? "Webhook signing token (leave blank to keep)"
-                    : "Webhook signing token"
-                }
-              >
-                <Input
-                  type="password"
-                  required={!isEdit}
-                  value={gitlabWebhookSecret}
-                  onChange={(e) => setGitlabWebhookSecret(e.target.value)}
-                  placeholder={
-                    isEdit
-                      ? repo?.gitlab_webhook_secret_configured
-                        ? "Configured"
-                        : "Not set"
-                      : "Signing token (whsec_...) from GitLab project webhook"
-                  }
-                />
-              </Field>
-            </>
+              />
+            </Field>
           ) : isBitbucket ? (
-            <>
-              <Field
-                label={
+            <Field
+              label={
+                isEdit
+                  ? "Webhook secret (leave blank to keep)"
+                  : "Webhook secret"
+              }
+            >
+              <Input
+                type="password"
+                required={!isEdit}
+                value={bitbucketWebhookSecret}
+                onChange={(e) => setBitbucketWebhookSecret(e.target.value)}
+                placeholder={
                   isEdit
-                    ? "API token (leave blank to keep)"
-                    : "API token"
+                    ? repo?.bitbucket_webhook_secret_configured
+                      ? "Configured"
+                      : "Not set"
+                    : "Secret from Bitbucket repository webhook"
                 }
-              >
-                <Input
-                  type="password"
-                  required={!isEdit}
-                  value={bitbucketToken}
-                  onChange={(e) => setBitbucketToken(e.target.value)}
-                  placeholder={
-                    isEdit
-                      ? repo?.bitbucket_token_configured
-                        ? "Configured"
-                        : "Not set"
-                      : "Scopes: repository, pullrequest, pipeline"
-                  }
-                />
-              </Field>
-              <Field
-                label={
-                  isEdit
-                    ? "Webhook secret (leave blank to keep)"
-                    : "Webhook secret"
-                }
-              >
-                <Input
-                  type="password"
-                  required={!isEdit}
-                  value={bitbucketWebhookSecret}
-                  onChange={(e) => setBitbucketWebhookSecret(e.target.value)}
-                  placeholder={
-                    isEdit
-                      ? repo?.bitbucket_webhook_secret_configured
-                        ? "Configured"
-                        : "Not set"
-                      : "Secret from Bitbucket repository webhook"
-                  }
-                />
-              </Field>
-            </>
+              />
+            </Field>
           ) : isBitbucketDc ? (
             <>
-              <Field label="Bitbucket Data Center URL">
-                <Input
-                  required
-                  value={bitbucketDcBaseUrl}
-                  onChange={(e) => setBitbucketDcBaseUrl(e.target.value)}
-                  placeholder="https://bitbucket.example.com"
-                />
-              </Field>
-              <Field
-                label={
-                  isEdit
-                    ? "HTTP access token (leave blank to keep)"
-                    : "HTTP access token"
-                }
-              >
-                <Input
-                  type="password"
-                  required={!isEdit}
-                  value={bitbucketDcToken}
-                  onChange={(e) => setBitbucketDcToken(e.target.value)}
-                  placeholder={
-                    isEdit
-                      ? repo?.bitbucket_dc_token_configured
-                        ? "Configured"
-                        : "Not set"
-                      : undefined
-                  }
-                />
-              </Field>
               <Field label="Webhook username">
                 <Input
                   required={!isEdit}
@@ -700,48 +612,27 @@ function RepoIntegrationForm({
               </Field>
             </>
           ) : isGitHub ? (
-            <>
-              <Field
-                label={
-                  isEdit ? "GitHub token (leave blank to keep)" : "GitHub token"
-                }
-              >
-                <Input
-                  type="password"
-                  required={!isEdit}
-                  value={githubToken}
-                  onChange={(e) => setGithubToken(e.target.value)}
-                  placeholder={
-                    isEdit
-                      ? repo?.github_token_configured
-                        ? "Configured"
-                        : "Not set"
-                      : undefined
-                  }
-                />
-              </Field>
-              <Field
-                label={
+            <Field
+              label={
+                isEdit
+                  ? "Webhook secret (leave blank to keep)"
+                  : "Webhook secret"
+              }
+            >
+              <Input
+                type="password"
+                required={!isEdit}
+                value={webhookSecret}
+                onChange={(e) => setWebhookSecret(e.target.value)}
+                placeholder={
                   isEdit
-                    ? "Webhook secret (leave blank to keep)"
-                    : "Webhook secret"
+                    ? repo?.github_webhook_secret_configured
+                      ? "Configured"
+                      : "Not set"
+                    : undefined
                 }
-              >
-                <Input
-                  type="password"
-                  required={!isEdit}
-                  value={webhookSecret}
-                  onChange={(e) => setWebhookSecret(e.target.value)}
-                  placeholder={
-                    isEdit
-                      ? repo?.github_webhook_secret_configured
-                        ? "Configured"
-                        : "Not set"
-                      : undefined
-                  }
-                />
-              </Field>
-            </>
+              />
+            </Field>
           ) : null}
 
           {webhookUrl ? (

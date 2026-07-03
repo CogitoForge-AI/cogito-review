@@ -25,6 +25,7 @@ Major route groups:
 - `reviews`: review list, detail, retry
 - `teams`: team management and team members
 - `teams/{team_id}/repos`: repository integrations scoped to a team
+- `teams/{team_id}/git-connections`: team Git Connection management and repo picker
 - `repositories`: organization-wide repository listing
 - `settings/identity-provider`: SSO configuration
 - `settings/llm-providers`: LLM provider management

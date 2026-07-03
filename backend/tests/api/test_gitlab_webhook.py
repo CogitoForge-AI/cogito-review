@@ -3,7 +3,6 @@ import hashlib
 import hmac
 import json
 import time
-from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -16,9 +15,9 @@ from app.dependencies import get_conn
 from app.main import create_app
 from app.repositories.llm_providers import LlmProviderRow
 from app.repositories.organizations import DEFAULT_ORG_ID
-from app.repositories.repo_integrations import RepoIntegrationRow
 from app.repositories.teams import DEFAULT_TEAM_ID
 from tests.conftest import make_dev_user, make_review_row
+from tests.helpers.webhooks import make_test_repo_integration, runtime_config_patch
 
 
 @pytest.fixture
@@ -63,36 +62,16 @@ def _llm_row() -> LlmProviderRow:
     )
 
 
-def _gitlab_repo_row(llm: LlmProviderRow) -> RepoIntegrationRow:
-    now = datetime.now(UTC)
-    return RepoIntegrationRow(
-        id=uuid4(),
-        team_id=DEFAULT_TEAM_ID,
-        name="acme/backend",
-        git_provider="gitlab",
-        repo_full_name="acme/backend",
-        llm_provider_id=None,
-        github_webhook_secret="",
-        github_token="",
-        system_prompt="",
-        enabled=True,
-        ado_organization="",
-        ado_project="",
-        ado_pat="",
-        ado_webhook_username="",
-        ado_webhook_password="",
-        gitlab_base_url="https://gitlab.example.com",
-        gitlab_token="glpat-test",
-        gitlab_webhook_secret="hook-secret",
-        bitbucket_token="",
-        bitbucket_webhook_secret="",
-        bitbucket_dc_base_url="",
-        bitbucket_dc_token="",
-        bitbucket_dc_webhook_username="",
-        bitbucket_dc_webhook_password="",
-        created_at=now,
-        updated_at=now,
-    )
+def _gitlab_repo_integration(**overrides: object):
+    defaults: dict[str, object] = {
+        "git_provider": "gitlab",
+        "name": "acme/backend",
+        "repo_full_name": "acme/backend",
+        "gitlab_base_url": "https://gitlab.example.com",
+        "gitlab_webhook_secret": "hook-secret",
+    }
+    defaults.update(overrides)
+    return make_test_repo_integration(**defaults)
 
 
 def _gitlab_payload(*, action: str = "open") -> dict:
@@ -134,20 +113,21 @@ def _sign_gitlab_webhook(
     }
 
 
+def _gitlab_runtime_patch():
+    return runtime_config_patch(
+        git_provider="gitlab",
+        gitlab_token="glpat-test",
+        gitlab_base_url="https://gitlab.example.com",
+    )
+
+
 @pytest.mark.asyncio
 async def test_gitlab_webhook_enqueues_review_with_signing_token(
     client: AsyncClient,
 ) -> None:
     llm = _llm_row()
-    repo_integration = replace(
-        _gitlab_repo_row(llm),
+    repo_integration = _gitlab_repo_integration(
         gitlab_webhook_secret=_signing_token(),
-        bitbucket_token="",
-        bitbucket_webhook_secret="",
-        bitbucket_dc_base_url="",
-        bitbucket_dc_token="",
-        bitbucket_dc_webhook_username="",
-        bitbucket_dc_webhook_password="",
     )
     payload = _gitlab_payload(action="open")
     body = json.dumps(payload).encode()
@@ -191,6 +171,7 @@ async def test_gitlab_webhook_enqueues_review_with_signing_token(
         ),
         patch("app.api.v1.webhooks.ReviewRepository", return_value=mock_repo),
         patch("app.api.v1.webhooks.run_review") as run_review,
+        _gitlab_runtime_patch(),
     ):
         run_review.delay = MagicMock()
         response = await client.post(
@@ -206,15 +187,8 @@ async def test_gitlab_webhook_enqueues_review_with_signing_token(
 @pytest.mark.asyncio
 async def test_gitlab_webhook_invalid_signing_token(client: AsyncClient) -> None:
     llm = _llm_row()
-    repo_integration = replace(
-        _gitlab_repo_row(llm),
+    repo_integration = _gitlab_repo_integration(
         gitlab_webhook_secret=_signing_token(),
-        bitbucket_token="",
-        bitbucket_webhook_secret="",
-        bitbucket_dc_base_url="",
-        bitbucket_dc_token="",
-        bitbucket_dc_webhook_username="",
-        bitbucket_dc_webhook_password="",
     )
     body = json.dumps(_gitlab_payload()).encode()
     headers = _sign_gitlab_webhook(
@@ -238,6 +212,7 @@ async def test_gitlab_webhook_invalid_signing_token(client: AsyncClient) -> None
             "app.api.v1.webhooks.resolve_llm_provider_for_repo",
             AsyncMock(return_value=llm),
         ),
+        _gitlab_runtime_patch(),
     ):
         response = await client.post(
             f"/api/v1/webhooks/gitlab/{repo_integration.id}",
@@ -253,7 +228,7 @@ async def test_gitlab_webhook_returns_existing_for_duplicate_commit(
     client: AsyncClient,
 ) -> None:
     llm = _llm_row()
-    repo_integration = _gitlab_repo_row(llm)
+    repo_integration = _gitlab_repo_integration()
     payload = _gitlab_payload(action="open")
     body = json.dumps(payload).encode()
     delivery_id = "wh_duplicate"
@@ -290,6 +265,7 @@ async def test_gitlab_webhook_returns_existing_for_duplicate_commit(
         ),
         patch("app.api.v1.webhooks.ReviewRepository", return_value=mock_repo),
         patch("app.api.v1.webhooks.run_review") as run_review,
+        _gitlab_runtime_patch(),
     ):
         run_review.delay = MagicMock()
         response = await client.post(
@@ -311,7 +287,7 @@ async def test_gitlab_webhook_returns_existing_for_duplicate_commit(
 @pytest.mark.asyncio
 async def test_gitlab_webhook_enqueues_review(client: AsyncClient) -> None:
     llm = _llm_row()
-    repo_integration = _gitlab_repo_row(llm)
+    repo_integration = _gitlab_repo_integration()
     payload = _gitlab_payload(action="open")
     body = json.dumps(payload).encode()
     delivery_id = "evt-123"
@@ -348,6 +324,7 @@ async def test_gitlab_webhook_enqueues_review(client: AsyncClient) -> None:
         ),
         patch("app.api.v1.webhooks.ReviewRepository", return_value=mock_repo),
         patch("app.api.v1.webhooks.run_review") as run_review,
+        _gitlab_runtime_patch(),
     ):
         run_review.delay = MagicMock()
         response = await client.post(
@@ -367,7 +344,7 @@ async def test_gitlab_webhook_enqueues_review(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_gitlab_webhook_invalid_token(client: AsyncClient) -> None:
     llm = _llm_row()
-    repo_integration = _gitlab_repo_row(llm)
+    repo_integration = _gitlab_repo_integration()
     body = json.dumps(_gitlab_payload()).encode()
 
     mock_integration_repo = MagicMock()
@@ -384,6 +361,7 @@ async def test_gitlab_webhook_invalid_token(client: AsyncClient) -> None:
             "app.api.v1.webhooks.resolve_llm_provider_for_repo",
             AsyncMock(return_value=llm),
         ),
+        _gitlab_runtime_patch(),
     ):
         response = await client.post(
             f"/api/v1/webhooks/gitlab/{repo_integration.id}",
@@ -400,7 +378,7 @@ async def test_gitlab_webhook_invalid_token(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_gitlab_webhook_ignores_merge(client: AsyncClient) -> None:
     llm = _llm_row()
-    repo_integration = _gitlab_repo_row(llm)
+    repo_integration = _gitlab_repo_integration()
     body = json.dumps(_gitlab_payload(action="merge")).encode()
 
     mock_integration_repo = MagicMock()
@@ -418,6 +396,7 @@ async def test_gitlab_webhook_ignores_merge(client: AsyncClient) -> None:
             AsyncMock(return_value=llm),
         ),
         patch("app.api.v1.webhooks.run_review") as run_review,
+        _gitlab_runtime_patch(),
     ):
         run_review.delay = MagicMock()
         response = await client.post(

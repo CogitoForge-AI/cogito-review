@@ -35,9 +35,49 @@ export interface LlmProviderUpdate {
   enabled?: boolean
 }
 
+export interface GitConnection {
+  id: string
+  team_id: string
+  git_provider: string
+  instance_url: string
+  auth_type: string
+  external_account_id: string
+  installation_id: number | null
+  status: string
+  connected_by_user_id: string | null
+  connected_at: string
+  revoked_at: string | null
+  linked_repo_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface GitConnectionCreate {
+  git_provider: string
+  instance_url?: string
+  auth_type?: string
+  token?: string
+  external_account_id?: string
+}
+
+export interface GitConnectionRevokeResponse {
+  id: string
+  revoked_at: string
+  linked_repo_count: number
+}
+
+export interface RemoteRepositoryItem {
+  id: string
+  full_name: string
+  name: string
+  url: string | null
+}
+
 export interface RepoIntegration {
   id: string
   team_id: string
+  connection_id: string
+  external_repo_id: string
   name: string
   git_provider: string
   repo_full_name: string
@@ -45,19 +85,15 @@ export interface RepoIntegration {
   llm_provider_name: string | null
   system_prompt: string
   enabled: boolean
+  connection_status: string
   github_webhook_secret_configured: boolean
-  github_token_configured: boolean
   ado_organization: string
   ado_project: string
-  ado_pat_configured: boolean
   ado_webhook_configured: boolean
   gitlab_base_url: string
-  gitlab_token_configured: boolean
   gitlab_webhook_secret_configured: boolean
-  bitbucket_token_configured: boolean
   bitbucket_webhook_secret_configured: boolean
   bitbucket_dc_base_url: string
-  bitbucket_dc_token_configured: boolean
   bitbucket_dc_webhook_configured: boolean
   webhook_url: string
   created_at: string
@@ -65,23 +101,20 @@ export interface RepoIntegration {
 }
 
 export interface RepoIntegrationCreate {
+  connection_id: string
+  external_repo_id?: string
   name?: string
   git_provider?: string
   repo_full_name?: string
   github_webhook_secret?: string
-  github_token?: string
   ado_organization?: string
   ado_project?: string
-  ado_pat?: string
   ado_webhook_username?: string
   ado_webhook_password?: string
   gitlab_base_url?: string
-  gitlab_token?: string
   gitlab_webhook_secret?: string
-  bitbucket_token?: string
   bitbucket_webhook_secret?: string
   bitbucket_dc_base_url?: string
-  bitbucket_dc_token?: string
   bitbucket_dc_webhook_username?: string
   bitbucket_dc_webhook_password?: string
   system_prompt?: string
@@ -95,28 +128,27 @@ export interface GitConfigValidationResponse {
   details?: Record<string, string> | null
 }
 
-export interface RepoIntegrationValidate extends RepoIntegrationCreate {
+export interface RepoIntegrationValidate {
   integration_id?: string | null
+  connection_id?: string | null
+  repo_full_name?: string
 }
 
 export interface RepoIntegrationUpdate {
+  connection_id?: string
+  external_repo_id?: string
   name?: string
   git_provider?: string
   repo_full_name?: string
   github_webhook_secret?: string
-  github_token?: string
   ado_organization?: string
   ado_project?: string
-  ado_pat?: string
   ado_webhook_username?: string
   ado_webhook_password?: string
   gitlab_base_url?: string
-  gitlab_token?: string
   gitlab_webhook_secret?: string
-  bitbucket_token?: string
   bitbucket_webhook_secret?: string
   bitbucket_dc_base_url?: string
-  bitbucket_dc_token?: string
   bitbucket_dc_webhook_username?: string
   bitbucket_dc_webhook_password?: string
   system_prompt?: string

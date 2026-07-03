@@ -94,7 +94,13 @@ Instead, the current product stores “repository integrations” that combine:
 - enabled flag
 - optional custom review system prompt
 
-Every repository integration belongs to exactly one team.
+Every repository integration belongs to exactly one team and links to exactly one Git Connection through `connection_id`.
+
+## Git Connections
+
+Teams connect Git providers once per `(git_provider, instance_url)` combination. Connections store encrypted API credentials (`encrypted_secrets` JSONB). Repository integrations reuse the connection for Git API access; webhook verification fields stay on the integration row.
+
+Team admins connect and revoke connections (`git_connection.manage`). Team members with repository create permission use connections when picking repositories to integrate.
 
 ## Repository matching model
 

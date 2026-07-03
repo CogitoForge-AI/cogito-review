@@ -1,0 +1,52 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
+from app.schemas.pagination import PaginatedResponse
+
+
+class GitConnectionResponse(BaseModel):
+    id: UUID
+    team_id: UUID
+    git_provider: str
+    instance_url: str
+    auth_type: str
+    external_account_id: str
+    installation_id: int | None
+    status: str
+    connected_by_user_id: UUID | None
+    connected_at: datetime
+    revoked_at: datetime | None
+    linked_repo_count: int = 0
+    created_at: datetime
+    updated_at: datetime
+
+
+class GitConnectionListResponse(PaginatedResponse[GitConnectionResponse]):
+    pass
+
+
+class GitConnectionCreate(BaseModel):
+    git_provider: str = Field(min_length=1, max_length=32)
+    instance_url: str = Field(default="", max_length=512)
+    auth_type: str = Field(default="pat", min_length=1, max_length=32)
+    token: str = Field(default="", max_length=512)
+    external_account_id: str = Field(default="", max_length=256)
+
+
+class GitConnectionRevokeResponse(BaseModel):
+    id: UUID
+    revoked_at: datetime
+    linked_repo_count: int
+
+
+class RemoteRepositoryItem(BaseModel):
+    id: str
+    full_name: str
+    name: str
+    url: str | None = None
+
+
+class RemoteRepositoryListResponse(PaginatedResponse[RemoteRepositoryItem]):
+    pass

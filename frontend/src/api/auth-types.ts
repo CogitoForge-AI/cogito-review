@@ -39,6 +39,7 @@ export type ActionKey =
   | "repo.update"
   | "repo.delete"
   | "repo.configure_credentials"
+  | "git_connection.manage"
   | "review.read"
   | "review.rerun"
   | "review.finding.read"

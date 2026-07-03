@@ -13,7 +13,6 @@ from app.dependencies import get_conn
 from app.main import create_app
 from app.repositories.llm_providers import LlmProviderRow
 from app.repositories.organizations import DEFAULT_ORG_ID
-from app.repositories.repo_integrations import RepoIntegrationRow
 from app.repositories.review_analytics import ReviewMetricAnalyticsRow
 from app.repositories.reviews import ReviewFindingRow
 from app.repositories.teams import DEFAULT_TEAM_ID
@@ -22,6 +21,10 @@ from app.services.review_analytics_metrics import (
     GRANULARITY_ROLLING_7D,
 )
 from tests.conftest import make_dev_user, make_effective_permissions, make_review_row
+from tests.helpers.webhooks import (
+    make_test_repo_integration,
+    runtime_config_patch,
+)
 
 
 @pytest.fixture
@@ -74,36 +77,16 @@ def _llm_row() -> LlmProviderRow:
     )
 
 
-def _repo_row(llm: LlmProviderRow) -> RepoIntegrationRow:
-    now = datetime.now(UTC)
-    return RepoIntegrationRow(
-        id=uuid4(),
-        team_id=DEFAULT_TEAM_ID,
+def _repo_row(llm: LlmProviderRow):
+    return make_test_repo_integration(
+        llm_provider_id=llm.id,
         name="owner/repo",
-        git_provider="github",
         repo_full_name="owner/repo",
-        llm_provider_id=None,
-        github_webhook_secret="webhook-secret",
-        github_token="gh-token",
-        system_prompt="",
-        enabled=True,
-        ado_organization="",
-        ado_project="",
-        ado_pat="",
-        ado_webhook_username="",
-        ado_webhook_password="",
-        gitlab_base_url="",
-        gitlab_token="",
-        gitlab_webhook_secret="",
-        bitbucket_token="",
-        bitbucket_webhook_secret="",
-        bitbucket_dc_base_url="",
-        bitbucket_dc_token="",
-        bitbucket_dc_webhook_username="",
-        bitbucket_dc_webhook_password="",
-        created_at=now,
-        updated_at=now,
     )
+
+
+def _runtime_patch():
+    return runtime_config_patch()
 
 
 def _sign_payload(payload: bytes, secret: str) -> str:
@@ -157,6 +140,7 @@ async def test_github_webhook_uses_repo_integration(client: AsyncClient) -> None
         ),
         patch("app.api.v1.webhooks.run_review") as mock_task,
         patch("app.api.v1.webhooks.ReviewRepository", return_value=mock_repo),
+        _runtime_patch(),
     ):
         mock_task.delay = MagicMock()
         response = await client.post(
@@ -236,6 +220,7 @@ async def test_github_webhook_recovers_stale_review_for_same_sha(
         ),
         patch("app.api.v1.webhooks.run_review") as mock_task,
         patch("app.api.v1.webhooks.ReviewRepository", return_value=mock_repo),
+        _runtime_patch(),
     ):
         mock_task.delay = MagicMock()
         response = await client.post(
@@ -316,6 +301,7 @@ async def test_github_webhook_records_analytics_only_event(client: AsyncClient) 
             "app.api.v1.webhooks.ingest_provider_analytics_event",
             AsyncMock(return_value=1),
         ) as ingest_mock,
+        _runtime_patch(),
     ):
         response = await client.post(
             f"/api/v1/webhooks/github/{repo_integration.id}",

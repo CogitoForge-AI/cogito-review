@@ -27,6 +27,7 @@ def default_matrix() -> dict[tuple[str, str, str], bool]:
         ActionKey.REPO_UPDATE,
         ActionKey.REPO_DELETE,
         ActionKey.REPO_CONFIGURE_CREDENTIALS,
+        ActionKey.GIT_CONNECTION_MANAGE,
         ActionKey.REVIEW_READ,
         ActionKey.REVIEW_RERUN,
         ActionKey.REVIEW_FINDING_READ,

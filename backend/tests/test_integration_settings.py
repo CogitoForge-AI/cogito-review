@@ -2,11 +2,11 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from app.config import ReviewRuntimeConfig
-from app.providers.opencode_config import build_opencode_config_from_llm_providers
 from app.repositories.llm_providers import LlmProviderRow
 from app.repositories.organizations import DEFAULT_ORG_ID
-from app.repositories.repo_integrations import RepoIntegrationRow
-from app.repositories.teams import DEFAULT_TEAM_ID
+from app.services.git_credentials import ResolvedGitCredentials
+from app.services.provider_resolution import build_review_runtime_config
+from tests.helpers.git_connections import make_repo_integration_row
 
 
 def _llm_row() -> LlmProviderRow:
@@ -27,59 +27,11 @@ def _llm_row() -> LlmProviderRow:
     )
 
 
-def _repo_row() -> RepoIntegrationRow:
-    now = datetime.now(UTC)
-    return RepoIntegrationRow(
-        id=uuid4(),
-        team_id=DEFAULT_TEAM_ID,
-        name="acme/app",
-        git_provider="github",
-        repo_full_name="acme/app",
-        llm_provider_id=None,
-        github_webhook_secret="secret",
-        github_token="token",
-        system_prompt="",
-        enabled=True,
-        ado_organization="",
-        ado_project="",
-        ado_pat="",
-        ado_webhook_username="",
-        ado_webhook_password="",
-        gitlab_base_url="",
-        gitlab_token="",
-        gitlab_webhook_secret="",
-        bitbucket_token="",
-        bitbucket_webhook_secret="",
-        bitbucket_dc_base_url="",
-        bitbucket_dc_token="",
-        bitbucket_dc_webhook_username="",
-        bitbucket_dc_webhook_password="",
-        created_at=now,
-        updated_at=now,
-    )
-
-
-def test_build_opencode_config_from_llm_providers_literals() -> None:
+def test_build_review_runtime_config_uses_connection_credentials() -> None:
     llm = _llm_row()
-    config = build_opencode_config_from_llm_providers([llm], llm)
-    provider = config["provider"]["openai-compat"]
-    assert provider["options"]["baseURL"] == "https://llm.example.com/v1"
-    assert provider["options"]["apiKey"] == "sk-abc"
-
-
-def test_review_runtime_config_overlay() -> None:
-    llm = _llm_row()
-    repo = _repo_row()
-    cfg = ReviewRuntimeConfig(
-        git_provider=repo.git_provider,
-        github_webhook_secret=repo.github_webhook_secret,
-        github_token=repo.github_token,
-        llm_provider_id=llm.provider_id,
-        llm_base_url=llm.base_url,
-        llm_api_token=llm.api_token,
-        llm_model=llm.model,
-        opencode_model=llm.opencode_model,
-    )
+    repo = make_repo_integration_row()
+    credentials = ResolvedGitCredentials(github_token="token")
+    cfg = build_review_runtime_config(repo, llm, git_credentials=credentials)
     assert cfg.github_token == "token"
     assert cfg.llm_base_url == "https://llm.example.com/v1"
     assert cfg.resolved_opencode_model == "openai-compat/my-model"
@@ -100,36 +52,9 @@ def test_review_runtime_config_resolved_opencode_model_override() -> None:
 
 
 def test_repo_integration_matches_repo() -> None:
-    repo = _repo_row()
+    repo = make_repo_integration_row()
     assert repo.matches_repo("acme/app") is True
     assert repo.matches_repo("other/app") is False
 
-    catch_all = RepoIntegrationRow(
-        id=uuid4(),
-        team_id=DEFAULT_TEAM_ID,
-        name="All",
-        git_provider="github",
-        repo_full_name="",
-        llm_provider_id=None,
-        github_webhook_secret="",
-        github_token="",
-        system_prompt="",
-        enabled=True,
-        ado_organization="",
-        ado_project="",
-        ado_pat="",
-        ado_webhook_username="",
-        ado_webhook_password="",
-        gitlab_base_url="",
-        gitlab_token="",
-        gitlab_webhook_secret="",
-        bitbucket_token="",
-        bitbucket_webhook_secret="",
-        bitbucket_dc_base_url="",
-        bitbucket_dc_token="",
-        bitbucket_dc_webhook_username="",
-        bitbucket_dc_webhook_password="",
-        created_at=datetime.now(UTC),
-        updated_at=datetime.now(UTC),
-    )
+    catch_all = make_repo_integration_row(repo_full_name="")
     assert catch_all.matches_repo("any/repo") is True

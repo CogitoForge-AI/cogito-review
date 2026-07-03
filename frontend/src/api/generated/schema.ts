@@ -589,6 +589,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/teams/{team_id}/git-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Git Connections */
+        get: operations["get_git_connections_api_v1_teams__team_id__git_connections_get"];
+        put?: never;
+        /** Post Git Connection */
+        post: operations["post_git_connection_api_v1_teams__team_id__git_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/git-connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Git Connection By Id */
+        get: operations["get_git_connection_by_id_api_v1_teams__team_id__git_connections__connection_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/git-connections/{connection_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Revoke Git Connection */
+        post: operations["post_revoke_git_connection_api_v1_teams__team_id__git_connections__connection_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/git-connections/{connection_id}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Connection Repositories */
+        get: operations["get_connection_repositories_api_v1_teams__team_id__git_connections__connection_id__repositories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/identity-provider": {
         parameters: {
             query?: never;
@@ -1158,6 +1227,102 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
+        /** GitConnectionCreate */
+        GitConnectionCreate: {
+            /** Git Provider */
+            git_provider: string;
+            /**
+             * Instance Url
+             * @default
+             */
+            instance_url: string;
+            /**
+             * Auth Type
+             * @default pat
+             */
+            auth_type: string;
+            /**
+             * Token
+             * @default
+             */
+            token: string;
+            /**
+             * External Account Id
+             * @default
+             */
+            external_account_id: string;
+        };
+        /** GitConnectionListResponse */
+        GitConnectionListResponse: {
+            /** Items */
+            items: components["schemas"]["GitConnectionResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** GitConnectionResponse */
+        GitConnectionResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Git Provider */
+            git_provider: string;
+            /** Instance Url */
+            instance_url: string;
+            /** Auth Type */
+            auth_type: string;
+            /** External Account Id */
+            external_account_id: string;
+            /** Installation Id */
+            installation_id: number | null;
+            /** Status */
+            status: string;
+            /** Connected By User Id */
+            connected_by_user_id: string | null;
+            /**
+             * Connected At
+             * Format: date-time
+             */
+            connected_at: string;
+            /** Revoked At */
+            revoked_at: string | null;
+            /**
+             * Linked Repo Count
+             * @default 0
+             */
+            linked_repo_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** GitConnectionRevokeResponse */
+        GitConnectionRevokeResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Revoked At
+             * Format: date-time
+             */
+            revoked_at: string;
+            /** Linked Repo Count */
+            linked_repo_count: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1496,6 +1661,13 @@ export interface components {
              * Format: uuid
              */
             team_id: string;
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** External Repo Id */
+            external_repo_id: string;
             /** Name */
             name: string;
             /** Git Provider */
@@ -1510,32 +1682,24 @@ export interface components {
             system_prompt: string;
             /** Enabled */
             enabled: boolean;
+            /** Connection Status */
+            connection_status: string;
             /** Github Webhook Secret Configured */
             github_webhook_secret_configured: boolean;
-            /** Github Token Configured */
-            github_token_configured: boolean;
             /** Ado Organization */
             ado_organization: string;
             /** Ado Project */
             ado_project: string;
-            /** Ado Pat Configured */
-            ado_pat_configured: boolean;
             /** Ado Webhook Configured */
             ado_webhook_configured: boolean;
             /** Gitlab Base Url */
             gitlab_base_url: string;
-            /** Gitlab Token Configured */
-            gitlab_token_configured: boolean;
             /** Gitlab Webhook Secret Configured */
             gitlab_webhook_secret_configured: boolean;
-            /** Bitbucket Token Configured */
-            bitbucket_token_configured: boolean;
             /** Bitbucket Webhook Secret Configured */
             bitbucket_webhook_secret_configured: boolean;
             /** Bitbucket Dc Base Url */
             bitbucket_dc_base_url: string;
-            /** Bitbucket Dc Token Configured */
-            bitbucket_dc_token_configured: boolean;
             /** Bitbucket Dc Webhook Configured */
             bitbucket_dc_webhook_configured: boolean;
             /** Webhook Url */
@@ -1605,8 +1769,36 @@ export interface components {
             /** Description */
             description: string;
         };
+        /** RemoteRepositoryItem */
+        RemoteRepositoryItem: {
+            /** Id */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Name */
+            name: string;
+            /** Url */
+            url?: string | null;
+        };
+        /** RemoteRepositoryListResponse */
+        RemoteRepositoryListResponse: {
+            /** Items */
+            items: components["schemas"]["RemoteRepositoryItem"][];
+            /** Total */
+            total: number;
+        };
         /** RepoIntegrationCreate */
         RepoIntegrationCreate: {
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /**
+             * External Repo Id
+             * @default
+             */
+            external_repo_id: string;
             /**
              * Name
              * @default
@@ -1629,11 +1821,6 @@ export interface components {
              */
             github_webhook_secret: string;
             /**
-             * Github Token
-             * @default
-             */
-            github_token: string;
-            /**
              * Ado Organization
              * @default
              */
@@ -1643,11 +1830,6 @@ export interface components {
              * @default
              */
             ado_project: string;
-            /**
-             * Ado Pat
-             * @default
-             */
-            ado_pat: string;
             /**
              * Ado Webhook Username
              * @default
@@ -1660,25 +1842,15 @@ export interface components {
             ado_webhook_password: string;
             /**
              * Gitlab Base Url
-             * @description GitLab instance URL; empty uses https://gitlab.com
+             * @description GitLab instance URL; empty uses connection instance URL
              * @default
              */
             gitlab_base_url: string;
-            /**
-             * Gitlab Token
-             * @default
-             */
-            gitlab_token: string;
             /**
              * Gitlab Webhook Secret
              * @default
              */
             gitlab_webhook_secret: string;
-            /**
-             * Bitbucket Token
-             * @default
-             */
-            bitbucket_token: string;
             /**
              * Bitbucket Webhook Secret
              * @default
@@ -1689,11 +1861,6 @@ export interface components {
              * @default
              */
             bitbucket_dc_base_url: string;
-            /**
-             * Bitbucket Dc Token
-             * @default
-             */
-            bitbucket_dc_token: string;
             /**
              * Bitbucket Dc Webhook Username
              * @default
@@ -1737,6 +1904,13 @@ export interface components {
              * Format: uuid
              */
             team_id: string;
+            /**
+             * Connection Id
+             * Format: uuid
+             */
+            connection_id: string;
+            /** External Repo Id */
+            external_repo_id: string;
             /** Name */
             name: string;
             /** Git Provider */
@@ -1751,32 +1925,24 @@ export interface components {
             system_prompt: string;
             /** Enabled */
             enabled: boolean;
+            /** Connection Status */
+            connection_status: string;
             /** Github Webhook Secret Configured */
             github_webhook_secret_configured: boolean;
-            /** Github Token Configured */
-            github_token_configured: boolean;
             /** Ado Organization */
             ado_organization: string;
             /** Ado Project */
             ado_project: string;
-            /** Ado Pat Configured */
-            ado_pat_configured: boolean;
             /** Ado Webhook Configured */
             ado_webhook_configured: boolean;
             /** Gitlab Base Url */
             gitlab_base_url: string;
-            /** Gitlab Token Configured */
-            gitlab_token_configured: boolean;
             /** Gitlab Webhook Secret Configured */
             gitlab_webhook_secret_configured: boolean;
-            /** Bitbucket Token Configured */
-            bitbucket_token_configured: boolean;
             /** Bitbucket Webhook Secret Configured */
             bitbucket_webhook_secret_configured: boolean;
             /** Bitbucket Dc Base Url */
             bitbucket_dc_base_url: string;
-            /** Bitbucket Dc Token Configured */
-            bitbucket_dc_token_configured: boolean;
             /** Bitbucket Dc Webhook Configured */
             bitbucket_dc_webhook_configured: boolean;
             /** Webhook Url */
@@ -1794,6 +1960,10 @@ export interface components {
         };
         /** RepoIntegrationUpdate */
         RepoIntegrationUpdate: {
+            /** Connection Id */
+            connection_id?: string | null;
+            /** External Repo Id */
+            external_repo_id?: string | null;
             /** Name */
             name?: string | null;
             /** Git Provider */
@@ -1808,20 +1978,10 @@ export interface components {
              * @description Omit to keep; empty string clears
              */
             github_webhook_secret?: string | null;
-            /**
-             * Github Token
-             * @description Omit to keep; empty string clears
-             */
-            github_token?: string | null;
             /** Ado Organization */
             ado_organization?: string | null;
             /** Ado Project */
             ado_project?: string | null;
-            /**
-             * Ado Pat
-             * @description Omit to keep; empty string clears
-             */
-            ado_pat?: string | null;
             /** Ado Webhook Username */
             ado_webhook_username?: string | null;
             /**
@@ -1832,20 +1992,10 @@ export interface components {
             /** Gitlab Base Url */
             gitlab_base_url?: string | null;
             /**
-             * Gitlab Token
-             * @description Omit to keep; empty string clears
-             */
-            gitlab_token?: string | null;
-            /**
              * Gitlab Webhook Secret
              * @description Omit to keep; empty string clears
              */
             gitlab_webhook_secret?: string | null;
-            /**
-             * Bitbucket Token
-             * @description Omit to keep; empty string clears
-             */
-            bitbucket_token?: string | null;
             /**
              * Bitbucket Webhook Secret
              * @description Omit to keep; empty string clears
@@ -1853,11 +2003,6 @@ export interface components {
             bitbucket_webhook_secret?: string | null;
             /** Bitbucket Dc Base Url */
             bitbucket_dc_base_url?: string | null;
-            /**
-             * Bitbucket Dc Token
-             * @description Omit to keep; empty string clears
-             */
-            bitbucket_dc_token?: string | null;
             /** Bitbucket Dc Webhook Username */
             bitbucket_dc_webhook_username?: string | null;
             /**
@@ -1883,120 +2028,17 @@ export interface components {
         /** RepoIntegrationValidate */
         RepoIntegrationValidate: {
             /**
-             * Name
-             * @default
+             * Integration Id
+             * @description When set, validates the stored integration connection and repo
              */
-            name: string;
-            /**
-             * Git Provider
-             * @default github
-             */
-            git_provider: string;
+            integration_id?: string | null;
+            /** Connection Id */
+            connection_id?: string | null;
             /**
              * Repo Full Name
-             * @description owner/repo or org/project/repo — empty accepts all repositories
              * @default
              */
             repo_full_name: string;
-            /**
-             * Github Webhook Secret
-             * @default
-             */
-            github_webhook_secret: string;
-            /**
-             * Github Token
-             * @default
-             */
-            github_token: string;
-            /**
-             * Ado Organization
-             * @default
-             */
-            ado_organization: string;
-            /**
-             * Ado Project
-             * @default
-             */
-            ado_project: string;
-            /**
-             * Ado Pat
-             * @default
-             */
-            ado_pat: string;
-            /**
-             * Ado Webhook Username
-             * @default
-             */
-            ado_webhook_username: string;
-            /**
-             * Ado Webhook Password
-             * @default
-             */
-            ado_webhook_password: string;
-            /**
-             * Gitlab Base Url
-             * @description GitLab instance URL; empty uses https://gitlab.com
-             * @default
-             */
-            gitlab_base_url: string;
-            /**
-             * Gitlab Token
-             * @default
-             */
-            gitlab_token: string;
-            /**
-             * Gitlab Webhook Secret
-             * @default
-             */
-            gitlab_webhook_secret: string;
-            /**
-             * Bitbucket Token
-             * @default
-             */
-            bitbucket_token: string;
-            /**
-             * Bitbucket Webhook Secret
-             * @default
-             */
-            bitbucket_webhook_secret: string;
-            /**
-             * Bitbucket Dc Base Url
-             * @default
-             */
-            bitbucket_dc_base_url: string;
-            /**
-             * Bitbucket Dc Token
-             * @default
-             */
-            bitbucket_dc_token: string;
-            /**
-             * Bitbucket Dc Webhook Username
-             * @default
-             */
-            bitbucket_dc_webhook_username: string;
-            /**
-             * Bitbucket Dc Webhook Password
-             * @default
-             */
-            bitbucket_dc_webhook_password: string;
-            /**
-             * System Prompt
-             * @description Custom OpenCode agent system prompt; empty uses the default
-             * @default
-             */
-            system_prompt: string;
-            /** Llm Provider Id */
-            llm_provider_id?: string | null;
-            /**
-             * Enabled
-             * @default true
-             */
-            enabled: boolean;
-            /**
-             * Integration Id
-             * @description When set, empty credential fields fall back to stored integration values
-             */
-            integration_id?: string | null;
         };
         /** ReviewAnalyticsHistoryPointResponse */
         ReviewAnalyticsHistoryPointResponse: {
@@ -3985,6 +4027,182 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_git_connections_api_v1_teams__team_id__git_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitConnectionListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_git_connection_api_v1_teams__team_id__git_connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_git_connection_by_id_api_v1_teams__team_id__git_connections__connection_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+                connection_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_revoke_git_connection_api_v1_teams__team_id__git_connections__connection_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+                connection_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitConnectionRevokeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_connection_repositories_api_v1_teams__team_id__git_connections__connection_id__repositories_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                team_id: string;
+                connection_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoteRepositoryListResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
