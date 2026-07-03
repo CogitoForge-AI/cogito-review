@@ -5,7 +5,9 @@ order: 1
 
 # Docker deployment
 
-Docker Compose is the production-supported deployment path in the current repository.
+Docker Compose is the reference path for local development and non-Kubernetes self-hosting.
+
+For Kubernetes deployments, see [Kubernetes deployment](kubernetes.md).
 
 ## Topology
 
@@ -32,7 +34,7 @@ The backend and worker share the same main application image. The review agent u
 
 - consumes queued review jobs from Redis
 - resolves repository and LLM configuration from PostgreSQL
-- launches one-shot agent containers through Docker
+- submits review execution to the configured runtime backend (Docker or Kubernetes)
 
 ### PostgreSQL
 
@@ -47,7 +49,7 @@ The backend and worker share the same main application image. The review agent u
 
 - applies forward database migrations before long-running services start
 
-## Runtime requirements
+## Runtime requirements (Docker mode)
 
 For Docker-based review execution, the worker needs:
 
@@ -107,4 +109,4 @@ Typical startup order is:
 
 ## What Docker mode means in practice
 
-Docker mode is not just a packaging choice. It is the currently implemented review execution model. The worker directly launches the agent container, and the agent does the repository preparation and review work inside its own container lifecycle.
+Docker mode is the default non-Kubernetes review execution model. The worker directly launches the agent container, and the agent does the repository preparation and review work inside its own container lifecycle.

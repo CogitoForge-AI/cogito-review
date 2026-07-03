@@ -9,9 +9,9 @@ Cogito Review separates product state from review execution.
 
 The backend and worker decide **what** should run. The runtime backend decides **how** to submit that execution. The agent then performs the repository-local review work.
 
-## Docker runtime today
+## Docker runtime
 
-The working runtime backend in the current product is Docker.
+Docker mode is the default for local development and Docker Compose deployments.
 
 In Docker mode:
 
@@ -20,19 +20,21 @@ In Docker mode:
 3. the worker launches a one-shot agent container through the Docker Engine API
 4. the agent prepares the repository, runs the review, publishes comments, and sends callbacks
 
-This is the runtime path that should be assumed for real deployments today.
+The worker needs a writable workspace volume and access to `/var/run/docker.sock`.
 
-## Kubernetes runtime direction
+## Kubernetes runtime
 
-The repository also contains a Kubernetes runtime abstraction and operator-oriented execution model.
+Kubernetes mode is implemented for cluster deployments using manifests under `deploy/k8s/`.
 
-In the intended Kubernetes flow:
+In Kubernetes mode:
 
 1. the worker builds a generic execution request
 2. the Kubernetes runtime adapter translates it into Kubernetes execution data
-3. the adapter creates or updates supporting secret material and a review execution custom resource
-4. the operator reconciles the actual Kubernetes job and supporting resources
+3. the adapter creates or updates supporting secret material and a `CogitoReviewRun` custom resource
+4. the Operator reconciles the actual Kubernetes Job and supporting resources
 5. the agent still performs repository-local execution and reports back through callbacks
+
+The worker needs Kubernetes API access and RBAC to create Secrets and `CogitoReviewRun` resources. It does not use the Docker socket.
 
 ## Why the runtime abstraction exists
 
@@ -76,4 +78,5 @@ This means:
 ## Maturity summary
 
 - Docker runtime provider: implemented and working
-- Kubernetes runtime direction: architected, partially implemented, not positioned here as production-complete
+- Kubernetes runtime provider and Operator reconciliation: implemented and working
+- operator-managed `CogitoReviewInstallation` as the default first-time install path: optional alternative to explicit manifests

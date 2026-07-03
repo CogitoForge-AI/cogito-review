@@ -1,8 +1,19 @@
 # Deployment
 
-## Current supported deployment path
+## Supported deployment paths
 
-The production-ready path in this repository is container-based deployment with Docker Compose.
+Cogito Review supports two production deployment paths:
+
+- **Docker mode** — Docker Compose for local development, simple self-hosting, and environments without Kubernetes
+- **Kubernetes mode** — manifests under `deploy/k8s/` with Operator-managed review execution
+
+Both paths share the same application images and agent callback model. The difference is how the worker submits review execution: Docker launches one-shot agent containers directly; Kubernetes creates `CogitoReviewRun` custom resources that the Operator reconciles into agent Jobs.
+
+For Kubernetes installation steps, see [`deploy/k8s/README.md`](../deploy/k8s/README.md).
+
+## Docker Compose deployment
+
+Docker Compose is the reference path for local development and non-Kubernetes environments.
 
 Main services:
 
@@ -42,7 +53,7 @@ Responsibilities:
 
 ### Worker service
 
-Responsibilities:
+Responsibilities (Docker mode):
 
 - consume Celery review jobs
 - mount the shared workspace volume
@@ -58,14 +69,16 @@ Responsibilities:
 
 `migrate` runs `dbmate` before the long-running services start.
 
-## Workspace and socket requirements
+## Workspace and socket requirements (Docker mode)
 
-The current Docker runtime design requires the worker to have:
+The Docker runtime requires the worker to have:
 
 - a writable workspace volume mounted at `/workspaces`
 - access to `/var/run/docker.sock`
 
 This is necessary because the worker launches one agent container per review.
+
+In Kubernetes mode the worker does not use the Docker socket. Agent workspace is ephemeral inside each Job Pod.
 
 ## Environment configuration
 
@@ -79,13 +92,26 @@ Important runtime environment groups:
 
 ### Worker and runtime
 
+Shared:
+
+- `COGITO_REVIEW_RUNTIME_PROVIDER` (`docker` or `k8s`)
 - `COGITO_REVIEW_CELERY_BROKER_URL`
 - `COGITO_REVIEW_WORKSPACE_ROOT`
-- `COGITO_REVIEW_DOCKER_HOST`
 - `COGITO_REVIEW_AGENT_IMAGE`
+
+Docker-only:
+
+- `COGITO_REVIEW_DOCKER_HOST`
 - `COGITO_REVIEW_AGENT_NETWORK`
 - `COGITO_REVIEW_AGENT_MEM_LIMIT`
 - `COGITO_REVIEW_AGENT_CPUS`
+
+Kubernetes-only:
+
+- `COGITO_REVIEW_K8S_RUN_NAMESPACE`
+- `COGITO_REVIEW_K8S_RUNTIME_POLICY_REF`
+- `COGITO_REVIEW_K8S_SCALING_POLICY_REF`
+- `COGITO_REVIEW_K8S_KUBECONFIG_PATH` (optional)
 
 ### Agent callback security
 
@@ -118,32 +144,51 @@ The root `Dockerfile` is multi-stage:
 - git and SSH tools
 - bundled review skill
 
+## Kubernetes deployment
+
+Kubernetes mode deploys the API, worker, and Operator into a cluster. Review agents run as one-shot Jobs reconciled from `CogitoReviewRun` resources.
+
+Main components:
+
+- `cogito-review` namespace — API, worker, migration job, runtime policy CRs
+- `cogito-review-system` namespace — Operator deployment
+- external PostgreSQL and Redis (not bundled in the reference manifests)
+
+The worker is configured with `COGITO_REVIEW_RUNTIME_PROVIDER=k8s`. It does not mount the Docker socket. Instead it creates per-review Secrets and submits `CogitoReviewRun` CRs; the Operator creates the agent Job.
+
+Important Kubernetes-specific settings:
+
+- `COGITO_REVIEW_RUNTIME_PROVIDER=k8s`
+- `COGITO_REVIEW_K8S_RUN_NAMESPACE`
+- `COGITO_REVIEW_K8S_RUNTIME_POLICY_REF`
+- `COGITO_REVIEW_K8S_SCALING_POLICY_REF`
+- `COGITO_REVIEW_K8S_KUBECONFIG_PATH` (optional; in-cluster config is used when empty inside the cluster)
+- `COGITO_REVIEW_AGENT_IMAGE`
+- `COGITO_REVIEW_AGENT_CALLBACK_URL`
+
+See [`deploy/k8s/README.md`](../deploy/k8s/README.md) for manifest layout, secrets, apply order, and upgrade steps.
+
 ## Runtime support matrix
 
 ### Implemented
 
 - Docker runtime provider
 - Docker Compose deployment topology
+- Kubernetes runtime provider (`K8sRuntimeProvider`)
+- Kubernetes manifests, CRDs, and Operator
+- Operator reconciliation of `CogitoReviewRun` into agent Jobs
 
-### Defined but not fully implemented
+### Not explicitly implemented
 
-- Kubernetes runtime provider abstraction
+- Podman Compose repository tooling
 
-The codebase includes a `K8sRuntimeProvider`, but review job execution is currently `NotImplemented`.
+## Podman status
 
-## Podman and Kubernetes status
-
-The repository documentation may describe broader container-runtime goals, but the current source code only provides a working execution path for Docker.
-
-Current status:
-
-- Docker Compose: implemented
-- Podman Compose: not explicitly implemented in repository tooling
-- Kubernetes: abstraction exists, execution path not implemented
+Podman Compose is not explicitly supported in repository tooling. Docker mode remains the non-Kubernetes path.
 
 ## Security-sensitive deployment notes
 
-- treat the Docker socket on the worker as privileged access
+- treat Docker socket access on the worker as privileged (Docker mode only)
 - use a strong callback secret for agent-to-backend communication
 - use a dedicated encryption key for stored secrets in production
 - prefer pinned image tags or digests instead of `latest`
@@ -159,7 +204,7 @@ Typical startup order:
 3. Redis becomes healthy
 4. API starts
 5. worker starts
-6. review agent containers are spawned only when reviews are queued
+6. review agents run only when reviews are queued (Docker containers or Kubernetes Jobs)
 
 ## Development deployment
 

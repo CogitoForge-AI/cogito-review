@@ -8,10 +8,11 @@ The system is built around one core workflow:
 
 1. a Git provider sends a webhook for a PR or MR change
 2. the backend validates and records a review request
-3. the worker launches an isolated review agent
-4. the agent analyzes the code through a selected runtime wrapper and posts comments back to the Git provider
-5. the agent reports findings to the backend
-6. the frontend displays runs, findings, and operational settings
+3. the worker submits review execution to the configured runtime backend
+4. an isolated review agent runs (Docker container or Kubernetes Job)
+5. the agent analyzes the code through a selected runtime wrapper and posts comments back to the Git provider
+6. the agent reports findings to the backend
+7. the frontend displays runs, findings, and operational settings
 
 ## Main components
 
@@ -73,7 +74,7 @@ Git webhook
   -> Review row in PostgreSQL
   -> Celery task in Redis
   -> Worker resolves repo + LLM config
-  -> Runtime spawns one-shot agent container
+  -> Runtime submits execution (Docker container or CogitoReviewRun -> Job)
   -> Agent prepares git worktree and CI summary
   -> Agent selects shared runtime wrapper
   -> Wrapper review run returns findings
@@ -186,11 +187,12 @@ Implemented and in active use:
 - multi-provider Git integration
 - review persistence and retry
 - OpenCode-based review execution through the shared runtime-wrapper contract
+- Docker and Kubernetes review runtime execution
 - OIDC and SAML configuration
 - RBAC permission enforcement
 
 Present in architecture but not fully implemented:
 
-- Kubernetes review runtime execution
 - broader work-management integrations such as Jira or Trello
 - analytics-oriented system modules beyond current review and audit data
+- operator-managed `CogitoReviewInstallation` as the default first-time install path (explicit manifests under `deploy/k8s/` are the reference quick-start)

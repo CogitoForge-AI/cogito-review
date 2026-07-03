@@ -140,11 +140,20 @@ The MCP server is started as a stdio subprocess inside the container, not as a s
 
 ## Supported deployment relationship
 
-Today the executor is primarily used by the Docker runtime path:
+The executor runs as a one-shot container in both supported runtime modes.
+
+### Docker mode
 
 - worker prepares a review job
-- runtime provider spawns the agent container
+- `DockerRuntimeProvider` launches the agent container through the Docker Engine API
 - agent calls back into the backend API
+
+### Kubernetes mode
+
+- worker prepares a review job
+- `K8sRuntimeProvider` creates per-review Secrets and a `CogitoReviewRun` CR
+- the Operator reconciles the CR into a one-shot agent Job Pod
+- agent calls back into the backend API over the cluster Service URL
 
 The runtime layer does not prepare mirrors, worktrees, or diffs on the
 agent's behalf. The executor owns the full repository-local workflow inside the
@@ -156,8 +165,8 @@ agent runtime:
 - publish PR comments and callbacks
 - clean up the review worktree
 
-Git execution is local to the agent process. The workspace package now uses a
+In Kubernetes mode the agent workspace is ephemeral (`emptyDir` at `/workspaces`) instead of a shared host volume.
+
+Git execution is local to the agent process. The workspace package uses a
 concrete local Git executor inside the agent runtime rather than passing a
 cross-runtime command runner abstraction through backend or runtime layers.
-
-The runtime abstraction also includes a Kubernetes provider, but Kubernetes review execution is not implemented yet.
