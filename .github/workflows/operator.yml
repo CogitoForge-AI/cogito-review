@@ -6,12 +6,18 @@ on:
     paths:
       - "operator/**"
       - "shared/coreview_shared/schemas/**"
+      - "shared/coreview_shared/runtime/**"
+      - "shared/tests/test_execution_contracts.py"
+      - "deploy/k8s/crd/**"
       - "scripts/validate-k8s-contracts.sh"
       - ".github/workflows/operator.yml"
   pull_request:
     paths:
       - "operator/**"
       - "shared/coreview_shared/schemas/**"
+      - "shared/coreview_shared/runtime/**"
+      - "shared/tests/test_execution_contracts.py"
+      - "deploy/k8s/crd/**"
       - "scripts/validate-k8s-contracts.sh"
       - ".github/workflows/operator.yml"
 
