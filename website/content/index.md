@@ -11,7 +11,7 @@ The platform is built as a monorepo with a FastAPI backend, Celery worker, React
 
 This documentation site is built with [Cogito Publish](https://publish.cogito-ai.org/).
 
-> **Warning:** Cogito Review is pre-1.0 and still under active development. The working deployment path today is Docker-based. Kubernetes and operator flows are present in the architecture, but they are not implementation-complete end to end yet.
+> **Warning:** Cogito Review is pre-1.0 and still under active development. Docker Compose is the fastest path for local setup. Kubernetes is also supported for cluster deployments via `deploy/k8s/`.
 
 ## Where to start
 
@@ -19,7 +19,7 @@ This documentation follows the [Diátaxis](https://diataxis.fr/) framework, whic
 
 - **Getting started** — learning-oriented. Start here if you are new: deploy the stack, configure providers, and trigger your first review.
 - **Configuration guides** — task-oriented recipes for specific setup problems (Git providers, LLM endpoints, SSO, RBAC).
-- **Deployment** — how to run Cogito Review in Docker today and where Kubernetes support is headed.
+- **Deployment** — how to run Cogito Review with Docker Compose or Kubernetes.
 - **Architecture** — understanding-oriented discussion of components, runtime boundaries, and data ownership.
 - **Security and operations** — authentication boundaries, secret handling, metrics, and operational guidance.
 - **Reference** — precise descriptions of what is implemented today versus what is still forward-looking.
@@ -55,7 +55,7 @@ This documentation follows the [Diátaxis](https://diataxis.fr/) framework, whic
 
 ## Requirements
 
-- Docker and Docker Compose for the supported deployment path today
+- Docker and Docker Compose for the Docker deployment path, or Kubernetes 1.28+ for the cluster path
 - An OpenAI-compatible LLM endpoint
 - A supported Git provider repository
 - A public URL for the backend if you want external webhook delivery
@@ -64,7 +64,8 @@ This documentation follows the [Diátaxis](https://diataxis.fr/) framework, whic
 
 | Goal | Start here |
 | --- | --- |
-| Deploy and run your first review | [Quick start](getting-started/quick-start.md) |
+| Deploy with Docker Compose | [Quick start](getting-started/quick-start.md) |
+| Deploy on Kubernetes | [Kubernetes deployment](deployment/kubernetes.md) |
 | Connect a repository | [Configure Git providers](getting-started/configure-git-providers.md) |
 | Add a model endpoint | [Configure LLM providers](getting-started/configure-llm-providers.md) |
 | Understand the system | [Architecture overview](architecture/overview.md) |

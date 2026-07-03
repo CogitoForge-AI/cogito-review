@@ -44,9 +44,9 @@ This page summarizes what the current repository explicitly supports and what sh
 | Docker Compose deployment | Implemented |
 | Docker runtime provider | Implemented |
 | One-shot agent container execution | Implemented |
-| Kubernetes manifests and CRDs | Present |
-| Kubernetes operator codebase | Present |
-| Kubernetes execution path equivalent to Docker maturity | Not yet established |
+| Kubernetes manifests and CRDs | Implemented |
+| Kubernetes operator | Implemented |
+| Kubernetes runtime provider and `CogitoReviewRun` execution | Implemented |
 | Podman-first repository workflow | Not explicitly implemented |
 
 ## Authorization and administration
@@ -70,6 +70,6 @@ This page summarizes what the current repository explicitly supports and what sh
 ## Important limitations to communicate clearly
 
 - The product is pre-1.0 and under active development.
-- Docker is the practical review execution path today.
-- Kubernetes/operator content should be read as meaningful architecture and ongoing implementation work, not as a claim of equal production readiness.
+- Docker Compose remains the simplest path for local development and small self-hosted setups.
+- Kubernetes mode is supported through `deploy/k8s/`, but cluster operators should still validate ingress, secrets, and external database connectivity for their environment.
 - The product behaves as a single-organization deployment with teams as the main collaboration boundary.

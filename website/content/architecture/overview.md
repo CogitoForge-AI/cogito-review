@@ -11,8 +11,8 @@ Cogito Review is an AI-assisted code review system that turns pull request and m
 
 1. a Git provider sends a webhook for a PR or MR change
 2. the backend validates and records the review request
-3. the worker enqueues and dispatches review execution
-4. an isolated agent container prepares the repository workspace
+3. the worker enqueues and dispatches review execution to the configured runtime backend
+4. an isolated agent runs (Docker container or Kubernetes Job), prepares the repository workspace
 5. the agent runs the review wrapper with the resolved model provider
 6. the agent publishes inline and summary comments back to the Git provider
 7. the agent reports findings and lifecycle events back to the backend

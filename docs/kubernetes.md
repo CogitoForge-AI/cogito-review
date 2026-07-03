@@ -2,11 +2,11 @@
 
 ## Purpose
 
-This document outlines the target Kubernetes-native architecture for Cogito Review.
+This document describes the Kubernetes-native architecture and custom resources for Cogito Review.
 
-It is a technical design draft, not an implementation-complete deployment guide.
+For step-by-step cluster installation, use [`deploy/k8s/README.md`](../deploy/k8s/README.md). This document focuses on design, CRD contracts, and how Kubernetes mode relates to Docker mode.
 
-The goal is to support a Kubernetes installation mode that:
+The Kubernetes installation mode:
 
 - keeps the current core application logic
 - introduces Kubernetes-native installation and runtime control through an Operator
@@ -876,14 +876,14 @@ The current repository should evolve toward the following boundary:
 
 ### Operator package
 
-A future Operator package should own:
+The Operator under `operator/` owns:
 
 - CRDs
 - reconciliation loops
 - Kubernetes resource generation
 - status and condition updates
 - cleanup and finalizers
-- Kubernetes-native runtime execution orchestration
+- Kubernetes-native runtime execution orchestration for `CogitoReviewRun`
 
 ## Future extensions
 
@@ -901,12 +901,13 @@ These should remain additive platform features, not a rewrite of core product lo
 
 ## Current status
 
-This document describes the target design direction.
+Kubernetes mode is implemented end to end in this repository.
 
-At the time of writing:
+Implemented today:
 
-- Docker mode is the implemented production path
-- Kubernetes runtime abstractions exist in the shared codebase
-- Kubernetes-native installation, CRDs, and Operator workflows are not yet fully implemented
+- `K8sRuntimeProvider` submits `CogitoReviewRun` CRs and per-review Secrets from the worker
+- Operator reconciles review runs into one-shot agent Jobs
+- reference manifests under `deploy/k8s/` for API, worker, migrate, policies, and Operator install
+- CRDs for installation, runtime policy, scaling policy, and review runs
 
-This document should be treated as the baseline draft for that future work.
+Docker mode remains the simpler path for local development and environments without Kubernetes. Some advanced platform features listed under Future extensions are still additive work, not blockers for the current Kubernetes execution path.

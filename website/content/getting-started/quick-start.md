@@ -5,9 +5,11 @@ order: 1
 
 # Quick start
 
-This quick start focuses on the deployment path that is implemented today: Docker Compose with Docker-backed review execution.
+This quick start focuses on Docker Compose, the fastest path for a first deployment.
 
-> **Important:** The repository contains Kubernetes manifests, CRDs, and an operator, but the source tree and current technical docs still describe Docker as the working execution path. Do not treat Kubernetes execution as feature-complete for a first deployment.
+For Kubernetes, see [Kubernetes deployment](../deployment/kubernetes.md).
+
+> **Important:** Both Docker and Kubernetes runtime paths are implemented. Choose Docker for local or small self-hosted setups; choose Kubernetes when you already operate a cluster and want Operator-managed agent Jobs.
 
 ## Prerequisites
 

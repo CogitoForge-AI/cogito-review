@@ -1,66 +1,140 @@
 ---
-title: Kubernetes direction
+title: Kubernetes deployment
 order: 2
 ---
 
-# Kubernetes direction
+# Kubernetes deployment
 
-Kubernetes matters to the Cogito Review architecture, but it is not the production-default path in the current repository.
+Kubernetes is a supported production deployment path alongside Docker Compose. Review agents run as one-shot Jobs reconciled by the Cogito Review Operator from `CogitoReviewRun` custom resources.
 
-> **Warning:** Treat Kubernetes support as an in-progress integration path. The repository contains CRDs, manifests, runtime abstractions, and an operator codebase, but the end-to-end execution path is still documented as incomplete compared with Docker.
+> **Note:** The reference manifests under `deploy/k8s/` use explicit Deployments for API and worker. An alternative GitOps-style path uses a `CogitoReviewInstallation` CR and lets the Operator manage lifecycle.
 
-## Intended goals
+## Container images
 
-The Kubernetes direction is designed to provide:
+| Component | Image |
+| --- | --- |
+| API, worker, migrate | `ghcr.io/cogitoforge-ai/cogito-review` |
+| Review agent (Jobs) | `ghcr.io/cogitoforge-ai/cogito-review-agent` |
+| Operator | `ghcr.io/cogitoforge-ai/cogito-review-operator` |
 
-- operator-managed installation
-- Kubernetes-native review execution
-- CRD-backed runtime intent
-- platform-friendly scaling and scheduling controls
-- better alignment with GitOps and cluster-native operations
+Pin a release tag instead of `:latest` in production.
 
-## Major components
+## Prerequisites
 
-### Operator
+- Kubernetes 1.28+
+- `kubectl` configured for your cluster
+- external PostgreSQL reachable from the cluster
+- external Redis reachable from the cluster (Celery broker)
+- pull access to `ghcr.io/cogitoforge-ai/*`
 
-The operator is responsible for Kubernetes-native installation and runtime orchestration, including:
+## Manifest layout
 
-- reconciling the root installation
-- creating and updating workloads such as API, worker, and migration jobs
-- managing runtime policy resources
-- creating and tracking agent jobs indirectly through review execution resources
+The manifests live under `deploy/k8s/`:
 
-### Runtime adapter
+- `01-namespace.yaml` — `cogito-review` and `cogito-review-system` namespaces
+- `02-operator.yaml` — Operator RBAC and Deployment
+- `crd/` — CustomResourceDefinitions
+- `04-secrets.example.yaml` — template for required secrets
+- `05-configmap.yaml` — runtime provider and agent settings
+- `06-app-rbac.yaml` — ServiceAccounts for API, worker, and agent Jobs
+- `07-policies.yaml` — `CogitoReviewRuntimePolicy` and `CogitoReviewScalingPolicy`
+- `08-migrate-job.yaml` — database migration job
+- `09-api.yaml` — API Deployment and Service
+- `10-worker.yaml` — Celery worker Deployment
 
-In the Kubernetes model, the worker should submit a backend-neutral execution request that is translated into Kubernetes-facing execution data instead of directly running a container itself.
+Full install and upgrade commands are documented in [`deploy/k8s/README.md`](https://github.com/CogitoForge-AI/cogito-review/blob/main/deploy/k8s/README.md).
 
-### Execution CRDs
+## Quick start
 
-The architecture expects execution intent to be represented through custom resources such as `CogitoReviewRun`, with the operator reconciling the actual Kubernetes jobs and supporting resources.
+### 1. Prepare secrets
 
-## What already exists
+```bash
+cp deploy/k8s/04-secrets.example.yaml deploy/k8s/secrets.yaml
+```
 
-The repository already contains:
+Edit `deploy/k8s/secrets.yaml` with:
 
-- Kubernetes manifests under `deploy/k8s/`
-- CRDs for installation, runtime policy, scaling policy, and review runs
-- operator source code under `operator/`
-- runtime schema and translation code in shared packages
+- PostgreSQL `DATABASE_URL`
+- Redis `REDIS_URL` for Celery
+- agent callback HMAC secret
+- session signing secret
+- encryption key for stored credentials
 
-## What is not ready to overstate
+Do not commit `secrets.yaml`.
 
-Current docs and source-level maturity notes still flag important gaps:
+### 2. Install platform components
 
-- Kubernetes execution is not equivalent in maturity to Docker execution
-- the runtime abstraction is still evolving
-- some behavior is architectural direction rather than fully finished product behavior
+```bash
+kubectl apply -f deploy/k8s/01-namespace.yaml
+kubectl apply -f deploy/k8s/crd/
+kubectl apply -f deploy/k8s/02-operator.yaml
 
-## Recommended positioning today
+kubectl wait --for=condition=available deployment/cogito-review-operator \
+  -n cogito-review-system --timeout=120s
+```
 
-Use Kubernetes content on this site to explain:
+### 3. Install application
 
-- the target architecture
-- the role of the operator
-- how the runtime model is intended to evolve
+```bash
+kubectl apply -f deploy/k8s/secrets.yaml
+kubectl apply -f deploy/k8s/05-configmap.yaml
+kubectl apply -f deploy/k8s/06-app-rbac.yaml
+kubectl apply -f deploy/k8s/07-policies.yaml
+kubectl apply -f deploy/k8s/08-migrate-job.yaml
 
-Do not use it to promise a fully validated first deployment path unless you have verified your own fork or internal branch independently.
+kubectl wait --for=condition=complete job/cogito-review-migrate \
+  -n cogito-review --timeout=300s
+
+kubectl apply -f deploy/k8s/09-api.yaml
+kubectl apply -f deploy/k8s/10-worker.yaml
+```
+
+### 4. Verify
+
+```bash
+kubectl get pods -n cogito-review
+kubectl get pods -n cogito-review-system
+kubectl get cogitoreviewruntimepolicies,cogitoreviewscalingpolicies -n cogito-review
+```
+
+Port-forward the API for a smoke test:
+
+```bash
+kubectl port-forward -n cogito-review svc/cogito-review-api 8000:8000
+curl -s http://localhost:8000/api/v1/health
+```
+
+## How review execution works
+
+1. A webhook creates a review row in PostgreSQL.
+2. The Celery worker builds a `CogitoReviewRun` CR and per-review Secrets.
+3. The Operator reconciles the CR and creates a one-shot agent Job.
+4. The agent clones the repository inside the Job Pod, runs the review, and sends callbacks to the API.
+5. The Operator updates `CogitoReviewRun` status from Job completion.
+
+The worker does **not** mount the Docker socket. Agent workspace is ephemeral (`emptyDir` at `/workspaces`).
+
+## Important environment settings
+
+The reference ConfigMap sets:
+
+- `COGITO_REVIEW_RUNTIME_PROVIDER=k8s`
+- `COGITO_REVIEW_K8S_RUN_NAMESPACE=cogito-review`
+- `COGITO_REVIEW_AGENT_IMAGE`
+- `COGITO_REVIEW_AGENT_CALLBACK_URL` pointing at the in-cluster API Service
+
+Runtime policy CRs in `07-policies.yaml` control agent Job resources, TTL, timeout, and the agent ServiceAccount.
+
+## Ingress and public URL
+
+The reference manifests expose the API as a cluster-internal Service only. Add an Ingress or Gateway API resource pointing to `cogito-review-api.cogito-review.svc:8000`, then set `COGITO_REVIEW_FRONTEND_URL` in the ConfigMap when browser users need the correct redirect URLs.
+
+## When to choose Kubernetes
+
+Choose Kubernetes when you want:
+
+- cluster-native review execution without Docker socket access on workers
+- Operator-managed agent Jobs and runtime policy CRs
+- GitOps-friendly installation and upgrade workflows
+
+Choose Docker Compose when you want the fastest local or small self-hosted setup without a cluster.
