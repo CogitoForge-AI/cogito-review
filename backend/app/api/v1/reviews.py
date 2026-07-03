@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 import asyncpg
@@ -41,6 +42,22 @@ from app.services.review_rereview import (
 )
 
 router = APIRouter()
+
+FindingFeedbackState = Literal["unrated", "helpful", "not_helpful"]
+
+
+def _feedback_state_for_finding(
+    feedback_by_finding: dict[UUID, str] | None,
+    finding_id: UUID,
+) -> FindingFeedbackState:
+    if not feedback_by_finding:
+        return "unrated"
+    value = feedback_by_finding.get(finding_id)
+    if value == "helpful":
+        return "helpful"
+    if value == "not_helpful":
+        return "not_helpful"
+    return "unrated"
 
 
 def _analytics_history_provider(
@@ -158,6 +175,7 @@ def _to_finding_response(
     git_provider=None,
     repo_full_name: str = "",
     head_sha: str = "",
+    feedback_state: FindingFeedbackState = "unrated",
 ) -> ReviewFindingResponse:
     code_url = None
     if row.file_path and git_provider is not None:
@@ -176,6 +194,7 @@ def _to_finding_response(
         title=row.title,
         body=row.body,
         code_url=code_url,
+        feedback_state=feedback_state,
         created_at=row.created_at,
     )
 
@@ -185,6 +204,7 @@ def _to_review_response(
     findings: list[ReviewFindingRow] | None = None,
     *,
     git_provider=None,
+    feedback_by_finding: dict[UUID, str] | None = None,
 ) -> ReviewResponse:
     finding_rows = findings or []
     findings_count = len(finding_rows) if findings is not None else row.findings_count
@@ -218,6 +238,7 @@ def _to_review_response(
                 git_provider=git_provider,
                 repo_full_name=row.repo_full_name,
                 head_sha=row.head_sha,
+                feedback_state=_feedback_state_for_finding(feedback_by_finding, f.id),
             )
             for f in finding_rows
         ],
@@ -380,6 +401,10 @@ async def get_review(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
     await assert_review_access(conn, auth.user, row.team_id)
     findings = await repo_db.list_findings(review_id)
+    analytics_repo = ReviewAnalyticsRepository(conn)
+    feedback_by_finding = await analytics_repo.map_latest_quality_feedback_by_finding(
+        review_id,
+    )
     git_provider = None
     needs_provider = row.repo_integration_id is not None and (
         not row.pr_url.strip() or any(f.file_path for f in findings)
@@ -394,7 +419,12 @@ async def get_review(
             git_provider = providers.git
         except (ValueError, NotImplementedError):
             pass
-    return _to_review_response(row, findings, git_provider=git_provider)
+    return _to_review_response(
+        row,
+        findings,
+        git_provider=git_provider,
+        feedback_by_finding=feedback_by_finding,
+    )
 
 
 @router.post("/{review_id}/retry", response_model=ReviewResponse)

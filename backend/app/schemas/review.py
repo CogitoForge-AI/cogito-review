@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -15,6 +16,7 @@ class ReviewFindingResponse(BaseModel):
     title: str
     body: str
     code_url: str | None = None
+    feedback_state: Literal["unrated", "helpful", "not_helpful"] = "unrated"
     created_at: datetime
 
 

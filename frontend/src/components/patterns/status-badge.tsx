@@ -18,6 +18,18 @@ const severityVariant: Record<string, BadgeVariant> = {
   info: "info",
 }
 
+const findingFeedbackVariant: Record<string, BadgeVariant> = {
+  helpful: "success",
+  not_helpful: "warning",
+  unrated: "muted",
+}
+
+const findingFeedbackLabel: Record<string, string> = {
+  helpful: "Helpful",
+  not_helpful: "Not helpful",
+  unrated: "Unrated",
+}
+
 const healthStatusVariant: Record<string, BadgeVariant> = {
   ok: "success",
   healthy: "success",
@@ -58,6 +70,22 @@ export function SeverityBadge({
   return (
     <Badge variant={variant} className={cn("h-5 px-1.5 text-[10px]", className)}>
       {formatLabel(severity)}
+    </Badge>
+  )
+}
+
+export function FindingFeedbackBadge({
+  feedbackState,
+  className,
+}: {
+  feedbackState: "unrated" | "helpful" | "not_helpful"
+  className?: string
+}) {
+  const variant = findingFeedbackVariant[feedbackState] ?? "muted"
+  const label = findingFeedbackLabel[feedbackState] ?? formatLabel(feedbackState)
+  return (
+    <Badge variant={variant} className={cn("h-5 px-1.5 text-[10px]", className)}>
+      {label}
     </Badge>
   )
 }

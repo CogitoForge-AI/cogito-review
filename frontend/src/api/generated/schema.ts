@@ -225,6 +225,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dashboard Summary Endpoint */
+        get: operations["get_dashboard_summary_endpoint_api_v1_dashboard_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews": {
         parameters: {
             query?: never;
@@ -234,6 +251,40 @@ export interface paths {
         };
         /** List Reviews */
         get: operations["list_reviews_api_v1_reviews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Reviews Analytics */
+        get: operations["get_reviews_analytics_api_v1_reviews_analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/analytics/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Reviews Analytics History */
+        get: operations["get_reviews_analytics_history_api_v1_reviews_analytics_history_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -276,6 +327,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/analytics/recompute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recompute Reviews Analytics */
+        post: operations["recompute_reviews_analytics_api_v1_reviews_analytics_recompute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/repositories": {
         parameters: {
             query?: never;
@@ -310,6 +378,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get User */
+        get: operations["get_user_api_v1_users__user_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{user_id}/organization-role": {
         parameters: {
             query?: never;
@@ -318,9 +403,43 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Update Organization Role */
-        put: operations["update_organization_role_api_v1_users__user_id__organization_role_put"];
+        /** Update Organization Role Route */
+        put: operations["update_organization_role_route_api_v1_users__user_id__organization_role_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deactivate User Route */
+        post: operations["deactivate_user_route_api_v1_users__user_id__deactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate User Route */
+        post: operations["reactivate_user_route_api_v1_users__user_id__reactivate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -406,7 +525,8 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Put Team Member Role */
+        put: operations["put_team_member_role_api_v1_teams__team_id__members__user_id__put"];
         post?: never;
         /** Delete Team Member */
         delete: operations["delete_team_member_api_v1_teams__team_id__members__user_id__delete"];
@@ -552,6 +672,57 @@ export interface paths {
         get: operations["get_role_permissions_api_v1_settings_rbac_permissions_get"];
         /** Update Role Permissions */
         put: operations["update_role_permissions_api_v1_settings_rbac_permissions_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usage/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Usage Summary */
+        get: operations["get_usage_summary_api_v1_usage_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usage/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Usage History */
+        get: operations["get_usage_history_api_v1_usage_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usage/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Usage Breakdown */
+        get: operations["get_usage_breakdown_api_v1_usage_breakdown_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -799,6 +970,162 @@ export interface components {
              * @default
              */
             RelayState: string;
+        };
+        /** DashboardAnalyticsMetric */
+        DashboardAnalyticsMetric: {
+            /** Metric Key */
+            metric_key: string;
+            /** Metric Value Num */
+            metric_value_num?: number | null;
+            /** Numerator */
+            numerator?: number | null;
+            /** Denominator */
+            denominator?: number | null;
+            /** Sample Size */
+            sample_size?: number | null;
+            /**
+             * Low Sample
+             * @default false
+             */
+            low_sample: boolean;
+        };
+        /** DashboardAnalyticsSection */
+        DashboardAnalyticsSection: {
+            /** Scope */
+            scope: string;
+            /** Team Id */
+            team_id?: string | null;
+            /** Team Name */
+            team_name?: string | null;
+            /** Computed At */
+            computed_at?: string | null;
+            /** Window Start */
+            window_start?: string | null;
+            /** Window End */
+            window_end?: string | null;
+            /** Metrics */
+            metrics?: components["schemas"]["DashboardAnalyticsMetric"][];
+        };
+        /** DashboardCapabilities */
+        DashboardCapabilities: {
+            /**
+             * Reviews
+             * @default true
+             */
+            reviews: boolean;
+            /**
+             * Resources
+             * @default true
+             */
+            resources: boolean;
+            /**
+             * Onboarding
+             * @default false
+             */
+            onboarding: boolean;
+            /**
+             * Analytics
+             * @default false
+             */
+            analytics: boolean;
+            /**
+             * Usage
+             * @default false
+             */
+            usage: boolean;
+        };
+        /** DashboardOnboardingSection */
+        DashboardOnboardingSection: {
+            /** Steps */
+            steps?: components["schemas"]["DashboardOnboardingStep"][];
+            /**
+             * All Complete
+             * @default false
+             */
+            all_complete: boolean;
+        };
+        /** DashboardOnboardingStep */
+        DashboardOnboardingStep: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Done */
+            done: boolean;
+        };
+        /** DashboardResourcesSection */
+        DashboardResourcesSection: {
+            /** Teams */
+            teams: number;
+            /** Repositories */
+            repositories: number;
+            /** Users */
+            users?: number | null;
+            /** Llm Providers */
+            llm_providers?: number | null;
+        };
+        /** DashboardReviewStatusCounts */
+        DashboardReviewStatusCounts: {
+            /**
+             * Pending
+             * @default 0
+             */
+            pending: number;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /**
+             * Completed
+             * @default 0
+             */
+            completed: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+        };
+        /** DashboardReviewsSection */
+        DashboardReviewsSection: {
+            /** Total */
+            total: number;
+            by_status: components["schemas"]["DashboardReviewStatusCounts"];
+            /** Recent */
+            recent?: components["schemas"]["ReviewResponse"][];
+        };
+        /** DashboardSummaryResponse */
+        DashboardSummaryResponse: {
+            capabilities: components["schemas"]["DashboardCapabilities"];
+            reviews: components["schemas"]["DashboardReviewsSection"];
+            resources: components["schemas"]["DashboardResourcesSection"];
+            onboarding: components["schemas"]["DashboardOnboardingSection"];
+            analytics?: components["schemas"]["DashboardAnalyticsSection"] | null;
+            usage?: components["schemas"]["DashboardUsageSection"] | null;
+        };
+        /** DashboardUsageSection */
+        DashboardUsageSection: {
+            /** Total Tokens */
+            total_tokens: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Llm Call Count */
+            llm_call_count: number;
+            /** Review Count */
+            review_count: number;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1522,6 +1849,183 @@ export interface components {
              */
             clear_llm_provider_id: boolean;
         };
+        /** ReviewAnalyticsHistoryPointResponse */
+        ReviewAnalyticsHistoryPointResponse: {
+            /** Metric Key */
+            metric_key: string;
+            /** Provider */
+            provider: string;
+            /** Dimension Key */
+            dimension_key: string;
+            /** Repo Integration Id */
+            repo_integration_id?: string | null;
+            /** Team Id */
+            team_id?: string | null;
+            /**
+             * Repo Full Name
+             * @default
+             */
+            repo_full_name: string;
+            /**
+             * Bucket Date
+             * Format: date-time
+             */
+            bucket_date: string;
+            /** Metric Value Num */
+            metric_value_num?: number | null;
+            /** Numerator */
+            numerator?: number | null;
+            /** Denominator */
+            denominator?: number | null;
+            /** Sample Size */
+            sample_size: number;
+            /**
+             * Low Sample
+             * @default false
+             */
+            low_sample: boolean;
+            /** Gap Reason */
+            gap_reason?: string | null;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
+        };
+        /** ReviewAnalyticsHistoryResponse */
+        ReviewAnalyticsHistoryResponse: {
+            /** Metric Key */
+            metric_key: string;
+            /** Scope */
+            scope: string;
+            /** Team Id */
+            team_id?: string | null;
+            /** Repo Integration Id */
+            repo_integration_id?: string | null;
+            /**
+             * Range Start
+             * Format: date-time
+             */
+            range_start: string;
+            /**
+             * Range End
+             * Format: date-time
+             */
+            range_end: string;
+            /** Items */
+            items?: components["schemas"]["ReviewAnalyticsHistoryPointResponse"][];
+        };
+        /** ReviewAnalyticsMetricResponse */
+        ReviewAnalyticsMetricResponse: {
+            /** Metric Key */
+            metric_key: string;
+            /** Provider */
+            provider: string;
+            /** Granularity */
+            granularity: string;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
+            /** Dimension Key */
+            dimension_key: string;
+            /** Repo Integration Id */
+            repo_integration_id?: string | null;
+            /** Team Id */
+            team_id?: string | null;
+            /**
+             * Repo Full Name
+             * @default
+             */
+            repo_full_name: string;
+            /** Metric Value Num */
+            metric_value_num?: number | null;
+            /** Numerator */
+            numerator?: number | null;
+            /** Denominator */
+            denominator?: number | null;
+            /** Sample Size */
+            sample_size: number;
+            /**
+             * Low Sample
+             * @default false
+             */
+            low_sample: boolean;
+            /** Dimensions Json */
+            dimensions_json?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Job Run Id
+             * Format: uuid
+             */
+            job_run_id: string;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+        };
+        /** ReviewAnalyticsRecomputeRequest */
+        ReviewAnalyticsRecomputeRequest: {
+            /**
+             * Window Days
+             * @default 90
+             */
+            window_days: number;
+            /** Window End */
+            window_end?: string | null;
+        };
+        /** ReviewAnalyticsRecomputeResponse */
+        ReviewAnalyticsRecomputeResponse: {
+            /** Task Id */
+            task_id: string;
+            /** Window Days */
+            window_days: number;
+            /** Window End */
+            window_end?: string | null;
+        };
+        /** ReviewAnalyticsSnapshotResponse */
+        ReviewAnalyticsSnapshotResponse: {
+            /**
+             * Job Run Id
+             * Format: uuid
+             */
+            job_run_id: string;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
+            /** Items */
+            items?: components["schemas"]["ReviewAnalyticsMetricResponse"][];
+        };
         /** ReviewFindingResponse */
         ReviewFindingResponse: {
             /**
@@ -1543,6 +2047,12 @@ export interface components {
             body: string;
             /** Code Url */
             code_url?: string | null;
+            /**
+             * Feedback State
+             * @default unrated
+             * @enum {string}
+             */
+            feedback_state: "unrated" | "helpful" | "not_helpful";
             /**
              * Created At
              * Format: date-time
@@ -1743,6 +2253,11 @@ export interface components {
              */
             created_at: string;
         };
+        /** TeamMemberRoleUpdate */
+        TeamMemberRoleUpdate: {
+            /** Role */
+            role: string;
+        };
         /** TeamMembershipResponse */
         TeamMembershipResponse: {
             /**
@@ -1790,6 +2305,130 @@ export interface components {
             /** Name */
             name?: string | null;
         };
+        /** UsageBreakdownItemResponse */
+        UsageBreakdownItemResponse: {
+            /** Dimension Id */
+            dimension_id: string;
+            /** Dimension Label */
+            dimension_label: string;
+            /** Review Count */
+            review_count: number;
+            /** Llm Call Count */
+            llm_call_count: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Total Tokens */
+            total_tokens: number;
+            /** Percent Of Total */
+            percent_of_total: number;
+        };
+        /** UsageBreakdownResponse */
+        UsageBreakdownResponse: {
+            /** Group By */
+            group_by: string;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
+            /** Items */
+            items?: components["schemas"]["UsageBreakdownItemResponse"][];
+        };
+        /** UsageHistoryPointResponse */
+        UsageHistoryPointResponse: {
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
+            /** Metric Value Num */
+            metric_value_num: number;
+            /** Sample Size */
+            sample_size: number;
+        };
+        /** UsageHistoryResponse */
+        UsageHistoryResponse: {
+            /** Metric Key */
+            metric_key: string;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
+            /** Points */
+            points?: components["schemas"]["UsageHistoryPointResponse"][];
+        };
+        /** UsageSummaryResponse */
+        UsageSummaryResponse: {
+            /** Total Tokens */
+            total_tokens: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Llm Call Count */
+            llm_call_count: number;
+            /** Review Count */
+            review_count: number;
+            /**
+             * Window Start
+             * Format: date-time
+             */
+            window_start: string;
+            /**
+             * Window End
+             * Format: date-time
+             */
+            window_end: string;
+        };
+        /** UserDetailResponse */
+        UserDetailResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+            /** Username */
+            username: string | null;
+            /** Auth Source */
+            auth_source: string;
+            /** Is Org Admin */
+            is_org_admin: boolean;
+            /** Is Superuser */
+            is_superuser: boolean;
+            /** Is Active */
+            is_active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Login At */
+            last_login_at: string | null;
+            /** Team Memberships */
+            team_memberships: components["schemas"]["UserTeamMembershipResponse"][];
+        };
         /** UserListItemResponse */
         UserListItemResponse: {
             /**
@@ -1809,8 +2448,12 @@ export interface components {
             is_org_admin: boolean;
             /** Is Superuser */
             is_superuser: boolean;
+            /** Is Active */
+            is_active: boolean;
             /** Team Names */
             team_names: string;
+            /** Team Count */
+            team_count: number;
             /**
              * Created At
              * Format: date-time
@@ -1837,6 +2480,23 @@ export interface components {
             name: string;
             /** Is Org Admin */
             is_org_admin: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** UserTeamMembershipResponse */
+        UserTeamMembershipResponse: {
+            /**
+             * Team Id
+             * Format: uuid
+             */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Role */
+            role: string;
             /**
              * Created At
              * Format: date-time
@@ -2196,6 +2856,37 @@ export interface operations {
             };
         };
     };
+    get_dashboard_summary_endpoint_api_v1_dashboard_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_reviews_api_v1_reviews_get: {
         parameters: {
             query?: {
@@ -2221,6 +2912,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reviews_analytics_api_v1_reviews_analytics_get: {
+        parameters: {
+            query?: {
+                scope?: string;
+                team_id?: string | null;
+                repo_integration_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewAnalyticsSnapshotResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_reviews_analytics_history_api_v1_reviews_analytics_history_get: {
+        parameters: {
+            query: {
+                metric_key: string;
+                scope?: string;
+                team_id?: string | null;
+                repo_integration_id?: string | null;
+                days?: number;
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewAnalyticsHistoryResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2300,6 +3065,41 @@ export interface operations {
             };
         };
     };
+    recompute_reviews_analytics_api_v1_reviews_analytics_recompute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewAnalyticsRecomputeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewAnalyticsRecomputeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_org_repositories_api_v1_repositories_get: {
         parameters: {
             query?: {
@@ -2342,6 +3142,10 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
+                auth_source?: string | null;
+                org_role?: string | null;
+                status?: string | null;
+                team_id?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -2373,7 +3177,40 @@ export interface operations {
             };
         };
     };
-    update_organization_role_api_v1_users__user_id__organization_role_put: {
+    get_user_api_v1_users__user_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_organization_role_route_api_v1_users__user_id__organization_role_put: {
         parameters: {
             query?: never;
             header?: never;
@@ -2389,6 +3226,72 @@ export interface operations {
                 "application/json": components["schemas"]["OrganizationRoleUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_user_route_api_v1_users__user_id__deactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reactivate_user_route_api_v1_users__user_id__reactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -2641,6 +3544,44 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeamMemberResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_team_member_role_api_v1_teams__team_id__members__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+                user_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamMemberRoleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3222,6 +4163,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RolePermissionMatrixResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_usage_summary_api_v1_usage_summary_get: {
+        parameters: {
+            query?: {
+                team_id?: string | null;
+                repo_integration_id?: string | null;
+                git_provider?: string | null;
+                llm_provider_id?: string | null;
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_usage_history_api_v1_usage_history_get: {
+        parameters: {
+            query?: {
+                metric?: string;
+                team_id?: string | null;
+                repo_integration_id?: string | null;
+                git_provider?: string | null;
+                llm_provider_id?: string | null;
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_usage_breakdown_api_v1_usage_breakdown_get: {
+        parameters: {
+            query?: {
+                group_by?: string;
+                team_id?: string | null;
+                repo_integration_id?: string | null;
+                git_provider?: string | null;
+                llm_provider_id?: string | null;
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageBreakdownResponse"];
                 };
             };
             /** @description Validation Error */
