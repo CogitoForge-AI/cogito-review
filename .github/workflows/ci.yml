@@ -15,8 +15,90 @@ env:
   UV_VERSION: "0.11.21"
 
 jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      shared: ${{ steps.filter.outputs.shared }}
+      backend: ${{ steps.filter.outputs.backend }}
+      agent: ${{ steps.filter.outputs.agent }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      docker_app: ${{ steps.filter.outputs.docker_app }}
+      docker_agent: ${{ steps.filter.outputs.docker_agent }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            shared:
+              - 'shared/**'
+              - 'uv.lock'
+              - 'pyproject.toml'
+              - '.pre-commit-config.yaml'
+              - '.github/workflows/ci.yml'
+            backend:
+              - 'backend/**'
+              - 'shared/**'
+              - 'Dockerfile'
+              - 'uv.lock'
+              - 'pyproject.toml'
+              - '.pre-commit-config.yaml'
+              - '.github/workflows/ci.yml'
+            agent:
+              - 'agent/**'
+              - 'shared/**'
+              - 'agent/Dockerfile'
+              - 'uv.lock'
+              - 'pyproject.toml'
+              - '.pre-commit-config.yaml'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'frontend/**'
+              - 'Dockerfile'
+              - '.github/workflows/ci.yml'
+            docker_app:
+              - 'Dockerfile'
+              - 'backend/**'
+              - 'frontend/**'
+              - 'shared/**'
+              - 'agent/pyproject.toml'
+              - 'agent/README.md'
+              - 'uv.lock'
+              - 'pyproject.toml'
+              - '.github/workflows/ci.yml'
+            docker_agent:
+              - 'agent/**'
+              - 'shared/**'
+              - 'agent/Dockerfile'
+              - 'backend/pyproject.toml'
+              - 'backend/README.md'
+              - 'uv.lock'
+              - 'pyproject.toml'
+              - '.github/workflows/ci.yml'
+
+  no-changes:
+    name: No CI-relevant changes
+    needs: changes
+    if: >-
+      !startsWith(github.ref, 'refs/tags/v') &&
+      needs.changes.outputs.shared != 'true' &&
+      needs.changes.outputs.backend != 'true' &&
+      needs.changes.outputs.agent != 'true' &&
+      needs.changes.outputs.frontend != 'true' &&
+      needs.changes.outputs.docker_app != 'true' &&
+      needs.changes.outputs.docker_agent != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "No application CI jobs were required for this change set."
+
   shared:
     name: Shared lint & test
+    needs: changes
+    if: startsWith(github.ref, 'refs/tags/v') || needs.changes.outputs.shared == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -42,6 +124,8 @@ jobs:
 
   backend:
     name: Backend lint & test
+    needs: changes
+    if: startsWith(github.ref, 'refs/tags/v') || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -67,6 +151,8 @@ jobs:
 
   agent:
     name: Agent lint & test
+    needs: changes
+    if: startsWith(github.ref, 'refs/tags/v') || needs.changes.outputs.agent == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -92,6 +178,8 @@ jobs:
 
   frontend:
     name: Frontend lint & typecheck
+    needs: changes
+    if: startsWith(github.ref, 'refs/tags/v') || needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -117,8 +205,9 @@ jobs:
 
   integration:
     name: Backend integration tests
+    needs: [changes, backend]
+    if: startsWith(github.ref, 'refs/tags/v') || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    needs: [backend]
     services:
       postgres:
         image: postgres:16-alpine
@@ -163,19 +252,19 @@ jobs:
       - name: Integration tests
         run: uv run pytest -m integration
 
-  docker-build:
-    name: Docker build (verify)
+  docker-build-app:
+    name: Docker build cogito-review
     runs-on: ubuntu-latest
-    needs: [shared, backend, agent, frontend, integration]
-    if: github.event_name == 'pull_request'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: cogito-review
-            file: Dockerfile
-          - name: cogito-review-agent
-            file: agent/Dockerfile
+    needs: [changes, shared, backend, agent, frontend, integration]
+    if: >-
+      always() &&
+      github.event_name == 'pull_request' &&
+      needs.changes.outputs.docker_app == 'true' &&
+      (needs.shared.result == 'success' || needs.shared.result == 'skipped') &&
+      (needs.backend.result == 'success' || needs.backend.result == 'skipped') &&
+      (needs.agent.result == 'success' || needs.agent.result == 'skipped') &&
+      (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') &&
+      (needs.integration.result == 'success' || needs.integration.result == 'skipped')
     steps:
       - uses: actions/checkout@v4
 
@@ -186,22 +275,55 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.file }}
+          file: Dockerfile
           push: false
           load: true
-          tags: ${{ matrix.name }}:ci
+          tags: cogito-review:ci
           build-args: |
             VERSION=ci
             BUILD_DATE=${{ github.event.repository.updated_at }}
             VCS_REF=${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+          cache-from: type=gha,scope=cogito-review
+          cache-to: type=gha,mode=max,scope=cogito-review
 
       - name: Smoke test image entrypoints
         run: |
-          if [ "${{ matrix.name }}" = "cogito-review" ]; then
-            docker run --rm ${{ matrix.name }}:ci uvicorn --version
-            docker run --rm ${{ matrix.name }}:ci cogito-review --help
-          else
-            docker run --rm ${{ matrix.name }}:ci cogito-review-agent --help
-          fi
+          docker run --rm cogito-review:ci uvicorn --version
+          docker run --rm cogito-review:ci cogito-review --help
+
+  docker-build-agent:
+    name: Docker build cogito-review-agent
+    runs-on: ubuntu-latest
+    needs: [changes, shared, backend, agent, frontend, integration]
+    if: >-
+      always() &&
+      github.event_name == 'pull_request' &&
+      needs.changes.outputs.docker_agent == 'true' &&
+      (needs.shared.result == 'success' || needs.shared.result == 'skipped') &&
+      (needs.backend.result == 'success' || needs.backend.result == 'skipped') &&
+      (needs.agent.result == 'success' || needs.agent.result == 'skipped') &&
+      (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') &&
+      (needs.integration.result == 'success' || needs.integration.result == 'skipped')
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: agent/Dockerfile
+          push: false
+          load: true
+          tags: cogito-review-agent:ci
+          build-args: |
+            VERSION=ci
+            BUILD_DATE=${{ github.event.repository.updated_at }}
+            VCS_REF=${{ github.sha }}
+          cache-from: type=gha,scope=cogito-review-agent
+          cache-to: type=gha,mode=max,scope=cogito-review-agent
+
+      - name: Smoke test image entrypoints
+        run: docker run --rm cogito-review-agent:ci cogito-review-agent --help
