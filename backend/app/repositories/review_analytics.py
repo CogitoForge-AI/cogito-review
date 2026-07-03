@@ -250,26 +250,63 @@ class ReviewAnalyticsRepository:
         repo_full_names: list[str],
         before: datetime,
     ) -> list[ReviewEngagementEventRow]:
+        return await self.list_engagement_events_between(
+            provider=provider,
+            repo_full_names=repo_full_names,
+            after=None,
+            before=before,
+        )
+
+    async def list_engagement_events_between(
+        self,
+        *,
+        provider: str,
+        repo_full_names: list[str],
+        after: datetime | None,
+        before: datetime,
+    ) -> list[ReviewEngagementEventRow]:
         if not repo_full_names:
             return []
-        rows = await self._conn.fetch(
-            """
-            SELECT id, provider, repo_full_name, pr_number, review_id,
-                   review_finding_id, comment_artifact_id, repo_integration_id,
-                   team_id, event_family, event_type, event_at, actor_login,
-                   actor_type, provider_delivery_id, provider_event_id,
-                   provider_object_id, dedup_key, payload_json, normalized_json,
-                   created_at
-            FROM review_engagement_events
-            WHERE provider = $1
-              AND repo_full_name = ANY($2::text[])
-              AND event_at <= $3
-            ORDER BY event_at ASC, created_at ASC
-            """,
-            provider,
-            repo_full_names,
-            before,
-        )
+        if after is None:
+            rows = await self._conn.fetch(
+                """
+                SELECT id, provider, repo_full_name, pr_number, review_id,
+                       review_finding_id, comment_artifact_id, repo_integration_id,
+                       team_id, event_family, event_type, event_at, actor_login,
+                       actor_type, provider_delivery_id, provider_event_id,
+                       provider_object_id, dedup_key, payload_json, normalized_json,
+                       created_at
+                FROM review_engagement_events
+                WHERE provider = $1
+                  AND repo_full_name = ANY($2::text[])
+                  AND event_at <= $3
+                ORDER BY event_at ASC, created_at ASC
+                """,
+                provider,
+                repo_full_names,
+                before,
+            )
+        else:
+            rows = await self._conn.fetch(
+                """
+                SELECT id, provider, repo_full_name, pr_number, review_id,
+                       review_finding_id, comment_artifact_id, repo_integration_id,
+                       team_id, event_family, event_type, event_at, actor_login,
+                       actor_type, provider_delivery_id, provider_event_id,
+                       provider_object_id, dedup_key, payload_json, normalized_json,
+                       created_at
+                FROM review_engagement_events
+                WHERE provider = $1
+                  AND repo_full_name = ANY($2::text[])
+                  AND event_at >= $3
+                  AND event_at <= $4
+                ORDER BY event_at ASC, created_at ASC
+                """,
+                provider,
+                repo_full_names,
+                after,
+                before,
+            )
         return [_row_to_engagement_event(row) for row in rows]
 
     async def upsert_metric_rows(
@@ -328,21 +365,31 @@ class ReviewAnalyticsRepository:
         self,
         *,
         provider: str,
-        granularity: str = "rolling_window",
+        granularity: str = "rolling_7d",
     ) -> list[ReviewMetricAnalyticsRow]:
-        job_run_id = await self._conn.fetchval(
+        rows = await self._conn.fetch(
             """
-            SELECT job_run_id
+            SELECT DISTINCT ON (metric_key, dimension_key)
+                   id, metric_key, provider, granularity, window_start, window_end,
+                   dimension_key, repo_integration_id, team_id, repo_full_name,
+                   metric_value_num, numerator, denominator, sample_size,
+                   dimensions_json, job_run_id, computed_at
             FROM review_metrics_analytics
             WHERE provider = $1 AND granularity = $2
-            ORDER BY computed_at DESC
-            LIMIT 1
+            ORDER BY metric_key, dimension_key, window_end DESC
             """,
             provider,
             granularity,
         )
-        if job_run_id is None:
-            return []
+        return [_row_to_metric_analytics(row) for row in rows]
+
+    async def list_latest_snapshot_rows(
+        self,
+        *,
+        provider: str,
+        dimension_key: str,
+        granularity: str = "rolling_7d",
+    ) -> list[ReviewMetricAnalyticsRow]:
         rows = await self._conn.fetch(
             """
             SELECT id, metric_key, provider, granularity, window_start, window_end,
@@ -350,18 +397,45 @@ class ReviewAnalyticsRepository:
                    metric_value_num, numerator, denominator, sample_size,
                    dimensions_json, job_run_id, computed_at
             FROM review_metrics_analytics
-            WHERE job_run_id = $1
-            ORDER BY repo_full_name ASC, metric_key ASC
+            WHERE provider = $1
+              AND granularity = $2
+              AND dimension_key = $3
+              AND sample_size > 0
+            ORDER BY window_end DESC
+            LIMIT 1
             """,
-            job_run_id,
+            provider,
+            granularity,
+            dimension_key,
         )
-        return [_row_to_metric_analytics(row) for row in rows]
+        if not rows:
+            return []
+        latest_window_end = rows[0]["window_end"]
+        metric_rows = await self._conn.fetch(
+            """
+            SELECT id, metric_key, provider, granularity, window_start, window_end,
+                   dimension_key, repo_integration_id, team_id, repo_full_name,
+                   metric_value_num, numerator, denominator, sample_size,
+                   dimensions_json, job_run_id, computed_at
+            FROM review_metrics_analytics
+            WHERE provider = $1
+              AND granularity = $2
+              AND dimension_key = $3
+              AND window_end = $4
+            ORDER BY metric_key ASC
+            """,
+            provider,
+            granularity,
+            dimension_key,
+            latest_window_end,
+        )
+        return [_row_to_metric_analytics(row) for row in metric_rows]
 
     async def list_latest_metric_rows_for_providers(
         self,
         *,
         providers: list[str],
-        granularity: str = "rolling_window",
+        granularity: str = "rolling_7d",
     ) -> list[ReviewMetricAnalyticsRow]:
         rows: list[ReviewMetricAnalyticsRow] = []
         for provider in providers:
@@ -381,7 +455,7 @@ class ReviewAnalyticsRepository:
         dimension_key: str,
         start: datetime,
         end: datetime,
-        granularity: str = "rolling_window",
+        granularity: str = "rolling_7d",
     ) -> list[ReviewMetricAnalyticsRow]:
         rows = await self._conn.fetch(
             """
@@ -394,9 +468,9 @@ class ReviewAnalyticsRepository:
               AND metric_key = $2
               AND dimension_key = $3
               AND granularity = $4
-              AND computed_at >= $5
-              AND computed_at <= $6
-            ORDER BY computed_at ASC
+              AND window_end >= $5
+              AND window_end <= $6
+            ORDER BY window_end ASC
             """,
             provider,
             metric_key,
@@ -415,7 +489,7 @@ class ReviewAnalyticsRepository:
         dimension_key: str,
         start: datetime,
         end: datetime,
-        granularity: str = "rolling_window",
+        granularity: str = "rolling_7d",
     ) -> list[ReviewMetricAnalyticsRow]:
         rows: list[ReviewMetricAnalyticsRow] = []
         for provider in providers:
@@ -429,7 +503,7 @@ class ReviewAnalyticsRepository:
                     granularity=granularity,
                 )
             )
-        rows.sort(key=lambda row: row.computed_at)
+        rows.sort(key=lambda row: row.window_end)
         return rows
 
 

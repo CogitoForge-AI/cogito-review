@@ -16,6 +16,10 @@ from app.repositories.organizations import DEFAULT_ORG_ID
 from app.repositories.repo_integrations import RepoIntegrationRow
 from app.repositories.review_analytics import ReviewMetricAnalyticsRow
 from app.repositories.teams import DEFAULT_TEAM_ID
+from app.services.review_analytics_metrics import (
+    AGGREGATE_PROVIDER,
+    GRANULARITY_ROLLING_7D,
+)
 from tests.conftest import make_dev_user, make_effective_permissions, make_review_row
 
 
@@ -360,8 +364,8 @@ async def test_get_reviews_analytics_snapshot(client: AsyncClient) -> None:
     metric_row = ReviewMetricAnalyticsRow(
         id=uuid4(),
         metric_key="helpful_rate",
-        provider="github",
-        granularity="rolling_window",
+        provider=AGGREGATE_PROVIDER,
+        granularity=GRANULARITY_ROLLING_7D,
         window_start=now,
         window_end=now,
         dimension_key="all",
@@ -377,9 +381,7 @@ async def test_get_reviews_analytics_snapshot(client: AsyncClient) -> None:
         computed_at=now,
     )
     analytics_repo = AsyncMock()
-    analytics_repo.list_latest_metric_rows_for_providers = AsyncMock(
-        return_value=[metric_row]
-    )
+    analytics_repo.list_latest_snapshot_rows = AsyncMock(return_value=[metric_row])
 
     with patch(
         "app.api.v1.reviews.ReviewAnalyticsRepository",
@@ -391,6 +393,7 @@ async def test_get_reviews_analytics_snapshot(client: AsyncClient) -> None:
     payload = response.json()
     assert payload["job_run_id"] == str(metric_row.job_run_id)
     assert payload["items"][0]["metric_key"] == "helpful_rate"
+    assert payload["items"][0]["low_sample"] is True
 
 
 @pytest.mark.asyncio
@@ -401,8 +404,8 @@ async def test_get_reviews_analytics_team_scope_filters_rows(
     team_metric = ReviewMetricAnalyticsRow(
         id=uuid4(),
         metric_key="helpful_rate",
-        provider="github",
-        granularity="rolling_window",
+        provider=AGGREGATE_PROVIDER,
+        granularity=GRANULARITY_ROLLING_7D,
         window_start=now,
         window_end=now,
         dimension_key=f"team:{DEFAULT_TEAM_ID}",
@@ -417,28 +420,28 @@ async def test_get_reviews_analytics_team_scope_filters_rows(
         job_run_id=uuid4(),
         computed_at=now,
     )
-    repo_metric = ReviewMetricAnalyticsRow(
+    helpful_metric = ReviewMetricAnalyticsRow(
         id=uuid4(),
-        metric_key="helpful_rate",
-        provider="github",
-        granularity="rolling_window",
+        metric_key="ai_review_coverage",
+        provider=AGGREGATE_PROVIDER,
+        granularity=GRANULARITY_ROLLING_7D,
         window_start=now,
         window_end=now,
-        dimension_key="repo:abc",
-        repo_integration_id=uuid4(),
+        dimension_key=f"team:{DEFAULT_TEAM_ID}",
+        repo_integration_id=None,
         team_id=DEFAULT_TEAM_ID,
-        repo_full_name="owner/repo",
-        metric_value_num=0.8,
-        numerator=4.0,
-        denominator=5.0,
-        sample_size=5,
-        dimensions_json={"dimension_key": "repo:abc"},
+        repo_full_name="",
+        metric_value_num=0.5,
+        numerator=1.0,
+        denominator=2.0,
+        sample_size=2,
+        dimensions_json={"dimension_key": f"team:{DEFAULT_TEAM_ID}"},
         job_run_id=team_metric.job_run_id,
         computed_at=now,
     )
     analytics_repo = AsyncMock()
-    analytics_repo.list_latest_metric_rows_for_providers = AsyncMock(
-        return_value=[team_metric, repo_metric]
+    analytics_repo.list_latest_snapshot_rows = AsyncMock(
+        return_value=[team_metric, helpful_metric]
     )
 
     with patch(
@@ -459,43 +462,50 @@ async def test_get_reviews_analytics_repo_scope_returns_empty_snapshot(
     client: AsyncClient,
 ) -> None:
     now = datetime.now(UTC)
-    team_metric = ReviewMetricAnalyticsRow(
+    repo_integration_id = uuid4()
+    repo_metric = ReviewMetricAnalyticsRow(
         id=uuid4(),
         metric_key="helpful_rate",
         provider="github",
-        granularity="rolling_window",
+        granularity=GRANULARITY_ROLLING_7D,
         window_start=now,
         window_end=now,
-        dimension_key=f"team:{DEFAULT_TEAM_ID}",
-        repo_integration_id=None,
+        dimension_key=f"repo:{repo_integration_id}",
+        repo_integration_id=repo_integration_id,
         team_id=DEFAULT_TEAM_ID,
-        repo_full_name="",
+        repo_full_name="owner/repo",
         metric_value_num=0.75,
         numerator=3.0,
         denominator=4.0,
         sample_size=4,
-        dimensions_json={"dimension_key": f"team:{DEFAULT_TEAM_ID}"},
+        dimensions_json={"dimension_key": f"repo:{repo_integration_id}"},
         job_run_id=uuid4(),
         computed_at=now,
     )
     analytics_repo = AsyncMock()
-    analytics_repo.list_latest_metric_rows_for_providers = AsyncMock(
-        return_value=[team_metric]
-    )
+    analytics_repo.list_latest_snapshot_rows = AsyncMock(return_value=[repo_metric])
+    mock_integration_repo = MagicMock()
+    mock_integration_repo.get = AsyncMock(return_value=MagicMock(enabled=True))
 
-    with patch(
-        "app.api.v1.reviews.ReviewAnalyticsRepository",
-        return_value=analytics_repo,
+    with (
+        patch(
+            "app.api.v1.reviews.ReviewAnalyticsRepository",
+            return_value=analytics_repo,
+        ),
+        patch(
+            "app.api.v1.reviews.RepoIntegrationRepository",
+            return_value=mock_integration_repo,
+        ),
     ):
         response = await client.get(
             "/api/v1/reviews/analytics"
-            "?scope=repo&repo_integration_id=bc47ecb1-bdb2-4ad1-8f9f-48ecf34655ce"
+            f"?scope=repo&repo_integration_id={repo_integration_id}"
         )
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["job_run_id"] == str(team_metric.job_run_id)
-    assert payload["items"] == []
+    assert payload["job_run_id"] == str(repo_metric.job_run_id)
+    assert len(payload["items"]) == 1
 
 
 @pytest.mark.asyncio
@@ -507,7 +517,7 @@ async def test_get_reviews_analytics_history_returns_points_for_scope(
         id=uuid4(),
         metric_key="ai_review_coverage",
         provider="github",
-        granularity="rolling_window",
+        granularity=GRANULARITY_ROLLING_7D,
         window_start=now,
         window_end=now,
         dimension_key=f"repo:{uuid4()}",
@@ -523,9 +533,7 @@ async def test_get_reviews_analytics_history_returns_points_for_scope(
         computed_at=now,
     )
     analytics_repo = AsyncMock()
-    analytics_repo.list_metric_history_for_providers = AsyncMock(
-        return_value=[history_row]
-    )
+    analytics_repo.list_metric_history = AsyncMock(return_value=[history_row])
     mock_integration_repo = MagicMock()
     mock_integration_repo.get = AsyncMock(return_value=MagicMock(enabled=True))
 
@@ -550,6 +558,50 @@ async def test_get_reviews_analytics_history_returns_points_for_scope(
     assert payload["scope"] == "repo"
     assert len(payload["items"]) == 1
     assert payload["items"][0]["metric_value_num"] == 0.6
+    assert payload["items"][0]["bucket_date"] is not None
+    assert payload["items"][0]["low_sample"] is False
+
+
+@pytest.mark.asyncio
+async def test_get_reviews_analytics_history_returns_gap_for_empty_sample(
+    client: AsyncClient,
+) -> None:
+    now = datetime.now(UTC)
+    history_row = ReviewMetricAnalyticsRow(
+        id=uuid4(),
+        metric_key="pr_time_to_merge",
+        provider=AGGREGATE_PROVIDER,
+        granularity=GRANULARITY_ROLLING_7D,
+        window_start=now,
+        window_end=now,
+        dimension_key="all",
+        repo_integration_id=None,
+        team_id=None,
+        repo_full_name="",
+        metric_value_num=0.0,
+        numerator=None,
+        denominator=None,
+        sample_size=0,
+        dimensions_json={"dimension_key": "all"},
+        job_run_id=uuid4(),
+        computed_at=now,
+    )
+    analytics_repo = AsyncMock()
+    analytics_repo.list_metric_history = AsyncMock(return_value=[history_row])
+
+    with patch(
+        "app.api.v1.reviews.ReviewAnalyticsRepository",
+        return_value=analytics_repo,
+    ):
+        response = await client.get(
+            "/api/v1/reviews/analytics/history"
+            "?metric_key=pr_time_to_merge&scope=all&days=7"
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["items"][0]["metric_value_num"] is None
+    assert payload["items"][0]["gap_reason"] == "no_merges"
 
 
 @pytest.mark.asyncio

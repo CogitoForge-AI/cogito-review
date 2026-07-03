@@ -58,10 +58,11 @@ export interface ReviewAnalyticsMetric {
   repo_integration_id: string | null
   team_id: string | null
   repo_full_name: string
-  metric_value_num: number
+  metric_value_num: number | null
   numerator: number | null
   denominator: number | null
   sample_size: number
+  low_sample: boolean
   dimensions_json: Record<string, unknown>
   job_run_id: string
   computed_at: string
@@ -93,10 +94,13 @@ export interface ReviewAnalyticsHistoryPoint {
   repo_integration_id: string | null
   team_id: string | null
   repo_full_name: string
-  metric_value_num: number
+  bucket_date: string
+  metric_value_num: number | null
   numerator: number | null
   denominator: number | null
   sample_size: number
+  low_sample: boolean
+  gap_reason: string | null
   computed_at: string
   window_start: string
   window_end: string

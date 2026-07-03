@@ -43,6 +43,7 @@ class DashboardAnalyticsMetric(BaseModel):
     numerator: float | None = None
     denominator: float | None = None
     sample_size: int | None = None
+    low_sample: bool = False
 
 
 class DashboardAnalyticsSection(BaseModel):

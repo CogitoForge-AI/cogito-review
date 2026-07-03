@@ -54,7 +54,7 @@ async def test_get_dashboard_summary_builds_usage_window_for_org_admin() -> None
     )
 
     analytics_repo = AsyncMock()
-    analytics_repo.list_latest_metric_rows = AsyncMock(return_value=[])
+    analytics_repo.list_latest_snapshot_rows = AsyncMock(return_value=[])
 
     with (
         patch("app.services.dashboard.ReviewRepository", return_value=review_repo),

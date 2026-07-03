@@ -28,7 +28,12 @@ from app.schemas.review_analytics import (
     ReviewAnalyticsSnapshotResponse,
 )
 from app.services.provider_resolution import build_providers_for_repo
-from app.services.review_analytics_events import analytics_provider_ids
+from app.services.review_analytics_metrics import (
+    AGGREGATE_PROVIDER,
+    GRANULARITY_ROLLING_7D,
+    gap_reason_for_metric,
+    is_low_sample,
+)
 from app.services.review_rereview import (
     ReviewInProgressError,
     ReviewNotFoundError,
@@ -36,6 +41,83 @@ from app.services.review_rereview import (
 )
 
 router = APIRouter()
+
+
+def _analytics_history_provider(
+    *,
+    scope: str,
+    git_provider: str | None,
+) -> str:
+    if scope == "repo" and git_provider:
+        return git_provider
+    return AGGREGATE_PROVIDER
+
+
+def _metric_value_for_response(
+    metric_key: str,
+    metric_value_num: float,
+    sample_size: int,
+) -> float | None:
+    if sample_size <= 0:
+        return None
+    return metric_value_num
+
+
+def _to_history_point(
+    row,
+    *,
+    metric_key: str,
+) -> ReviewAnalyticsHistoryPointResponse:
+    sample_size = row.sample_size
+    return ReviewAnalyticsHistoryPointResponse(
+        metric_key=row.metric_key,
+        provider=row.provider,
+        dimension_key=row.dimension_key,
+        repo_integration_id=row.repo_integration_id,
+        team_id=row.team_id,
+        repo_full_name=row.repo_full_name,
+        bucket_date=row.window_end,
+        metric_value_num=_metric_value_for_response(
+            metric_key,
+            row.metric_value_num,
+            sample_size,
+        ),
+        numerator=row.numerator,
+        denominator=row.denominator,
+        sample_size=sample_size,
+        low_sample=is_low_sample(sample_size),
+        gap_reason=gap_reason_for_metric(metric_key, sample_size),
+        computed_at=row.computed_at,
+        window_start=row.window_start,
+        window_end=row.window_end,
+    )
+
+
+def _to_metric_response(row) -> ReviewAnalyticsMetricResponse:
+    sample_size = row.sample_size
+    return ReviewAnalyticsMetricResponse(
+        metric_key=row.metric_key,
+        provider=row.provider,
+        granularity=row.granularity,
+        window_start=row.window_start,
+        window_end=row.window_end,
+        dimension_key=row.dimension_key,
+        repo_integration_id=row.repo_integration_id,
+        team_id=row.team_id,
+        repo_full_name=row.repo_full_name,
+        metric_value_num=_metric_value_for_response(
+            row.metric_key,
+            row.metric_value_num,
+            sample_size,
+        ),
+        numerator=row.numerator,
+        denominator=row.denominator,
+        sample_size=sample_size,
+        low_sample=is_low_sample(sample_size),
+        dimensions_json=row.dimensions_json,
+        job_run_id=row.job_run_id,
+        computed_at=row.computed_at,
+    )
 
 
 def _analytics_dimension_key(
@@ -188,61 +270,43 @@ async def get_reviews_analytics(
     conn: asyncpg.Connection = Depends(get_conn),
     auth: AuthContext = Depends(get_auth_context),
 ) -> ReviewAnalyticsSnapshotResponse:
-    analytics_repo = ReviewAnalyticsRepository(conn)
-    all_rows = await analytics_repo.list_latest_metric_rows_for_providers(
-        providers=list(analytics_provider_ids()),
+    dimension_key = _analytics_dimension_key(
+        scope=scope,
+        team_id=team_id,
+        repo_integration_id=repo_integration_id,
     )
-    if not all_rows:
+    if scope == "team" and team_id not in set(auth.accessible_team_ids):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    git_provider: str | None = None
+    if scope == "repo" and repo_integration_id is not None:
+        integration = await RepoIntegrationRepository(conn).get(repo_integration_id)
+        if integration is None or not integration.enabled:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Not found"
+            )
+        git_provider = integration.git_provider
+
+    provider = _analytics_history_provider(scope=scope, git_provider=git_provider)
+    analytics_repo = ReviewAnalyticsRepository(conn)
+    rows = await analytics_repo.list_latest_snapshot_rows(
+        provider=provider,
+        dimension_key=dimension_key,
+        granularity=GRANULARITY_ROLLING_7D,
+    )
+    if not rows:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Analytics snapshot not found",
         )
-    allowed_team_ids = set(auth.accessible_team_ids)
-    rows = [
-        row
-        for row in all_rows
-        if row.team_id is None or row.team_id in allowed_team_ids
-    ]
-    if scope == "team":
-        rows = [
-            row
-            for row in rows
-            if row.dimension_key == f"team:{team_id}" or row.team_id == team_id
-        ]
-    elif scope == "repo":
-        rows = [
-            row
-            for row in rows
-            if row.dimension_key == f"repo:{repo_integration_id}"
-            or row.repo_integration_id == repo_integration_id
-        ]
-    latest = max(all_rows, key=lambda row: row.computed_at)
+
+    latest = max(rows, key=lambda row: row.window_end)
     return ReviewAnalyticsSnapshotResponse(
         job_run_id=latest.job_run_id,
         computed_at=latest.computed_at,
         window_start=latest.window_start,
         window_end=latest.window_end,
-        items=[
-            ReviewAnalyticsMetricResponse(
-                metric_key=row.metric_key,
-                provider=row.provider,
-                granularity=row.granularity,
-                window_start=row.window_start,
-                window_end=row.window_end,
-                dimension_key=row.dimension_key,
-                repo_integration_id=row.repo_integration_id,
-                team_id=row.team_id,
-                repo_full_name=row.repo_full_name,
-                metric_value_num=row.metric_value_num,
-                numerator=row.numerator,
-                denominator=row.denominator,
-                sample_size=row.sample_size,
-                dimensions_json=row.dimensions_json,
-                job_run_id=row.job_run_id,
-                computed_at=row.computed_at,
-            )
-            for row in rows
-        ],
+        items=[_to_metric_response(row) for row in rows],
     )
 
 
@@ -274,20 +338,24 @@ async def get_reviews_analytics_history(
     )
     if scope == "team" and team_id not in set(auth.accessible_team_ids):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
-    providers = list(analytics_provider_ids())
+
+    git_provider: str | None = None
     if scope == "repo" and repo_integration_id is not None:
         integration = await RepoIntegrationRepository(conn).get(repo_integration_id)
         if integration is None or not integration.enabled:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Not found"
             )
-        providers = [integration.git_provider]
-    rows = await ReviewAnalyticsRepository(conn).list_metric_history_for_providers(
-        providers=providers,
+        git_provider = integration.git_provider
+
+    provider = _analytics_history_provider(scope=scope, git_provider=git_provider)
+    rows = await ReviewAnalyticsRepository(conn).list_metric_history(
+        provider=provider,
         metric_key=metric_key,
         dimension_key=dimension_key,
         start=range_start,
         end=range_end,
+        granularity=GRANULARITY_ROLLING_7D,
     )
     return ReviewAnalyticsHistoryResponse(
         metric_key=metric_key,
@@ -296,24 +364,7 @@ async def get_reviews_analytics_history(
         repo_integration_id=repo_integration_id,
         range_start=range_start,
         range_end=range_end,
-        items=[
-            ReviewAnalyticsHistoryPointResponse(
-                metric_key=row.metric_key,
-                provider=row.provider,
-                dimension_key=row.dimension_key,
-                repo_integration_id=row.repo_integration_id,
-                team_id=row.team_id,
-                repo_full_name=row.repo_full_name,
-                metric_value_num=row.metric_value_num,
-                numerator=row.numerator,
-                denominator=row.denominator,
-                sample_size=row.sample_size,
-                computed_at=row.computed_at,
-                window_start=row.window_start,
-                window_end=row.window_end,
-            )
-            for row in rows
-        ],
+        items=[_to_history_point(row, metric_key=metric_key) for row in rows],
     )
 
 

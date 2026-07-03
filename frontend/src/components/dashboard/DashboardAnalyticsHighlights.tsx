@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import { DEFAULT_ANALYTICS_SEARCH } from "@/lib/pagination"
 
 const METRIC_LABELS: Record<string, string> = {
@@ -67,7 +68,7 @@ export function DashboardAnalyticsHighlights({
             <CardTitle className="text-sm font-medium">Analytics highlights</CardTitle>
             <CardDescription>
               {analytics
-                ? `${scopeDescription(analytics)}${windowLabel ? ` · ${windowLabel}` : ""}`
+                ? `${scopeDescription(analytics)}${windowLabel ? ` · ${windowLabel}` : ""} · 7-day rolling median`
                 : "Key review effectiveness metrics for your role"}
             </CardDescription>
           </div>
@@ -111,11 +112,18 @@ export function DashboardAnalyticsHighlights({
                       metric.metric_value_num,
                     )}
                   </p>
-                  {metric.sample_size != null ? (
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      Sample size {metric.sample_size}
-                    </p>
-                  ) : null}
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {metric.sample_size != null ? (
+                      <p className="text-muted-foreground text-xs">
+                        Sample size {metric.sample_size}
+                      </p>
+                    ) : null}
+                    {metric.low_sample ? (
+                      <Badge variant="outline" className="text-[10px] uppercase">
+                        Low sample
+                      </Badge>
+                    ) : null}
+                  </div>
                 </div>
               ))}
             </div>

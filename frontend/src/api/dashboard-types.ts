@@ -37,6 +37,7 @@ export interface DashboardAnalyticsMetric {
   numerator: number | null
   denominator: number | null
   sample_size: number | null
+  low_sample: boolean
 }
 
 export interface DashboardAnalyticsSection {
