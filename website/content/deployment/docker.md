@@ -5,9 +5,20 @@ order: 1
 
 # Docker deployment
 
-Docker Compose is the reference path for local development and non-Kubernetes self-hosting.
+Docker Compose is the reference path for non-Kubernetes self-hosting.
 
 For Kubernetes deployments, see [Kubernetes deployment](kubernetes.md).
+
+## Production install
+
+Production hosts do **not** need the full project source checkout. Copy only `deploy/docker/` (or use a release artifact that contains it), configure `.env`, pull images from GHCR, and run:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+The repository-root `make prod` target is for contributors testing a prod-like stack locally; it is not the production install command.
 
 ## Topology
 

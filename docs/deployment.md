@@ -1,5 +1,15 @@
 # Deployment
 
+## Production vs repository checkout
+
+Production deployment does **not** require cloning this repository or running `make prod`.
+
+- **Production (Docker Compose):** copy only the files under [`deploy/docker/`](../deploy/docker/) to your host (or fetch that directory from a release artifact). Pull pre-built images from GHCR and start the stack with `docker compose` — see [`deploy/docker/README.md`](../deploy/docker/README.md).
+- **Production (Kubernetes):** apply manifests from [`deploy/k8s/`](../deploy/k8s/) and pin image tags or digests in your environment — see [`deploy/k8s/README.md`](../deploy/k8s/README.md).
+- **`make prod` (repository root):** contributor convenience for a **local prod-like** stack when you already have the full monorepo checked out. It is not the production install path.
+
+The root [`docker-compose.yaml`](../docker-compose.yaml) documents deployment topology for developers; [`deploy/docker/docker-compose.yaml`](../deploy/docker/docker-compose.yaml) is the production-oriented Compose bundle.
+
 ## Supported deployment paths
 
 Cogito Review supports two production deployment paths:

@@ -62,7 +62,7 @@ Cogito Review is built as a container-first system. The application stack, revie
 
 ### Native Docker
 
-- Run the full stack with Docker Compose
+- Deploy from [`deploy/docker/`](deploy/docker/) — images from GHCR only; no full repository checkout required
 - Keep the API, worker, database dependencies, and review agent flow inside a container-based deployment model
 - Use the fastest path for local evaluation and straightforward self-hosting
 
@@ -75,14 +75,27 @@ Cogito Review is built as a container-first system. The application stack, revie
 
 ## Quick start
 
-### Start the app
+### Production deployment
+
+Production does not require cloning this repository. Use the deployment bundle and published images only:
+
+- **Docker Compose:** [`deploy/docker/README.md`](deploy/docker/README.md) — copy `deploy/docker/`, configure `.env`, then `docker compose pull && docker compose up -d`
+- **Kubernetes:** [`deploy/k8s/README.md`](deploy/k8s/README.md)
+
+Pin image tags or digests in production; do not rely on floating `latest`.
+
+### Try locally from source
+
+If you have cloned the repository for evaluation or development:
 
 ```bash
 cp .env.example .env
-make prod
+make prod   # local prod-like stack; not used for production deploy
 ```
 
 Open the application on `http://localhost:${APP_PORT:-8000}`.
+
+For hot reload during development, use `make dev` — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Set it up
 

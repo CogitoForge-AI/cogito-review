@@ -14,8 +14,8 @@ help:
 		"Available targets:" \
 		"  help                  Show this help message" \
 		"  dev                   Start the development stack with Compose Watch" \
-		"  prod                  Start the production-like stack from docker-compose.yaml" \
-		"  prod-down             Stop the production-like stack" \
+		"  prod                  Local prod-like stack (repo checkout only; not production deploy)" \
+		"  prod-down             Stop the local prod-like stack" \
 		"  migrate               Run database migrations via Compose" \
 		"  migrate-down          Roll back the latest database migration via Compose" \
 		"  build-agent           Build the local agent image" \
@@ -27,7 +27,7 @@ help:
 		"  pre-commit-install    Install local pre-commit hooks" \
 		"  pre-commit            Run pre-commit on all files"
 
-# --- Stack lifecycle (Docker Compose only) ---
+# --- Stack lifecycle (Docker Compose only; local / contributor workflows) ---
 
 dev: build-agent
 	$(COMPOSE) watch

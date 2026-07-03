@@ -1,7 +1,8 @@
 # Local "prod-like" reference for understanding the deployment topology.
-# Not a production-ready manifest.
-# Before using this as a production base, review image pinning, secrets,
-# port exposure, persistent storage, resource sizing, and Docker socket access.
+# Not a production-ready manifest. Production deploys from deploy/docker/ (images
+# only; no repository checkout or `make prod`). Before using this as a production
+# base, review image pinning, secrets, port exposure, persistent storage,
+# resource sizing, and Docker socket access.
 
 networks:
   cogito-review:

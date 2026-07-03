@@ -1,6 +1,8 @@
 # Docker Compose deployment
 
-Production-oriented Docker Compose stack for Cogito Review. All application images are pulled from [GHCR](https://ghcr.io/cogitoforge-ai) (`:latest` by default; pin a release tag or digest in `.env` for production).
+Production-oriented Docker Compose stack for Cogito Review. This directory is the **production install bundle** — you do not need to clone the full project repository or run `make prod` from the repo root.
+
+All application images are pulled from [GHCR](https://ghcr.io/cogitoforge-ai) (`:latest` by default; pin a release tag or digest in `.env` for production).
 
 For Kubernetes, see [`../k8s/README.md`](../k8s/README.md).
 

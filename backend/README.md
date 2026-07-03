@@ -19,9 +19,13 @@ AI-powered pull request reviews for GitHub. Connect a repository, point a webhoo
 
 **Requirements:** Docker and Docker Compose.
 
+**Production:** deploy from [`deploy/docker/`](../deploy/docker/) — pull GHCR images and run `docker compose up -d`. No repository checkout or `make prod` required.
+
+**Local from source:**
+
 ```bash
 cp .env.example .env
-make prod
+make prod   # local prod-like stack only
 ```
 
 Open the app (default port from `APP_PORT`, usually `8000`). Go to **Settings** to add an LLM provider and register your GitHub repository.

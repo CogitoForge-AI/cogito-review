@@ -42,7 +42,7 @@ For linting, tests, and code generation, the repository expects:
 Common commands:
 
 - `make dev`
-- `make prod`
+- `make prod` — local prod-like stack from a repository checkout (not production deploy; see [`deployment.md`](deployment.md))
 - `make prod-down`
 - `make migrate`
 - `make migrate-down`
