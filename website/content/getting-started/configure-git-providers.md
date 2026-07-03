@@ -37,13 +37,20 @@ Every repository integration combines:
 
 The backend uses this record to validate webhooks and prepare review jobs. The agent uses the resolved provider configuration to fetch metadata, prepare the workspace, and publish comments.
 
+## Git Connection (team-level credentials)
+
+Before adding repositories, connect each Git provider once per team under **Team → Git Connections**:
+
+- **GitHub.com:** install the Cogito Review **GitHub App** (no PAT). Requires server configuration — see [GitHub App setup](../deployment/github-app-setup.md).
+- **Other providers:** personal access token stored encrypted on the team connection.
+
 ## Common configuration flow
 
 1. Create or choose the team that owns the repository integration.
-2. Add the repository integration in **Settings -> Repositories**.
-3. Enter provider credentials and the webhook secret material required by that provider.
-4. Use **Test connection** (or save) to verify that the API token/PAT can authenticate and access the configured repository.
-5. Configure the provider webhook to call the matching backend endpoint.
+2. Connect the Git provider under **Team → Git Connections** (GitHub App install or PAT).
+3. Add the repository integration in **Settings → Repositories** and pick a repository from the connection.
+4. Use **Test connection** to verify API access to the selected repository.
+5. For non-GitHub App providers, configure the webhook secret and provider webhook URL shown in the dialog.
 6. Open or update a PR or MR to verify review ingestion.
 
 ## Credential validation at setup
@@ -54,9 +61,9 @@ You can also run **Test connection** in the repository dialog without saving unr
 
 Minimum API permissions expected by provider:
 
-| Provider | Token / PAT | Minimum permissions |
-|----------|-------------|---------------------|
-| GitHub | PAT (classic or fine-grained) | Read repository and pull requests; read CI/check status; write pull request comments |
+| Provider | Auth | Minimum permissions |
+|----------|------|---------------------|
+| GitHub | GitHub App (team connection) | App repo permissions: Contents (read), Pull requests (read/write), Checks (read), Metadata (read) |
 | GitLab | Personal access token | `read_api` or `api`; read project/MR metadata and pipeline/commit status; create MR notes |
 | Azure DevOps | PAT | Code (read); Pull Request (read); access to the configured org/project/repo |
 | Bitbucket Cloud | App password or token | Read repositories and pull requests; read build/status data; write PR comments |
@@ -68,10 +75,12 @@ Webhook secrets are not live-tested during credential validation; only API token
 
 ### GitHub
 
-- Webhook endpoint: `/api/v1/webhooks/github`
-- Verification: HMAC SHA-256 via `X-Hub-Signature-256`
+- Team connection: **GitHub App** install from **Team → Git Connections**
+- Webhook endpoint: `/api/v1/webhooks/github/app` (App-level; configured on the GitHub App, not per repository)
+- Verification: App webhook secret (`COGITO_REVIEW_GITHUB_APP_WEBHOOK_SECRET`)
 - Review events: PR open, reopen, and synchronize flows
 - Comment support: inline review comments plus summary comments
+- Per-repo webhook secret: not required when using a GitHub App connection
 
 ### GitLab
 

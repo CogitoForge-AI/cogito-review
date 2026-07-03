@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo } from "react"
 
 import type { GitConnection } from "@/api/settings-types"
 import { Field } from "@/components/forms/Field"
-import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
@@ -36,7 +35,6 @@ export function GitConnectionRepoPicker({
   onRepoChange,
 }: GitConnectionRepoPickerProps) {
   const connections = useGitConnections(teamId)
-  const [search, setSearch] = useState(repoFullName)
   const filteredConnections = useMemo(
     () =>
       (connections.data?.items ?? []).filter(
@@ -45,7 +43,7 @@ export function GitConnectionRepoPicker({
       ),
     [connections.data?.items, gitProvider],
   )
-  const repositories = useGitConnectionRepositories(teamId, connectionId || null, search)
+  const repositories = useGitConnectionRepositories(teamId, connectionId || null, "")
 
   useEffect(() => {
     if (connectionId || filteredConnections.length !== 1) return
@@ -81,14 +79,6 @@ export function GitConnectionRepoPicker({
       ) : null}
 
       <Field label="Repository">
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search repositories..."
-        />
-      </Field>
-
-      <Field label="Select repository">
         <Select
           value={externalRepoId || repoFullName || undefined}
           onValueChange={(value) => {
@@ -100,7 +90,6 @@ export function GitConnectionRepoPicker({
               fullName: selected.full_name,
               externalRepoId: selected.id,
             })
-            setSearch(selected.full_name)
           }}
           disabled={!connectionId}
         >

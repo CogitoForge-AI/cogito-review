@@ -1,7 +1,13 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from app.repositories.git_provider_connections import GitProviderConnectionRow
+import asyncpg
+
+from app.config import get_settings
+from app.repositories.git_provider_connections import (
+    GitProviderConnectionRepository,
+    GitProviderConnectionRow,
+)
 from app.repositories.repo_integrations import RepoIntegrationRow
 from app.repositories.teams import DEFAULT_TEAM_ID
 
@@ -15,10 +21,10 @@ def make_connection_row(**overrides: object) -> GitProviderConnectionRow:
         "team_id": DEFAULT_TEAM_ID,
         "git_provider": "github",
         "instance_url": "",
-        "auth_type": "pat",
-        "external_account_id": "",
-        "installation_id": None,
-        "encrypted_secrets": {"token": "ghp_test"},
+        "auth_type": "app",
+        "external_account_id": "acme-corp",
+        "installation_id": 12345,
+        "encrypted_secrets": {},
         "connected_by_user_id": None,
         "connected_at": now,
         "revoked_at": None,
@@ -35,12 +41,12 @@ def make_repo_integration_row(**overrides: object) -> RepoIntegrationRow:
         "id": uuid4(),
         "team_id": DEFAULT_TEAM_ID,
         "connection_id": DEFAULT_CONNECTION_ID,
-        "external_repo_id": "",
+        "external_repo_id": "1",
         "name": "acme/app",
         "git_provider": "github",
         "repo_full_name": "acme/app",
         "llm_provider_id": None,
-        "github_webhook_secret": "secret",
+        "github_webhook_secret": "",
         "system_prompt": "",
         "enabled": True,
         "ado_organization": "",
@@ -61,31 +67,31 @@ def make_repo_integration_row(**overrides: object) -> RepoIntegrationRow:
 
 
 async def get_or_create_github_connection(client, suffix: str) -> str:
-    from unittest.mock import AsyncMock, patch
-
-    from coreview_shared.git.models import GitConfigValidationResult
-
     listing = await client.get(f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections")
     assert listing.status_code == 200, listing.text
     for item in listing.json()["items"]:
         if item["git_provider"] == "github" and item["status"] == "connected":
             return item["id"]
 
-    with patch(
-        "app.services.git_connections.get_git_connection_provider"
-    ) as get_provider:
-        provider = get_provider.return_value
-        provider.validate_connection = AsyncMock(
-            return_value=GitConfigValidationResult(ok=True, message="ok")
-        )
-        provider.list_repositories = AsyncMock(return_value=([], 0))
-        response = await client.post(
-            f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections",
-            json={
-                "git_provider": "github",
-                "auth_type": "pat",
-                "token": f"ghp_{suffix}",
-            },
-        )
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
+    installation_id = int(suffix[:8], 16) % 900000 + 100000
+    pool = await asyncpg.create_pool(get_settings().database_url)
+    try:
+        async with pool.acquire() as conn:
+            repo = GitProviderConnectionRepository(conn)
+            await repo.revoke_active_for_team_provider(
+                team_id=DEFAULT_TEAM_ID,
+                git_provider="github",
+                instance_url="",
+            )
+            row = await repo.create(
+                team_id=DEFAULT_TEAM_ID,
+                git_provider="github",
+                instance_url="",
+                auth_type="app",
+                secrets={},
+                external_account_id="acme-corp",
+                installation_id=installation_id,
+            )
+            return str(row.id)
+    finally:
+        await pool.close()

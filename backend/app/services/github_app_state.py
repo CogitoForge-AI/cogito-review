@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import secrets
+import time
+from uuid import UUID
+
+from app.config import get_code_review_settings
+
+
+def _signing_secret() -> str:
+    secret = get_code_review_settings().session_secret.strip()
+    if not secret:
+        msg = "session secret is not configured"
+        raise ValueError(msg)
+    return secret
+
+
+def create_github_app_install_state(
+    *,
+    team_id: UUID,
+    user_id: UUID,
+    ttl_seconds: int = 900,
+) -> str:
+    payload = {
+        "team_id": str(team_id),
+        "user_id": str(user_id),
+        "nonce": secrets.token_urlsafe(16),
+        "exp": int(time.time()) + ttl_seconds,
+    }
+    body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode()
+    signature = hmac.new(
+        _signing_secret().encode(),
+        body,
+        hashlib.sha256,
+    ).hexdigest()
+    token = base64.urlsafe_b64encode(body).decode("ascii").rstrip("=")
+    return f"{token}.{signature}"
+
+
+def verify_github_app_install_state(state: str) -> tuple[UUID, UUID]:
+    if not state or "." not in state:
+        msg = "invalid GitHub App install state"
+        raise ValueError(msg)
+    token, signature = state.rsplit(".", 1)
+    padding = "=" * (-len(token) % 4)
+    body = base64.urlsafe_b64decode(token + padding)
+    expected = hmac.new(
+        _signing_secret().encode(),
+        body,
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        msg = "invalid GitHub App install state signature"
+        raise ValueError(msg)
+    payload = json.loads(body.decode("utf-8"))
+    exp = payload.get("exp")
+    if not isinstance(exp, int) or exp < int(time.time()):
+        msg = "GitHub App install state expired"
+        raise ValueError(msg)
+    team_raw = payload.get("team_id")
+    user_raw = payload.get("user_id")
+    if not isinstance(team_raw, str) or not isinstance(user_raw, str):
+        msg = "invalid GitHub App install state payload"
+        raise ValueError(msg)
+    return UUID(team_raw), UUID(user_raw)

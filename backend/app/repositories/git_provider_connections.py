@@ -133,6 +133,60 @@ class GitProviderConnectionRepository:
             raise RuntimeError(msg)
         return _row_to_connection(row)
 
+    async def get_active_by_installation_id(
+        self,
+        installation_id: int,
+    ) -> GitProviderConnectionRow | None:
+        row = await self._conn.fetchrow(
+            f"""
+            SELECT {_SELECT_COLUMNS}
+            FROM git_provider_connections
+            WHERE installation_id = $1
+              AND git_provider = 'github'
+              AND revoked_at IS NULL
+            """,
+            installation_id,
+        )
+        return _row_to_connection(row) if row else None
+
+    async def list_active_github_installation_ids(self) -> set[int]:
+        rows = await self._conn.fetch(
+            """
+            SELECT installation_id
+            FROM git_provider_connections
+            WHERE git_provider = 'github'
+              AND auth_type = 'app'
+              AND revoked_at IS NULL
+              AND installation_id IS NOT NULL
+            """,
+        )
+        return {
+            int(row["installation_id"])
+            for row in rows
+            if row["installation_id"] is not None
+        }
+
+    async def revoke_active_for_team_provider(
+        self,
+        *,
+        team_id: UUID,
+        git_provider: str,
+        instance_url: str = "",
+    ) -> None:
+        await self._conn.execute(
+            """
+            UPDATE git_provider_connections
+            SET revoked_at = now(), updated_at = now()
+            WHERE team_id = $1
+              AND git_provider = $2
+              AND instance_url = $3
+              AND revoked_at IS NULL
+            """,
+            team_id,
+            git_provider,
+            instance_url,
+        )
+
     async def revoke(self, connection_id: UUID) -> GitProviderConnectionRow | None:
         row = await self._conn.fetchrow(
             f"""

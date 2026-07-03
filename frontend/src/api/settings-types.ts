@@ -66,6 +66,15 @@ export interface GitConnectionRevokeResponse {
   linked_repo_count: number
 }
 
+export interface GitHubAppStatus {
+  configured: boolean
+  slug: string
+}
+
+export interface GitHubAppInstallUrl {
+  url: string
+}
+
 export interface RemoteRepositoryItem {
   id: string
   full_name: string

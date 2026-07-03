@@ -27,7 +27,13 @@ from app.services.llm_validation import llm_provider_name, validate_llm_provider
 logger = logging.getLogger(__name__)
 
 
-def build_webhook_url(integration: RepoIntegrationRow) -> str:
+def build_webhook_url(
+    integration: RepoIntegrationRow,
+    *,
+    connection_auth_type: str = "",
+) -> str:
+    if integration.git_provider == "github" and connection_auth_type == "app":
+        return "/api/v1/webhooks/github/app"
     provider_paths = {
         "azure-devops": "azure-devops",
         "gitlab": "gitlab",
@@ -38,24 +44,19 @@ def build_webhook_url(integration: RepoIntegrationRow) -> str:
     return f"/api/v1/webhooks/{provider_path}/{integration.id}"
 
 
-async def _connection_status_for_integration(
-    conn,
-    integration: RepoIntegrationRow,
-) -> str:
-    connection = await GitProviderConnectionRepository(conn).get(
-        integration.connection_id
-    )
-    if connection is None:
-        return "missing"
-    return connection_status(connection)
-
-
 async def to_repo_integration_response(
     conn,
     row: RepoIntegrationRow,
 ) -> RepoIntegrationResponse:
     llm_name = await llm_provider_name(conn, row.llm_provider_id)
-    status = await _connection_status_for_integration(conn, row)
+    connection = await GitProviderConnectionRepository(conn).get(row.connection_id)
+    connection_auth_type = connection.auth_type if connection is not None else ""
+    status = "missing" if connection is None else connection_status(connection)
+    github_webhook_configured = (
+        connection_auth_type == "app"
+        if row.git_provider == "github"
+        else bool(row.github_webhook_secret)
+    )
     return RepoIntegrationResponse(
         id=row.id,
         team_id=row.team_id,
@@ -69,7 +70,7 @@ async def to_repo_integration_response(
         system_prompt=row.system_prompt,
         enabled=row.enabled,
         connection_status=status,
-        github_webhook_secret_configured=bool(row.github_webhook_secret),
+        github_webhook_secret_configured=github_webhook_configured,
         ado_organization=row.ado_organization,
         ado_project=row.ado_project,
         ado_webhook_configured=bool(
@@ -82,7 +83,10 @@ async def to_repo_integration_response(
         bitbucket_dc_webhook_configured=bool(
             row.bitbucket_dc_webhook_username and row.bitbucket_dc_webhook_password
         ),
-        webhook_url=build_webhook_url(row),
+        webhook_url=build_webhook_url(
+            row,
+            connection_auth_type=connection_auth_type,
+        ),
         created_at=row.created_at,
         updated_at=row.updated_at,
     )

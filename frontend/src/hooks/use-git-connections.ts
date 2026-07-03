@@ -5,6 +5,8 @@ import type {
   GitConnection,
   GitConnectionCreate,
   GitConnectionRevokeResponse,
+  GitHubAppInstallUrl,
+  GitHubAppStatus,
   RemoteRepositoryItem,
 } from "@/api/settings-types"
 import { usePaginatedList } from "@/hooks/use-paginated-list"
@@ -75,3 +77,35 @@ export function useGitConnectionRepositories(
     enabled: Boolean(connectionId),
   })
 }
+
+export function useGithubAppStatus() {
+  return useQuery({
+    queryKey: ["github-app", "status"],
+    queryFn: () => api<GitHubAppStatus>("/github/app/status"),
+  })
+}
+
+export function useGithubAppInstallUrl(teamId: string) {
+  return useMutation({
+    mutationFn: () =>
+      api<GitHubAppInstallUrl>(`/teams/${teamId}/git-connections/github/install-url`),
+  })
+}
+
+export function useGithubAppFinishInstall(teamId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      api<GitConnection>(`/teams/${teamId}/git-connections/github/finish-install`, {
+        method: "POST",
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["teams", teamId, "git-connections"],
+      })
+    },
+  })
+}
+
+export const githubAppInstallPendingKey = (teamId: string) =>
+  `github-app-install-pending:${teamId}`

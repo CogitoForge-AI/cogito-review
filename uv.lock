@@ -712,6 +712,7 @@ source = { editable = "shared" }
 dependencies = [
     { name = "httpx" },
     { name = "pydantic" },
+    { name = "pyjwt", extra = ["crypto"] },
 ]
 
 [package.optional-dependencies]
@@ -737,6 +738,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "kubernetes", marker = "extra == 'k8s'", specifier = ">=32.0.0" },
     { name = "pydantic", specifier = ">=2.13.4" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.10.0" },
 ]
 provides-extras = ["docker", "k8s"]
 

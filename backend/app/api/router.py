@@ -5,6 +5,7 @@ from app.api.v1 import (
     auth,
     dashboard,
     git_connections,
+    github_app,
     health,
     identity_provider,
     install,
@@ -43,6 +44,11 @@ v1_router.include_router(
     git_connections.router,
     prefix="/teams/{team_id}/git-connections",
     tags=["git-connections"],
+)
+v1_router.include_router(
+    github_app.router,
+    prefix="/github/app",
+    tags=["github-app"],
 )
 v1_router.include_router(
     identity_provider.router,

@@ -20,7 +20,9 @@ def mock_review_runtime_config(**overrides: object) -> ReviewRuntimeConfig:
 
 
 def make_test_repo_integration(**overrides: object) -> RepoIntegrationRow:
-    return make_repo_integration_row(**overrides)
+    defaults: dict[str, object] = {"github_webhook_secret": "secret"}
+    defaults.update(overrides)
+    return make_repo_integration_row(**defaults)
 
 
 def runtime_config_patch(**overrides: object):

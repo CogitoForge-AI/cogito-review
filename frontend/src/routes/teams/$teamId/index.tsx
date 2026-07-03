@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { Settings } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
 import type { TeamMember } from "@/api/team-types"
+import { apiErrorMessage } from "@/api/client"
 import { AppShell } from "@/components/layout/AppShell"
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog"
 import { EmptyState } from "@/components/patterns/empty-state"
@@ -36,6 +37,10 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { usePermission } from "@/hooks/use-permission"
 import {
+  githubAppInstallPendingKey,
+  useGithubAppFinishInstall,
+} from "@/hooks/use-git-connections"
+import {
   useRemoveTeamMember,
   useTeamMembersPage,
   useTeamRepositoriesPage,
@@ -46,10 +51,29 @@ export const Route = createFileRoute("/teams/$teamId/")({
   component: TeamDetailPage,
 })
 
+function resolveInitialTab(teamId: string): string {
+  const params = new URLSearchParams(window.location.search)
+  const tabParam = params.get("tab")
+  if (tabParam === "git-connections" || tabParam === "members") {
+    return tabParam
+  }
+  const connected = params.get("connected")
+  const githubError = params.get("github_error")
+  const pendingKey = githubAppInstallPendingKey(teamId)
+  if (
+    connected === "github" ||
+    githubError ||
+    sessionStorage.getItem(pendingKey) === "1"
+  ) {
+    return "git-connections"
+  }
+  return "repositories"
+}
+
 function TeamDetailPage() {
   const { teamId } = Route.useParams()
   const teams = useTeams()
-  const [tab, setTab] = useState("repositories")
+  const [tab, setTab] = useState(() => resolveInitialTab(teamId))
   const [repoPage, setRepoPage] = useState(1)
   const [memberPage, setMemberPage] = useState(1)
   const repositories = useTeamRepositoriesPage(teamId, { page: repoPage })
@@ -70,6 +94,59 @@ function TeamDetailPage() {
   const canAddMember = usePermission("team.member.add", teamId)
   const canRemoveMember = usePermission("team.member.remove", teamId)
   const team = teams.data?.items.find((row) => row.id === teamId)
+  const finishGithubAppInstall = useGithubAppFinishInstall(teamId)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const connected = params.get("connected")
+    const githubError = params.get("github_error")
+    const pendingKey = githubAppInstallPendingKey(teamId)
+    const hasPendingInstall = sessionStorage.getItem(pendingKey) === "1"
+
+    async function syncGithubInstall(showSuccessToast: boolean) {
+      if (!canManageGitConnections) return
+      try {
+        await finishGithubAppInstall.mutateAsync()
+        sessionStorage.removeItem(pendingKey)
+        setTab("git-connections")
+        if (showSuccessToast) {
+          toast.success("GitHub App connected")
+        }
+      } catch (error) {
+        if (!hasPendingInstall && connected !== "github") return
+        toast.error(
+          apiErrorMessage(
+            error,
+            "Could not sync GitHub App connection. Return to this tab after installing on GitHub.",
+          ),
+        )
+      }
+    }
+
+    if (connected === "github") {
+      void syncGithubInstall(true)
+    } else if (githubError) {
+      toast.error(githubError)
+      sessionStorage.removeItem(pendingKey)
+    } else if (hasPendingInstall) {
+      void syncGithubInstall(true)
+    }
+
+    if (connected === "github" || githubError) {
+      const nextUrl = `${window.location.pathname}?tab=git-connections`
+      window.history.replaceState({}, "", nextUrl)
+    }
+
+    function handleWindowFocus() {
+      if (sessionStorage.getItem(pendingKey) !== "1") return
+      void syncGithubInstall(true)
+    }
+
+    window.addEventListener("focus", handleWindowFocus)
+    return () => window.removeEventListener("focus", handleWindowFocus)
+    // Run once when returning from GitHub App install.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamId])
 
   function openRepositoryDialog() {
     setRepositoryDialogSession((session) => session + 1)

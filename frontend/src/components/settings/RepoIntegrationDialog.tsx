@@ -7,7 +7,6 @@ import type {
   RepoIntegration,
   RepoIntegrationCreate,
   RepoIntegrationUpdate,
-  RepoIntegrationValidate,
 } from "@/api/settings-types"
 import { GitConnectionRepoPicker } from "@/components/git-connections/GitConnectionRepoPicker"
 import { Field } from "@/components/forms/Field"
@@ -48,7 +47,6 @@ import {
   useDeleteRepoIntegration,
   useLlmProviders,
   useUpdateRepoIntegration,
-  useValidateRepoIntegrationCredentials,
 } from "@/hooks/use-settings"
 import { emptyRepoForm } from "@/lib/settings-constants"
 import { cn } from "@/lib/utils"
@@ -121,7 +119,6 @@ function RepoIntegrationForm({
   const createRepo = useCreateRepoIntegration(teamId)
   const updateRepo = useUpdateRepoIntegration(teamId)
   const deleteRepo = useDeleteRepoIntegration(teamId)
-  const validateCredentials = useValidateRepoIntegrationCredentials(teamId)
   const enabledLlmProviders = (llmProviders.data?.items ?? []).filter(
     (provider) => provider.enabled,
   )
@@ -160,42 +157,11 @@ function RepoIntegrationForm({
   const currentConnection = (gitConnections.data?.items ?? []).find(
     (connection) => connection.id === (repo?.connection_id ?? form.connection_id),
   )
+  const usesGithubAppWebhook =
+    isGitHub && currentConnection?.auth_type === "app"
 
   const isPending =
-    createRepo.isPending ||
-    updateRepo.isPending ||
-    deleteRepo.isPending ||
-    validateCredentials.isPending
-
-  function buildValidatePayload(): RepoIntegrationValidate {
-    const connectionId = isEdit && repo ? repo.connection_id : form.connection_id
-    return {
-      connection_id: connectionId,
-      repo_full_name: form.repo_full_name?.trim() ?? "",
-      integration_id: isEdit && repo ? repo.id : null,
-    }
-  }
-
-  async function handleTestConnection() {
-    const connectionId = isEdit && repo ? repo.connection_id : form.connection_id
-    if (!connectionId) {
-      toast.error("Select a Git connection first")
-      return
-    }
-    const repoFullName = form.repo_full_name?.trim() ?? ""
-    if (!repoFullName) {
-      toast.error("Repository is required")
-      return
-    }
-    try {
-      const result = await validateCredentials.mutateAsync(buildValidatePayload())
-      toast.success(result.message || "Connection successful.")
-    } catch (error) {
-      toast.error(
-        apiErrorMessage(error, "Connection test failed. Check credentials and try again."),
-      )
-    }
-  }
+    createRepo.isPending || updateRepo.isPending || deleteRepo.isPending
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -242,7 +208,7 @@ function RepoIntegrationForm({
           if (bitbucketDcWebhookPassword) {
             payload.bitbucket_dc_webhook_password = bitbucketDcWebhookPassword
           }
-        } else {
+        } else if (!usesGithubAppWebhook) {
           if (webhookSecret) payload.github_webhook_secret = webhookSecret
         }
         await updateRepo.mutateAsync({ id: repo.id, payload })
@@ -269,7 +235,7 @@ function RepoIntegrationForm({
         } else if (isBitbucketDc) {
           payload.bitbucket_dc_webhook_username = bitbucketDcWebhookUsername
           payload.bitbucket_dc_webhook_password = bitbucketDcWebhookPassword
-        } else {
+        } else if (!usesGithubAppWebhook) {
           payload.github_webhook_secret = webhookSecret
         }
         await createRepo.mutateAsync(payload)
@@ -612,27 +578,34 @@ function RepoIntegrationForm({
               </Field>
             </>
           ) : isGitHub ? (
-            <Field
-              label={
-                isEdit
-                  ? "Webhook secret (leave blank to keep)"
-                  : "Webhook secret"
-              }
-            >
-              <Input
-                type="password"
-                required={!isEdit}
-                value={webhookSecret}
-                onChange={(e) => setWebhookSecret(e.target.value)}
-                placeholder={
+            usesGithubAppWebhook ? (
+              <p className="text-sm text-muted-foreground">
+                Pull request webhooks are delivered through the Cogito Review GitHub
+                App. No repository webhook secret is required.
+              </p>
+            ) : (
+              <Field
+                label={
                   isEdit
-                    ? repo?.github_webhook_secret_configured
-                      ? "Configured"
-                      : "Not set"
-                    : undefined
+                    ? "Webhook secret (leave blank to keep)"
+                    : "Webhook secret"
                 }
-              />
-            </Field>
+              >
+                <Input
+                  type="password"
+                  required={!isEdit}
+                  value={webhookSecret}
+                  onChange={(e) => setWebhookSecret(e.target.value)}
+                  placeholder={
+                    isEdit
+                      ? repo?.github_webhook_secret_configured
+                        ? "Configured"
+                        : "Not set"
+                      : undefined
+                  }
+                />
+              </Field>
+            )
           ) : null}
 
           {webhookUrl ? (
@@ -696,14 +669,6 @@ function RepoIntegrationForm({
             ) : null}
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isPending}
-              onClick={() => void handleTestConnection()}
-            >
-              Test connection
-            </Button>
             <Button
               type="button"
               variant="outline"

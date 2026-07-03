@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 from app.services.git_connection_providers.base import GitConnectionProvider
+from app.services.git_connection_providers.github_app import (
+    GithubAppGitConnectionProvider,
+)
 from app.services.git_connection_providers.pat import PatGitConnectionProvider
 
 _PROVIDERS: dict[str, GitConnectionProvider] = {
     "pat": PatGitConnectionProvider(),
+    "app": GithubAppGitConnectionProvider(),
 }
 
 

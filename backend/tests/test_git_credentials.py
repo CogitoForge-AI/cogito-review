@@ -16,18 +16,42 @@ from tests.helpers.git_connections import (
 )
 
 
-def test_map_connection_to_credentials_github() -> None:
+def test_map_connection_to_credentials_github_pat() -> None:
     connection = make_connection_row(
+        auth_type="pat",
         encrypted_secrets={"token": "ghp_test"},
+        installation_id=None,
     )
     credentials = map_connection_to_credentials(connection)
     assert credentials.github_token == "ghp_test"
 
 
 @pytest.mark.asyncio
-async def test_resolve_git_credentials_validates_team_and_provider() -> None:
+async def test_resolve_git_credentials_mints_github_app_token() -> None:
     integration = make_repo_integration_row(connection_id=DEFAULT_CONNECTION_ID)
     connection = make_connection_row(id=DEFAULT_CONNECTION_ID)
+    with patch.object(
+        GitProviderConnectionRepository,
+        "get_active",
+        new=AsyncMock(return_value=connection),
+    ):
+        with patch(
+            "app.services.git_credentials.get_cached_installation_token",
+            new=AsyncMock(return_value="ghs_test"),
+        ):
+            credentials = await resolve_git_credentials(object(), integration)
+    assert credentials.github_token == "ghs_test"
+
+
+@pytest.mark.asyncio
+async def test_resolve_git_credentials_validates_team_and_provider() -> None:
+    integration = make_repo_integration_row(connection_id=DEFAULT_CONNECTION_ID)
+    connection = make_connection_row(
+        id=DEFAULT_CONNECTION_ID,
+        auth_type="pat",
+        encrypted_secrets={"token": "ghp_test"},
+        installation_id=None,
+    )
     with patch.object(
         GitProviderConnectionRepository,
         "get_active",

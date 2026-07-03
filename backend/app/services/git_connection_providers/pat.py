@@ -37,10 +37,6 @@ class PatGitConnectionProvider(GitConnectionProvider):
             return [], 0
 
         query = search.strip().lower()
-        if connection.git_provider == "github":
-            return await _list_github_repos(
-                token, query=query, limit=limit, offset=offset
-            )
         if connection.git_provider == "gitlab":
             return await _list_gitlab_repos(
                 token,
@@ -52,50 +48,6 @@ class PatGitConnectionProvider(GitConnectionProvider):
         if connection.git_provider == "azure-devops":
             return await _list_ado_repos(token, query=query, limit=limit, offset=offset)
         return [], 0
-
-
-async def _list_github_repos(
-    token: str,
-    *,
-    query: str,
-    limit: int,
-    offset: int,
-) -> tuple[list[RemoteRepository], int]:
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "Authorization": f"Bearer {token}",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
-    page = offset // limit + 1 if limit else 1
-    async with httpx.AsyncClient(timeout=20.0) as client:
-        response = await client.get(
-            "https://api.github.com/user/repos",
-            headers=headers,
-            params={
-                "per_page": min(limit, 100),
-                "page": page,
-                "sort": "updated",
-                "direction": "desc",
-            },
-        )
-        if response.status_code >= 400:
-            return [], 0
-        data = response.json()
-        if not isinstance(data, list):
-            return [], 0
-        items = [
-            RemoteRepository(
-                id=str(repo.get("id", "")),
-                full_name=str(repo.get("full_name", "")),
-                name=str(repo.get("name", "")),
-                url=repo.get("html_url"),
-            )
-            for repo in data
-            if isinstance(repo, dict) and repo.get("full_name")
-        ]
-        if query:
-            items = [item for item in items if query in item.full_name.lower()]
-        return items[:limit], len(items)
 
 
 async def _list_gitlab_repos(

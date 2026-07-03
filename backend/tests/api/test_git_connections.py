@@ -48,7 +48,7 @@ async def test_create_and_revoke_git_connection(
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_member_cannot_create_git_connection(
+async def test_member_cannot_create_github_pat_connection(
     member_client_with_db: AsyncClient,
 ) -> None:
     response = await member_client_with_db.post(

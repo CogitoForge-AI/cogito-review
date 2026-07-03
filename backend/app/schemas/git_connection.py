@@ -50,3 +50,12 @@ class RemoteRepositoryItem(BaseModel):
 
 class RemoteRepositoryListResponse(PaginatedResponse[RemoteRepositoryItem]):
     pass
+
+
+class GitHubAppInstallUrlResponse(BaseModel):
+    url: str
+
+
+class GitHubAppStatusResponse(BaseModel):
+    configured: bool
+    slug: str = ""

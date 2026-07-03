@@ -364,6 +364,26 @@ class RepoIntegrationRepository:
         )
         return _row_to_repo_integration(catch_all) if catch_all else None
 
+    async def resolve_for_github_app_connection(
+        self,
+        *,
+        connection_id: UUID,
+        repo_full_name: str,
+    ) -> RepoIntegrationRow | None:
+        row = await self._conn.fetchrow(
+            f"""
+            SELECT {_SELECT_COLUMNS}
+            FROM repo_integrations
+            WHERE enabled = true
+              AND connection_id = $1
+              AND repo_full_name = $2
+            LIMIT 1
+            """,
+            connection_id,
+            repo_full_name.strip(),
+        )
+        return _row_to_repo_integration(row) if row else None
+
     async def create(
         self,
         *,

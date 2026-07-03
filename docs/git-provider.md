@@ -125,7 +125,14 @@ This allows webhook routes to reuse a common review-enqueue flow after provider 
 
 ### GitHub
 
-- webhook signature: HMAC SHA-256 (`X-Hub-Signature-256`)
+GitHub.com uses a **GitHub App** team connection (`auth_type=app`), not PAT:
+
+1. Platform operator configures `COGITO_REVIEW_GITHUB_APP_*` on the server.
+2. Team admin installs the app under **Team → Git Connections → Connect GitHub**.
+3. Runtime mints installation access tokens from `installation_id` stored on `git_provider_connections`.
+4. Pull request webhooks are delivered to `/api/v1/webhooks/github/app` using the App webhook secret; per-repo webhook secrets are not required for App connections.
+
+- webhook signature: HMAC SHA-256 (`X-Hub-Signature-256`) with App webhook secret
 - handled actions: `opened`, `synchronize`, `reopened`
 - supports inline review comments and issue-style summary comments
 
