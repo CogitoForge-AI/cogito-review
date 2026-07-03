@@ -146,3 +146,18 @@ class RepoIntegrationListResponse(PaginatedResponse[RepoIntegrationResponse]):
 
 class OrgRepositoryListResponse(PaginatedResponse[OrgRepositoryResponse]):
     pass
+
+
+class GitConfigValidationResponse(BaseModel):
+    ok: bool = True
+    message: str
+    details: dict[str, str] | None = None
+
+
+class RepoIntegrationValidate(RepoIntegrationCreate):
+    integration_id: UUID | None = Field(
+        default=None,
+        description=(
+            "When set, empty credential fields fall back to stored integration values"
+        ),
+    )

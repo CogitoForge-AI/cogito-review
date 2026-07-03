@@ -8,12 +8,18 @@ import httpx
 
 from coreview_shared.git.diff_lines import filter_inline_comments
 from coreview_shared.git.models import (
+    GitConfigValidationResult,
     InlineComment,
     InlineCommentsResult,
     PreparedReview,
     RemoteRepoAccess,
     ReviewCommentArtifact,
     WebhookEvent,
+)
+from coreview_shared.git.validation_helpers import (
+    ensure_token_present,
+    result_from_http,
+    validation_success,
 )
 from coreview_shared.review import PRContext, PRMetadata
 from coreview_shared.workspace.git_workspace import GitWorkspace
@@ -371,3 +377,113 @@ class GitHubProvider:
             posted=tuple(posted),
             skipped=tuple(skipped),
         )
+
+    async def validate_git_config(
+        self, repo_full_name: str
+    ) -> GitConfigValidationResult:
+        from coreview_shared.ci.github import GitHubCIProvider
+
+        missing = ensure_token_present(self._token, "github", token_label="token/PAT")
+        if missing:
+            return missing
+
+        repo = repo_full_name.strip()
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            user_response = await client.get(
+                f"{self.API_BASE}/user",
+                headers=self._headers(),
+            )
+            if user_response.status_code >= 400:
+                return result_from_http(
+                    user_response.status_code,
+                    git_provider="github",
+                    context="authentication",
+                )
+
+            scopes_header = user_response.headers.get("X-OAuth-Scopes", "")
+            if scopes_header:
+                scopes = {
+                    scope.strip() for scope in scopes_header.split(",") if scope.strip()
+                }
+                if not scopes.intersection({"repo", "public_repo"}):
+                    return GitConfigValidationResult(
+                        ok=False,
+                        error_code="insufficient_scope",
+                        message=(
+                            "GitHub token is missing repository read scope. "
+                            "Grant repo or public_repo access and update "
+                            "this integration."
+                        ),
+                        details={"provider": "github"},
+                    )
+
+            if not repo:
+                return validation_success("github")
+
+            repo_response = await client.get(
+                f"{self.API_BASE}/repos/{repo}",
+                headers=self._headers(),
+            )
+            if repo_response.status_code >= 400:
+                return result_from_http(
+                    repo_response.status_code,
+                    git_provider="github",
+                    repo_full_name=repo,
+                    context="repository access",
+                )
+
+            pulls_response = await client.get(
+                f"{self.API_BASE}/repos/{repo}/pulls",
+                headers=self._headers(),
+                params={"state": "open", "per_page": 1},
+            )
+            if pulls_response.status_code == 403:
+                return result_from_http(
+                    403,
+                    git_provider="github",
+                    repo_full_name=repo,
+                    context="pull request read",
+                )
+            if pulls_response.status_code >= 400 and pulls_response.status_code != 404:
+                return result_from_http(
+                    pulls_response.status_code,
+                    git_provider="github",
+                    repo_full_name=repo,
+                    context="pull request read",
+                )
+
+            repo_data = repo_response.json()
+            default_branch = repo_data.get("default_branch") or "main"
+            branch_response = await client.get(
+                f"{self.API_BASE}/repos/{repo}/git/ref/heads/{default_branch}",
+                headers=self._headers(),
+            )
+            if branch_response.status_code >= 400:
+                return validation_success("github")
+
+            head_sha = ""
+            object_data = branch_response.json().get("object")
+            if isinstance(object_data, dict):
+                head_sha = str(object_data.get("sha") or "")
+
+            if head_sha:
+                ci = GitHubCIProvider(token=self._token)
+                try:
+                    await ci.get_ci_summary(repo, head_sha)
+                except httpx.HTTPStatusError as exc:
+                    if exc.response.status_code == 403:
+                        return result_from_http(
+                            403,
+                            git_provider="github",
+                            repo_full_name=repo,
+                            context="CI status read",
+                        )
+                    if exc.response.status_code not in {401, 404}:
+                        return result_from_http(
+                            exc.response.status_code,
+                            git_provider="github",
+                            repo_full_name=repo,
+                            context="CI status read",
+                        )
+
+        return validation_success("github")

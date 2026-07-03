@@ -8,12 +8,18 @@ import httpx
 
 from coreview_shared.git.diff_lines import filter_inline_comments
 from coreview_shared.git.models import (
+    GitConfigValidationResult,
     InlineComment,
     InlineCommentsResult,
     PreparedReview,
     RemoteRepoAccess,
     ReviewCommentArtifact,
     WebhookEvent,
+)
+from coreview_shared.git.validation_helpers import (
+    ensure_token_present,
+    result_from_http,
+    validation_success,
 )
 from coreview_shared.review import PRContext, PRMetadata
 from coreview_shared.workspace.git_workspace import GitWorkspace
@@ -456,3 +462,114 @@ class BitbucketDataCenterProvider:
             posted=tuple(posted),
             skipped=tuple(skipped),
         )
+
+    async def validate_git_config(
+        self, repo_full_name: str
+    ) -> GitConfigValidationResult:
+        from coreview_shared.ci.bitbucket_dc import BitbucketDataCenterCIProvider
+
+        if not self._base_url.strip():
+            return GitConfigValidationResult(
+                ok=False,
+                error_code="invalid_config",
+                message="Bitbucket Data Center instance URL is required.",
+                details={"provider": "bitbucket-dc"},
+            )
+
+        missing = ensure_token_present(
+            self._token, "bitbucket-dc", token_label="HTTP access token"
+        )
+        if missing:
+            return missing
+
+        repo = repo_full_name.strip()
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            auth_response = await client.get(
+                f"{self._api_base()}/projects",
+                headers=self._headers(),
+                params={"limit": 1},
+            )
+            if auth_response.status_code >= 400:
+                return result_from_http(
+                    auth_response.status_code,
+                    git_provider="bitbucket-dc",
+                    context="authentication",
+                )
+
+            if not repo:
+                return validation_success("bitbucket-dc")
+
+            try:
+                project_key, repo_slug = parse_repo_full_name(repo)
+            except ValueError:
+                return GitConfigValidationResult(
+                    ok=False,
+                    error_code="invalid_config",
+                    message=(
+                        "Bitbucket Data Center repository must use projectKey/repoSlug "
+                        f"format (received {repo!r})."
+                    ),
+                    details={"provider": "bitbucket-dc", "repo": repo},
+                )
+
+            repo_response = await client.get(
+                f"{self._api_base()}/projects/{project_key}/repos/{repo_slug}",
+                headers=self._headers(),
+            )
+            if repo_response.status_code >= 400:
+                return result_from_http(
+                    repo_response.status_code,
+                    git_provider="bitbucket-dc",
+                    repo_full_name=repo,
+                    context="repository access",
+                )
+
+            pr_response = await client.get(
+                f"{self._api_base()}/projects/{project_key}/repos/{repo_slug}/pull-requests",
+                headers=self._headers(),
+                params={"limit": 1, "state": "OPEN"},
+            )
+            if pr_response.status_code == 403:
+                return result_from_http(
+                    403,
+                    git_provider="bitbucket-dc",
+                    repo_full_name=repo,
+                    context="pull request read",
+                )
+            if pr_response.status_code >= 400 and pr_response.status_code != 404:
+                return result_from_http(
+                    pr_response.status_code,
+                    git_provider="bitbucket-dc",
+                    repo_full_name=repo,
+                    context="pull request read",
+                )
+
+            repo_data = repo_response.json()
+            head_sha = ""
+            if isinstance(repo_data, dict):
+                head_sha = str(repo_data.get("latestCommit") or "")
+
+            if head_sha:
+                ci = BitbucketDataCenterCIProvider(
+                    token=self._token,
+                    base_url=self._base_url,
+                )
+                try:
+                    await ci.get_ci_summary(repo, head_sha)
+                except httpx.HTTPStatusError as exc:
+                    if exc.response.status_code == 403:
+                        return result_from_http(
+                            403,
+                            git_provider="bitbucket-dc",
+                            repo_full_name=repo,
+                            context="build status read",
+                        )
+                    if exc.response.status_code not in {401, 404}:
+                        return result_from_http(
+                            exc.response.status_code,
+                            git_provider="bitbucket-dc",
+                            repo_full_name=repo,
+                            context="build status read",
+                        )
+
+        return validation_success("bitbucket-dc")

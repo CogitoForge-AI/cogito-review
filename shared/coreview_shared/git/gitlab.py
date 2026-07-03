@@ -12,12 +12,18 @@ import httpx
 
 from coreview_shared.git.diff_lines import filter_inline_comments
 from coreview_shared.git.models import (
+    GitConfigValidationResult,
     InlineComment,
     InlineCommentsResult,
     PreparedReview,
     RemoteRepoAccess,
     ReviewCommentArtifact,
     WebhookEvent,
+)
+from coreview_shared.git.validation_helpers import (
+    ensure_token_present,
+    result_from_http,
+    validation_success,
 )
 from coreview_shared.review import PRContext, PRMetadata
 from coreview_shared.workspace.git_workspace import GitWorkspace
@@ -537,3 +543,101 @@ class GitLabProvider:
             posted=tuple(posted),
             skipped=tuple(skipped),
         )
+
+    async def validate_git_config(
+        self, repo_full_name: str
+    ) -> GitConfigValidationResult:
+        from coreview_shared.ci.gitlab import GitLabCIProvider
+
+        missing = ensure_token_present(self._token, "gitlab", token_label="token/PAT")
+        if missing:
+            return missing
+
+        repo = repo_full_name.strip()
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            user_response = await client.get(
+                f"{self._api_base()}/user",
+                headers=self._headers(),
+            )
+            if user_response.status_code >= 400:
+                return result_from_http(
+                    user_response.status_code,
+                    git_provider="gitlab",
+                    context="authentication",
+                )
+
+            if not repo:
+                return validation_success("gitlab")
+
+            project = self._encode_project(repo)
+            project_response = await client.get(
+                f"{self._api_base()}/projects/{project}",
+                headers=self._headers(),
+            )
+            if project_response.status_code >= 400:
+                return result_from_http(
+                    project_response.status_code,
+                    git_provider="gitlab",
+                    repo_full_name=repo,
+                    context="project access",
+                )
+
+            mr_response = await client.get(
+                f"{self._api_base()}/projects/{project}/merge_requests",
+                headers=self._headers(),
+                params={"state": "opened", "per_page": 1},
+            )
+            if mr_response.status_code == 403:
+                return result_from_http(
+                    403,
+                    git_provider="gitlab",
+                    repo_full_name=repo,
+                    context="merge request read",
+                )
+            if mr_response.status_code >= 400 and mr_response.status_code != 404:
+                return result_from_http(
+                    mr_response.status_code,
+                    git_provider="gitlab",
+                    repo_full_name=repo,
+                    context="merge request read",
+                )
+
+            project_data = project_response.json()
+            default_branch = project_data.get("default_branch") or "main"
+            branch_path = (
+                f"{self._api_base()}/projects/{project}/repository/branches/"
+                f"{quote(default_branch, safe='')}"
+            )
+            branch_response = await client.get(
+                branch_path,
+                headers=self._headers(),
+            )
+            if branch_response.status_code >= 400:
+                return validation_success("gitlab")
+
+            head_sha = ""
+            commit_data = branch_response.json().get("commit")
+            if isinstance(commit_data, dict):
+                head_sha = str(commit_data.get("id") or "")
+
+            if head_sha:
+                ci = GitLabCIProvider(token=self._token, base_url=self._base_url)
+                try:
+                    await ci.get_ci_summary(repo, head_sha)
+                except httpx.HTTPStatusError as exc:
+                    if exc.response.status_code == 403:
+                        return result_from_http(
+                            403,
+                            git_provider="gitlab",
+                            repo_full_name=repo,
+                            context="commit/pipeline status read",
+                        )
+                    if exc.response.status_code not in {401, 404}:
+                        return result_from_http(
+                            exc.response.status_code,
+                            git_provider="gitlab",
+                            repo_full_name=repo,
+                            context="commit/pipeline status read",
+                        )
+
+        return validation_success("gitlab")

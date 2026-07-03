@@ -42,8 +42,27 @@ The backend uses this record to validate webhooks and prepare review jobs. The a
 1. Create or choose the team that owns the repository integration.
 2. Add the repository integration in **Settings -> Repositories**.
 3. Enter provider credentials and the webhook secret material required by that provider.
-4. Configure the provider webhook to call the matching backend endpoint.
-5. Open or update a PR or MR to verify review ingestion.
+4. Use **Test connection** (or save) to verify that the API token/PAT can authenticate and access the configured repository.
+5. Configure the provider webhook to call the matching backend endpoint.
+6. Open or update a PR or MR to verify review ingestion.
+
+## Credential validation at setup
+
+When you create or update a repository integration, Cogito Review validates the Git provider credentials before saving. Invalid, expired, revoked, or under-scoped tokens are rejected with an actionable error message.
+
+You can also run **Test connection** in the repository dialog without saving unrelated fields. Catch-all integrations (empty repository name) validate authentication only; repository-specific checks are skipped.
+
+Minimum API permissions expected by provider:
+
+| Provider | Token / PAT | Minimum permissions |
+|----------|-------------|---------------------|
+| GitHub | PAT (classic or fine-grained) | Read repository and pull requests; read CI/check status; write pull request comments |
+| GitLab | Personal access token | `read_api` or `api`; read project/MR metadata and pipeline/commit status; create MR notes |
+| Azure DevOps | PAT | Code (read); Pull Request (read); access to the configured org/project/repo |
+| Bitbucket Cloud | App password or token | Read repositories and pull requests; read build/status data; write PR comments |
+| Bitbucket Data Center | HTTP access token | Read repositories and pull requests; read build status; write PR comments |
+
+Webhook secrets are not live-tested during credential validation; only API token/PAT viability is checked.
 
 ## Provider-specific notes
 

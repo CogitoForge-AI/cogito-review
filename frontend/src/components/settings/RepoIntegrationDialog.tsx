@@ -2,11 +2,12 @@ import { ArrowLeft, Copy } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
 
-import { apiBaseUrl } from "@/api/client"
+import { apiBaseUrl, apiErrorMessage } from "@/api/client"
 import type {
   RepoIntegration,
   RepoIntegrationCreate,
   RepoIntegrationUpdate,
+  RepoIntegrationValidate,
 } from "@/api/settings-types"
 import { Field } from "@/components/forms/Field"
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog"
@@ -45,6 +46,7 @@ import {
   useDeleteRepoIntegration,
   useLlmProviders,
   useUpdateRepoIntegration,
+  useValidateRepoIntegrationCredentials,
 } from "@/hooks/use-settings"
 import { emptyRepoForm } from "@/lib/settings-constants"
 import { cn } from "@/lib/utils"
@@ -117,6 +119,7 @@ function RepoIntegrationForm({
   const createRepo = useCreateRepoIntegration(teamId)
   const updateRepo = useUpdateRepoIntegration(teamId)
   const deleteRepo = useDeleteRepoIntegration(teamId)
+  const validateCredentials = useValidateRepoIntegrationCredentials(teamId)
   const enabledLlmProviders = (llmProviders.data?.items ?? []).filter(
     (provider) => provider.enabled,
   )
@@ -164,7 +167,59 @@ function RepoIntegrationForm({
   const isGitHub = !isAzureDevOps && !isGitLab && !isBitbucket && !isBitbucketDc
 
   const isPending =
-    createRepo.isPending || updateRepo.isPending || deleteRepo.isPending
+    createRepo.isPending ||
+    updateRepo.isPending ||
+    deleteRepo.isPending ||
+    validateCredentials.isPending
+
+  function buildValidatePayload(): RepoIntegrationValidate {
+    const repoFullName = form.repo_full_name?.trim() ?? ""
+    const resolvedGitlabBaseUrl = isGitLab
+      ? resolveGitlabBaseUrlForSubmit(isGitLabSelfHosted, gitlabBaseUrl)
+      : ""
+    const payload: RepoIntegrationValidate = {
+      name: form.name?.trim() || deriveRepoName(repoFullName),
+      git_provider: form.git_provider,
+      repo_full_name: repoFullName,
+      system_prompt: systemPrompt,
+      enabled: true,
+      llm_provider_id: llmProviderId === "__default__" ? null : llmProviderId,
+      integration_id: isEdit && repo ? repo.id : null,
+    }
+    if (isAzureDevOps) {
+      payload.ado_pat = adoPat
+    } else if (isGitLab) {
+      payload.gitlab_base_url = resolvedGitlabBaseUrl
+      payload.gitlab_token = gitlabToken
+    } else if (isBitbucket) {
+      payload.bitbucket_token = bitbucketToken
+    } else if (isBitbucketDc) {
+      payload.bitbucket_dc_base_url = bitbucketDcBaseUrl.trim().replace(/\/$/, "")
+      payload.bitbucket_dc_token = bitbucketDcToken
+    } else {
+      payload.github_token = githubToken
+    }
+    return payload
+  }
+
+  async function handleTestConnection() {
+    if (isGitLab && isGitLabSelfHosted && !gitlabBaseUrl.trim()) {
+      toast.error("GitLab instance URL is required for self-hosted integrations")
+      return
+    }
+    if (isBitbucketDc && !bitbucketDcBaseUrl.trim()) {
+      toast.error("Bitbucket Data Center instance URL is required")
+      return
+    }
+    try {
+      const result = await validateCredentials.mutateAsync(buildValidatePayload())
+      toast.success(result.message || "Connection successful.")
+    } catch (error) {
+      toast.error(
+        apiErrorMessage(error, "Connection test failed. Check credentials and try again."),
+      )
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -259,9 +314,12 @@ function RepoIntegrationForm({
         toast.success("Repository created")
       }
       onOpenChange(false)
-    } catch {
+    } catch (error) {
       toast.error(
-        isEdit ? "Failed to update repository" : "Failed to create repository",
+        apiErrorMessage(
+          error,
+          isEdit ? "Failed to update repository" : "Failed to create repository",
+        ),
       )
     }
   }
@@ -747,6 +805,14 @@ function RepoIntegrationForm({
             ) : null}
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isPending}
+              onClick={() => void handleTestConnection()}
+            >
+              Test connection
+            </Button>
             <Button
               type="button"
               variant="outline"

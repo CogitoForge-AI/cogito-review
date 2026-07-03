@@ -60,3 +60,11 @@ class ReviewCommentArtifact:
 class InlineCommentsResult:
     posted: tuple[ReviewCommentArtifact, ...]
     skipped: tuple[InlineComment, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class GitConfigValidationResult:
+    ok: bool
+    error_code: str | None = None
+    message: str | None = None
+    details: dict[str, str] | None = None

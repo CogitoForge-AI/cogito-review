@@ -122,6 +122,10 @@ def build_runtime_provider(
     return _build_runtime(cfg, db_settings.database_url)
 
 
+def build_git_provider(runtime: ReviewRuntimeConfig):
+    return _build_git_provider(runtime)
+
+
 def build_providers(
     runtime: ReviewRuntimeConfig,
     *,

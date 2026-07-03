@@ -8,12 +8,18 @@ import httpx
 
 from coreview_shared.git.diff_lines import filter_inline_comments
 from coreview_shared.git.models import (
+    GitConfigValidationResult,
     InlineComment,
     InlineCommentsResult,
     PreparedReview,
     RemoteRepoAccess,
     ReviewCommentArtifact,
     WebhookEvent,
+)
+from coreview_shared.git.validation_helpers import (
+    ensure_token_present,
+    result_from_http,
+    validation_success,
 )
 from coreview_shared.review import PRContext, PRMetadata
 from coreview_shared.workspace.git_workspace import GitWorkspace
@@ -419,3 +425,105 @@ class BitbucketCloudProvider:
             posted=tuple(posted),
             skipped=tuple(skipped),
         )
+
+    async def validate_git_config(
+        self, repo_full_name: str
+    ) -> GitConfigValidationResult:
+        from coreview_shared.ci.bitbucket_cloud import BitbucketCloudCIProvider
+
+        missing = ensure_token_present(
+            self._token, "bitbucket", token_label="app password or token"
+        )
+        if missing:
+            return missing
+
+        repo = repo_full_name.strip()
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            user_response = await client.get(
+                f"{API_BASE}/user",
+                headers=self._headers(),
+            )
+            if user_response.status_code >= 400:
+                return result_from_http(
+                    user_response.status_code,
+                    git_provider="bitbucket",
+                    context="authentication",
+                )
+
+            if not repo:
+                return validation_success("bitbucket")
+
+            try:
+                workspace, repo_slug = parse_repo_full_name(repo)
+            except ValueError:
+                return GitConfigValidationResult(
+                    ok=False,
+                    error_code="invalid_config",
+                    message=(
+                        "Bitbucket Cloud repository must use "
+                        "workspace/repo-slug format "
+                        f"(received {repo!r})."
+                    ),
+                    details={"provider": "bitbucket", "repo": repo},
+                )
+
+            repo_response = await client.get(
+                f"{API_BASE}/repositories/{workspace}/{repo_slug}",
+                headers=self._headers(),
+            )
+            if repo_response.status_code >= 400:
+                return result_from_http(
+                    repo_response.status_code,
+                    git_provider="bitbucket",
+                    repo_full_name=repo,
+                    context="repository access",
+                )
+
+            pr_response = await client.get(
+                f"{API_BASE}/repositories/{workspace}/{repo_slug}/pullrequests",
+                headers=self._headers(),
+                params={"state": "OPEN", "pagelen": 1},
+            )
+            if pr_response.status_code == 403:
+                return result_from_http(
+                    403,
+                    git_provider="bitbucket",
+                    repo_full_name=repo,
+                    context="pull request read",
+                )
+            if pr_response.status_code >= 400 and pr_response.status_code != 404:
+                return result_from_http(
+                    pr_response.status_code,
+                    git_provider="bitbucket",
+                    repo_full_name=repo,
+                    context="pull request read",
+                )
+
+            mainbranch = repo_response.json().get("mainbranch")
+            head_sha = ""
+            if isinstance(mainbranch, dict):
+                target = mainbranch.get("target")
+                if isinstance(target, dict):
+                    head_sha = str(target.get("hash") or "")
+
+            if head_sha:
+                ci = BitbucketCloudCIProvider(token=self._token)
+                try:
+                    await ci.get_ci_summary(repo, head_sha)
+                except httpx.HTTPStatusError as exc:
+                    if exc.response.status_code == 403:
+                        return result_from_http(
+                            403,
+                            git_provider="bitbucket",
+                            repo_full_name=repo,
+                            context="build status read",
+                        )
+                    if exc.response.status_code not in {401, 404}:
+                        return result_from_http(
+                            exc.response.status_code,
+                            git_provider="bitbucket",
+                            repo_full_name=repo,
+                            context="build status read",
+                        )
+
+        return validation_success("bitbucket")
