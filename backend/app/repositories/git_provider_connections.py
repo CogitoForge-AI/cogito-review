@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -124,7 +125,7 @@ class GitProviderConnectionRepository:
             auth_type,
             external_account_id,
             installation_id,
-            encrypt_secrets_dict(secrets),
+            json.dumps(encrypt_secrets_dict(secrets)),
             connected_by_user_id,
         )
         if row is None:

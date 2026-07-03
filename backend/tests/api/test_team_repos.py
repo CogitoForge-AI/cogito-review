@@ -1,58 +1,27 @@
 import uuid
+from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from coreview_shared.git.models import GitConfigValidationResult
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 
-from app.auth.dependencies import get_current_user
-from app.main import create_app
 from app.repositories.teams import DEFAULT_TEAM_ID
-from tests.conftest import make_dev_user
+from tests.helpers.git_connections import get_or_create_github_connection
 
 
 @pytest.fixture
-async def client_with_db() -> AsyncClient:
-    app = create_app()
-    dev_user = make_dev_user()
-
-    async def override_get_current_user():
-        return dev_user
-
-    app.dependency_overrides[get_current_user] = override_get_current_user
-    async with app.router.lifespan_context(app):
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as ac:
-            yield ac
-    app.dependency_overrides.clear()
-
-
-async def _create_git_connection(client: AsyncClient, suffix: str) -> str:
-    with patch(
-        "app.services.git_connections.get_git_connection_provider"
-    ) as get_provider:
-        provider = get_provider.return_value
-        provider.validate_connection = AsyncMock(
-            return_value=GitConfigValidationResult(ok=True, message="ok")
-        )
-        provider.list_repositories = AsyncMock(return_value=([], 0))
-        response = await client.post(
-            f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections",
-            json={
-                "git_provider": "github",
-                "auth_type": "pat",
-                "token": f"ghp_{suffix}",
-            },
-        )
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
+async def client_with_db(
+    admin_client_with_db: AsyncClient,
+) -> AsyncIterator[AsyncClient]:
+    yield admin_client_with_db
 
 
 @pytest.mark.integration
 @pytest.mark.asyncio
 async def test_update_repo_integration(client_with_db: AsyncClient) -> None:
     suffix = uuid.uuid4().hex[:8]
-    connection_id = await _create_git_connection(client_with_db, suffix)
+    connection_id = await get_or_create_github_connection(client_with_db, suffix)
     with patch(
         "app.services.repo_integrations.validate_git_credentials_for_integration",
         new=AsyncMock(
@@ -103,7 +72,7 @@ async def test_create_repo_integration_rejects_invalid_credentials(
     client_with_db: AsyncClient,
 ) -> None:
     suffix = uuid.uuid4().hex[:8]
-    connection_id = await _create_git_connection(client_with_db, suffix)
+    connection_id = await get_or_create_github_connection(client_with_db, suffix)
     with patch(
         "app.services.repo_integrations.validate_git_credentials_for_integration",
         new=AsyncMock(
@@ -140,7 +109,7 @@ async def test_create_repo_integration_rejects_invalid_credentials(
 @pytest.mark.asyncio
 async def test_validate_repo_credentials_endpoint(client_with_db: AsyncClient) -> None:
     suffix = uuid.uuid4().hex[:8]
-    connection_id = await _create_git_connection(client_with_db, suffix)
+    connection_id = await get_or_create_github_connection(client_with_db, suffix)
     with patch(
         "app.api.v1.team_repos.validate_repo_integration_payload",
         new=AsyncMock(

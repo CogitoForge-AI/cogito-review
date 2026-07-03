@@ -58,3 +58,34 @@ def make_repo_integration_row(**overrides: object) -> RepoIntegrationRow:
     }
     defaults.update(overrides)
     return RepoIntegrationRow(**defaults)  # type: ignore[arg-type]
+
+
+async def get_or_create_github_connection(client, suffix: str) -> str:
+    from unittest.mock import AsyncMock, patch
+
+    from coreview_shared.git.models import GitConfigValidationResult
+
+    listing = await client.get(f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections")
+    assert listing.status_code == 200, listing.text
+    for item in listing.json()["items"]:
+        if item["git_provider"] == "github" and item["status"] == "connected":
+            return item["id"]
+
+    with patch(
+        "app.services.git_connections.get_git_connection_provider"
+    ) as get_provider:
+        provider = get_provider.return_value
+        provider.validate_connection = AsyncMock(
+            return_value=GitConfigValidationResult(ok=True, message="ok")
+        )
+        provider.list_repositories = AsyncMock(return_value=([], 0))
+        response = await client.post(
+            f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections",
+            json={
+                "git_provider": "github",
+                "auth_type": "pat",
+                "token": f"ghp_{suffix}",
+            },
+        )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
