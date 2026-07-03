@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 
 import type { Review, ReviewFinding } from "@/api/types"
 import { MarkdownContent } from "@/components/patterns/markdown-content"
-import { SeverityBadge } from "@/components/patterns/status-badge"
+import { SeverityBadge, FindingFeedbackBadge } from "@/components/patterns/status-badge"
 import { Button } from "@/components/ui/button"
 import {
   countFindingsBySeverity,
@@ -51,6 +51,7 @@ function FindingItem({ finding }: { finding: ReviewFinding }) {
     <div className="py-3 first:pt-0">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
         <SeverityBadge severity={finding.severity} />
+        <FindingFeedbackBadge feedbackState={finding.feedback_state} />
         <span className="text-sm font-medium">{finding.title}</span>
         {finding.file_path ? (
           codeUrl ? (

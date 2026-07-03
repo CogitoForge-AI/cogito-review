@@ -178,6 +178,32 @@ class ReviewAnalyticsRepository:
         )
         return _row_to_comment_artifact(row) if row else None
 
+    async def map_latest_quality_feedback_by_finding(
+        self,
+        review_id: UUID,
+    ) -> dict[UUID, str]:
+        rows = await self._conn.fetch(
+            """
+            SELECT DISTINCT ON (review_finding_id)
+                   review_finding_id,
+                   normalized_json->>'feedback_value' AS feedback_value
+            FROM review_engagement_events
+            WHERE review_id = $1
+              AND event_type = 'feedback_classified'
+              AND review_finding_id IS NOT NULL
+              AND normalized_json->>'feedback_group' = 'quality_feedback'
+              AND normalized_json->>'feedback_value' IN ('helpful', 'not_helpful')
+            ORDER BY review_finding_id, event_at DESC, created_at DESC
+            """,
+            review_id,
+        )
+        result: dict[UUID, str] = {}
+        for row in rows:
+            feedback_value = row["feedback_value"]
+            if feedback_value in {"helpful", "not_helpful"}:
+                result[row["review_finding_id"]] = feedback_value
+        return result
+
     async def insert_engagement_event(
         self,
         *,

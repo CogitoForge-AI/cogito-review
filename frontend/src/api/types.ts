@@ -13,6 +13,7 @@ export interface ReviewFinding {
   title: string
   body: string
   code_url: string | null
+  feedback_state: "unrated" | "helpful" | "not_helpful"
   created_at: string
 }
 

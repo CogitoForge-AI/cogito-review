@@ -15,6 +15,7 @@ from app.repositories.llm_providers import LlmProviderRow
 from app.repositories.organizations import DEFAULT_ORG_ID
 from app.repositories.repo_integrations import RepoIntegrationRow
 from app.repositories.review_analytics import ReviewMetricAnalyticsRow
+from app.repositories.reviews import ReviewFindingRow
 from app.repositories.teams import DEFAULT_TEAM_ID
 from app.services.review_analytics_metrics import (
     AGGREGATE_PROVIDER,
@@ -356,6 +357,65 @@ async def test_get_review_fallback_pr_url_when_empty(client: AsyncClient) -> Non
 
     assert response.status_code == 200
     assert response.json()["pr_url"] == "https://github.com/org/repo/pull/42"
+
+
+@pytest.mark.asyncio
+async def test_get_review_maps_finding_feedback_state(client: AsyncClient) -> None:
+    review_id = uuid4()
+    rated_finding_id = uuid4()
+    unrated_finding_id = uuid4()
+    now = datetime.now(UTC)
+    review = make_review_row(
+        id=review_id, status="completed", pr_url="https://example.com/pr/42"
+    )
+    findings = [
+        ReviewFindingRow(
+            id=rated_finding_id,
+            review_id=review_id,
+            severity="warning",
+            file_path="src/main.py",
+            line_start=10,
+            line_end=10,
+            title="Rated finding",
+            body="Body",
+            created_at=now,
+        ),
+        ReviewFindingRow(
+            id=unrated_finding_id,
+            review_id=review_id,
+            severity="info",
+            file_path=None,
+            line_start=None,
+            line_end=None,
+            title="Summary finding",
+            body="Body",
+            created_at=now,
+        ),
+    ]
+    mock_repo = AsyncMock()
+    mock_repo.get = AsyncMock(return_value=review)
+    mock_repo.list_findings = AsyncMock(return_value=findings)
+    mock_analytics_repo = AsyncMock()
+    mock_analytics_repo.map_latest_quality_feedback_by_finding = AsyncMock(
+        return_value={rated_finding_id: "helpful"},
+    )
+
+    with (
+        patch("app.api.v1.reviews.ReviewRepository", return_value=mock_repo),
+        patch(
+            "app.api.v1.reviews.ReviewAnalyticsRepository",
+            return_value=mock_analytics_repo,
+        ),
+    ):
+        response = await client.get(f"/api/v1/reviews/{review_id}")
+
+    assert response.status_code == 200
+    payload = response.json()
+    feedback_by_id = {
+        finding["id"]: finding["feedback_state"] for finding in payload["findings"]
+    }
+    assert feedback_by_id[str(rated_finding_id)] == "helpful"
+    assert feedback_by_id[str(unrated_finding_id)] == "unrated"
 
 
 @pytest.mark.asyncio
