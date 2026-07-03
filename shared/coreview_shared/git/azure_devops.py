@@ -66,6 +66,13 @@ def _ref_to_branch(ref: str) -> str:
     return ref
 
 
+def is_azure_devops_api_pr_url(url: str) -> bool:
+    """Return True when *url* is an Azure DevOps REST API endpoint, not the web UI."""
+    if not url.strip():
+        return False
+    return "/_apis/" in urlparse(url.strip()).path
+
+
 class AzureDevOpsProvider:
     def __init__(
         self,
@@ -210,8 +217,10 @@ class AzureDevOpsProvider:
 
         repo_full_name = f"{organization}/{project_name}/{repo_name}"
         pr_number = int(pull_request_id)
-        pr_url = resource.get("url") or ""
-        if not pr_url:
+        raw_url = resource.get("url") or ""
+        if raw_url and not is_azure_devops_api_pr_url(raw_url):
+            pr_url = raw_url
+        else:
             pr_url = self.build_pr_url(repo_full_name, pr_number)
 
         return WebhookEvent(
@@ -328,11 +337,8 @@ class AzureDevOpsProvider:
             else "unknown"
         )
         html_url = data.get("url", "")
-        if not html_url:
-            html_url = (
-                f"https://dev.azure.com/{organization}/{project}/_git/{repo}"
-                f"/pullrequest/{pr_number}"
-            )
+        if not html_url or is_azure_devops_api_pr_url(html_url):
+            html_url = self.build_pr_url(repo_full_name, pr_number)
 
         return PRMetadata(
             repo_full_name=repo_full_name,

@@ -7,6 +7,7 @@ import pytest
 
 from coreview_shared.git.azure_devops import (
     AzureDevOpsProvider,
+    is_azure_devops_api_pr_url,
     parse_repo_full_name,
 )
 from coreview_shared.git.models import InlineComment
@@ -84,6 +85,17 @@ def test_ado_build_pr_url() -> None:
     )
 
 
+def test_is_azure_devops_api_pr_url() -> None:
+    api_url = (
+        "https://dev.azure.com/zen8labs/project-guid/_apis/git/repositories/"
+        "repo-guid/pullRequests/8083"
+    )
+    web_url = "https://dev.azure.com/zen8labs/MyProject/_git/Repo/pullrequest/8083"
+    assert is_azure_devops_api_pr_url(api_url)
+    assert not is_azure_devops_api_pr_url(web_url)
+    assert not is_azure_devops_api_pr_url("")
+
+
 def test_ado_build_blob_url_returns_none() -> None:
     provider = AzureDevOpsProvider(pat="")
     url = provider.build_blob_url("fabrikam/MyProject/Fabrikam", "abc", "a.py", 1)
@@ -97,6 +109,38 @@ def test_ado_parse_webhook_builds_pr_url() -> None:
             "id": "delivery-1",
             "eventType": "git.pullrequest.created",
             "resource": {
+                "repository": {
+                    "id": "repo-guid",
+                    "name": "Fabrikam",
+                    "project": {"name": "MyProject"},
+                },
+                "pullRequestId": 42,
+                "status": "active",
+                "lastMergeSourceCommit": {"commitId": "abc123"},
+            },
+            "resourceContainers": {
+                "account": {"baseUrl": "https://dev.azure.com/fabrikam/"}
+            },
+        }
+    ).encode()
+    event = provider.parse_webhook({}, body)
+    assert event is not None
+    assert event.pr_url == (
+        "https://dev.azure.com/fabrikam/MyProject/_git/Fabrikam/pullrequest/42"
+    )
+
+
+def test_ado_parse_webhook_normalizes_api_pr_url() -> None:
+    provider = AzureDevOpsProvider(pat="")
+    body = json.dumps(
+        {
+            "id": "delivery-1",
+            "eventType": "git.pullrequest.created",
+            "resource": {
+                "url": (
+                    "https://dev.azure.com/fabrikam/project-guid/_apis/git/repositories/"
+                    "repo-guid/pullRequests/42"
+                ),
                 "repository": {
                     "id": "repo-guid",
                     "name": "Fabrikam",
@@ -174,6 +218,44 @@ async def test_ado_get_pr_metadata() -> None:
     assert metadata.base_sha == "base-sha"
     assert metadata.head_ref == "feature"
     assert metadata.base_ref == "main"
+    assert metadata.html_url == "https://dev.azure.com/fabrikam/pull/1"
+
+
+@pytest.mark.asyncio
+async def test_ado_get_pr_metadata_normalizes_api_url() -> None:
+    provider = AzureDevOpsProvider(
+        pat="pat",
+        organization="fabrikam",
+        project="MyProject",
+    )
+    api_url = (
+        "https://dev.azure.com/fabrikam/project-guid/_apis/git/repositories/"
+        "repo-guid/pullRequests/1"
+    )
+    with patch("httpx.AsyncClient") as client_cls:
+        client = AsyncMock()
+        client.__aenter__.return_value = client
+        client.get.return_value = MagicMock(
+            status_code=200,
+            json=lambda: {
+                "title": "My PR",
+                "createdBy": {"displayName": "Alice"},
+                "lastMergeSourceCommit": {"commitId": "head-sha"},
+                "lastMergeTargetCommit": {"commitId": "base-sha"},
+                "sourceRefName": "refs/heads/feature",
+                "targetRefName": "refs/heads/main",
+                "url": api_url,
+                "repository": {"id": "repo-guid"},
+            },
+        )
+        client.get.return_value.raise_for_status = MagicMock()
+        client_cls.return_value = client
+
+        metadata = await provider.get_pr_metadata("fabrikam/MyProject/Repo", 1)
+
+    assert metadata.html_url == (
+        "https://dev.azure.com/fabrikam/MyProject/_git/Repo/pullrequest/1"
+    )
 
 
 @pytest.mark.asyncio

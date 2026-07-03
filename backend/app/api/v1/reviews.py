@@ -161,12 +161,22 @@ def _analytics_dimension_key(
 
 
 def _resolve_pr_url(row: ReviewRow, git_provider=None) -> str:
+    from coreview_shared.git.azure_devops import (
+        AzureDevOpsProvider,
+        is_azure_devops_api_pr_url,
+    )
+
     stored = row.pr_url.strip()
-    if stored:
+    if stored and not is_azure_devops_api_pr_url(stored):
         return stored
     if git_provider is not None:
         return git_provider.build_pr_url(row.repo_full_name, row.pr_number)
-    return ""
+    if stored and row.provider == "azure-devops":
+        return AzureDevOpsProvider(pat="").build_pr_url(
+            row.repo_full_name,
+            row.pr_number,
+        )
+    return stored
 
 
 def _to_finding_response(

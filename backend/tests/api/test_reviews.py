@@ -360,6 +360,34 @@ async def test_get_review_fallback_pr_url_when_empty(client: AsyncClient) -> Non
 
 
 @pytest.mark.asyncio
+async def test_get_review_normalizes_azure_devops_api_pr_url(
+    client: AsyncClient,
+) -> None:
+    review_id = uuid4()
+    api_url = (
+        "https://dev.azure.com/fabrikam/project-guid/_apis/git/repositories/"
+        "repo-guid/pullRequests/42"
+    )
+    review = make_review_row(
+        id=review_id,
+        provider="azure-devops",
+        repo_full_name="fabrikam/MyProject/Fabrikam",
+        pr_url=api_url,
+    )
+    mock_repo = AsyncMock()
+    mock_repo.get = AsyncMock(return_value=review)
+    mock_repo.list_findings = AsyncMock(return_value=[])
+
+    with patch("app.api.v1.reviews.ReviewRepository", return_value=mock_repo):
+        response = await client.get(f"/api/v1/reviews/{review_id}")
+
+    assert response.status_code == 200
+    assert response.json()["pr_url"] == (
+        "https://dev.azure.com/fabrikam/MyProject/_git/Fabrikam/pullrequest/42"
+    )
+
+
+@pytest.mark.asyncio
 async def test_get_review_maps_finding_feedback_state(client: AsyncClient) -> None:
     review_id = uuid4()
     rated_finding_id = uuid4()
