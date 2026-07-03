@@ -30,7 +30,7 @@ function UserDetailPage() {
       <BackLink to="/users" label="Back to users" search={DEFAULT_USERS_SEARCH} />
 
       {userQuery.isPending ? (
-        <div className="max-w-5xl space-y-4">
+        <div className="w-full space-y-4">
           <Skeleton className="h-24 w-full" />
           <div className="grid gap-4 lg:grid-cols-2">
             <Skeleton className="h-56 w-full" />
@@ -41,7 +41,7 @@ function UserDetailPage() {
       ) : userQuery.isError || !user ? (
         <p className="text-destructive text-sm">User not found.</p>
       ) : (
-        <div className="max-w-5xl space-y-4">
+        <div className="w-full space-y-4">
           <UserProfileHeader user={user} />
 
           <div className="grid gap-4 lg:grid-cols-2">

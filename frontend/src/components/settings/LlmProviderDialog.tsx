@@ -109,6 +109,10 @@ export function LlmProviderForm({
   const isPending =
     createLlm.isPending || updateLlm.isPending || deleteLlm.isPending
 
+  function pageGridClass(span: "full" | "half" = "half") {
+    return isPage && span === "full" ? "lg:col-span-2" : undefined
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     try {
@@ -157,7 +161,12 @@ export function LlmProviderForm({
   const formFields = (
     <>
       {displayPreset && (isMinimalCreate || isPage) ? (
-        <div className="flex items-center gap-4 rounded-lg border p-4">
+        <div
+          className={cn(
+            "flex items-center gap-4 rounded-lg border p-4",
+            pageGridClass("full"),
+          )}
+        >
           <ProviderLogo providerId={displayPreset.id} className="size-12" />
           <div className="min-w-0 flex-1">
             <p className="font-medium">{displayPreset.label}</p>
@@ -169,78 +178,88 @@ export function LlmProviderForm({
       ) : null}
 
       {!(isMinimalCreate && displayPreset) ? (
-        <Field label="Name">
-          <Input
-            required
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            placeholder={displayPreset?.label}
-          />
-        </Field>
+        <div className={pageGridClass("half")}>
+          <Field label="Name">
+            <Input
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder={displayPreset?.label}
+            />
+          </Field>
+        </div>
       ) : null}
 
       {!isMinimalCreate ? (
-        <Field label="Provider ID">
-          <Select
-            value={form.provider_id}
-            onValueChange={(value) => setForm({ ...form, provider_id: value })}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="Select provider" />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              <SelectGroup>
-                {llmProviderIdOptions(form.provider_id).map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
+        <div className={pageGridClass("half")}>
+          <Field label="Provider ID">
+            <Select
+              value={form.provider_id}
+              onValueChange={(value) => setForm({ ...form, provider_id: value })}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Select provider" />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectGroup>
+                  {llmProviderIdOptions(form.provider_id).map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
       ) : null}
 
       {(!isMinimalCreate || preset?.showBaseUrl) ? (
-        <Field label="Base URL">
-          <Input
-            required
-            value={form.base_url}
-            onChange={(e) => setForm({ ...form, base_url: e.target.value })}
-          />
-        </Field>
+        <div className={pageGridClass("half")}>
+          <Field label="Base URL">
+            <Input
+              required
+              value={form.base_url}
+              onChange={(e) => setForm({ ...form, base_url: e.target.value })}
+            />
+          </Field>
+        </div>
       ) : null}
 
-      <Field label="Model">
-        <Input
-          required
-          value={form.model}
-          onChange={(e) => setForm({ ...form, model: e.target.value })}
-          placeholder={displayPreset?.modelPlaceholder ?? "e.g. gpt-4o"}
-        />
-      </Field>
+      <div className={pageGridClass("half")}>
+        <Field label="Model">
+          <Input
+            required
+            value={form.model}
+            onChange={(e) => setForm({ ...form, model: e.target.value })}
+            placeholder={displayPreset?.modelPlaceholder ?? "e.g. gpt-4o"}
+          />
+        </Field>
+      </div>
 
-      <Field label={isEdit ? "API token (leave blank to keep)" : "API token"}>
-        <Input
-          type="password"
-          required={!isEdit}
-          value={isEdit ? apiToken : (form.api_token ?? "")}
-          onChange={(e) =>
-            isEdit
-              ? setApiToken(e.target.value)
-              : setForm({ ...form, api_token: e.target.value })
-          }
-          placeholder={
-            isEdit
-              ? provider?.api_token_configured
-                ? "Configured"
-                : "Not set"
-              : undefined
-          }
-        />
-      </Field>
+      <div className={pageGridClass("full")}>
+        <Field label={isEdit ? "API token (leave blank to keep)" : "API token"}>
+          <Input
+            type="password"
+            required={!isEdit}
+            value={isEdit ? apiToken : (form.api_token ?? "")}
+            onChange={(e) =>
+              isEdit
+                ? setApiToken(e.target.value)
+                : setForm({ ...form, api_token: e.target.value })
+            }
+            placeholder={
+              isEdit
+                ? provider?.api_token_configured
+                  ? "Configured"
+                  : "Not set"
+                : undefined
+            }
+          />
+        </Field>
+      </div>
 
-      <div className="flex items-center gap-2">
+      <div className={cn("flex items-center gap-2", pageGridClass("full"))}>
         <Checkbox
           id="llm-is-default"
           checked={form.is_default ?? false}
@@ -324,10 +343,10 @@ export function LlmProviderForm({
       />
 
       {isPage ? (
-        <Card className="max-w-lg">
-          <CardContent>
+        <Card className="w-full border-border/70 shadow-none">
+          <CardContent className="p-5 sm:p-6">
             <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-              <div className="flex flex-col gap-3">{formFields}</div>
+              <div className="grid gap-4 lg:grid-cols-2">{formFields}</div>
               <div
                 className={cn(
                   "flex shrink-0 flex-row items-center justify-between gap-2 border-t pt-4",

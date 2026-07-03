@@ -32,6 +32,8 @@ celery_app.conf.update(
     result_serializer="json",
     timezone="UTC",
     enable_utc=True,
+    # Celery setup_defaults() ignores Worker.pool_cls and defaults to prefork.
+    worker_pool="app.jobs.celery_app:AsyncioTaskPool",
     task_soft_time_limit=settings.review_timeout_seconds,
     task_time_limit=settings.review_timeout_seconds + 60,
     beat_schedule={

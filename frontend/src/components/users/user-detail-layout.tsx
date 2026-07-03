@@ -71,5 +71,9 @@ export function UserDetailField({
 }
 
 export function UserDetailFieldGrid({ children }: { children: ReactNode }) {
-  return <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{children}</dl>
+  return (
+    <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2 xl:grid-cols-3">
+      {children}
+    </dl>
+  )
 }
