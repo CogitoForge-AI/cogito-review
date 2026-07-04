@@ -28,6 +28,7 @@ from app.schemas.review_analytics import (
     ReviewAnalyticsRecomputeResponse,
     ReviewAnalyticsSnapshotResponse,
 )
+from app.services.followup_response_enrichment import enrich_followup_response_if_needed
 from app.services.provider_resolution import build_providers_for_repo
 from app.services.review_analytics_metrics import (
     AGGREGATE_PROVIDER,
@@ -242,6 +243,15 @@ def _to_review_response(
         summary_comment_posted=row.summary_comment_posted,
         inline_comments_posted=row.inline_comments_posted,
         inline_comments_skipped=row.inline_comments_skipped,
+        review_type=row.review_type,  # type: ignore[arg-type]
+        parent_review_id=row.parent_review_id,
+        comment_kind=row.comment_kind,  # type: ignore[arg-type]
+        thread_root_remote_comment_id=row.thread_root_remote_comment_id,
+        trigger_remote_comment_id=row.trigger_remote_comment_id,
+        trigger_body=row.trigger_body,
+        trigger_actor_login=row.trigger_actor_login,
+        response_remote_comment_id=row.response_remote_comment_id,
+        response_body=row.response_body,
         findings=[
             _to_finding_response(
                 f,
@@ -258,6 +268,7 @@ def _to_review_response(
 @router.get("", response_model=ReviewListResponse)
 async def list_reviews(
     status_filter: str | None = Query(None, alias="status"),
+    review_type_filter: str | None = Query(None, alias="review_type"),
     repo: list[str] = Query(default=[]),
     pr: int | None = Query(None, alias="pr", ge=1),
     q: str | None = Query(None, max_length=200),
@@ -271,9 +282,15 @@ async def list_reviews(
         return ReviewListResponse(items=[], total=0)
     search = (q or "").strip() or None
     repo_names = repo or None
+    review_type = (
+        review_type_filter
+        if review_type_filter in {"full_review", "followup"}
+        else None
+    )
     rows = await repo_db.list_reviews(
         team_ids=team_ids,
         status=status_filter,
+        review_type=review_type,
         repo_full_names=repo_names,
         pr_number=pr,
         search=search,
@@ -283,6 +300,7 @@ async def list_reviews(
     total = await repo_db.count_reviews(
         team_ids=team_ids,
         status=status_filter,
+        review_type=review_type,
         repo_full_names=repo_names,
         pr_number=pr,
         search=search,
@@ -410,6 +428,7 @@ async def get_review(
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
     await assert_review_access(conn, auth.user, row.team_id)
+    row = await enrich_followup_response_if_needed(conn, row)
     findings = await repo_db.list_findings(review_id)
     analytics_repo = ReviewAnalyticsRepository(conn)
     feedback_by_finding = await analytics_repo.map_latest_quality_feedback_by_finding(

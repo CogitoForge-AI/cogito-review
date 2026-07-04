@@ -6,6 +6,7 @@ from coreview_shared.schemas.execution_contracts import (
     CallbackConfig,
     CredentialRefs,
     ExecutionConfig,
+    FollowupContext,
     ReviewContext,
     ReviewExecutionRequest,
     RuntimeMetadata,
@@ -52,6 +53,11 @@ def _callback_metadata(review: ReviewRow) -> str:
         metadata["delivery_id"] = review.delivery_id
     if review.repo_integration_id is not None:
         metadata["repo_integration_id"] = str(review.repo_integration_id)
+    metadata["review_type"] = review.review_type
+    if review.comment_artifact_id is not None:
+        metadata["comment_artifact_id"] = str(review.comment_artifact_id)
+    if review.parent_review_id is not None:
+        metadata["parent_review_id"] = str(review.parent_review_id)
     return json.dumps(metadata)
 
 
@@ -109,6 +115,30 @@ def build_agent_environment(
     }
     if system_prompt:
         env["COGITO_REVIEW_SYSTEM_PROMPT"] = system_prompt
+    if review.review_type == "followup":
+        env["COGITO_REVIEW_REVIEW_TYPE"] = "followup"
+        if review.parent_review_id is not None:
+            env["COGITO_REVIEW_PARENT_REVIEW_ID"] = str(review.parent_review_id)
+        if review.comment_artifact_id is not None:
+            env["COGITO_REVIEW_COMMENT_ARTIFACT_ID"] = str(review.comment_artifact_id)
+        if review.thread_root_remote_comment_id:
+            env["COGITO_REVIEW_THREAD_ROOT_REMOTE_COMMENT_ID"] = (
+                review.thread_root_remote_comment_id
+            )
+        if review.trigger_body:
+            env["COGITO_REVIEW_TRIGGER_BODY"] = review.trigger_body
+        if review.comment_kind:
+            env["COGITO_REVIEW_COMMENT_KIND"] = review.comment_kind
+        env["COGITO_REVIEW_OPENCODE_AGENT"] = "comment-responder"
+        env["COGITO_REVIEW_FOLLOWUP_CONTEXT"] = json.dumps(
+            {
+                **_followup_context_payload(review),
+                "finding_title": "",
+                "finding_body": "",
+                "file_path": None,
+                "line_start": None,
+            }
+        )
     if repo_integration.git_provider == "azure-devops":
         env["COGITO_REVIEW_ADO_ORGANIZATION"] = repo_integration.ado_organization
         env["COGITO_REVIEW_ADO_PROJECT"] = repo_integration.ado_project
@@ -124,6 +154,54 @@ def build_agent_environment(
         env["COGITO_REVIEW_BITBUCKET_DC_BASE_URL"] = bitbucket_dc_base_url
         env["COGITO_REVIEW_BITBUCKET_DC_TOKEN"] = git_credentials.bitbucket_dc_token
     return env
+
+
+def _followup_context_payload(review: ReviewRow) -> dict[str, object]:
+    return {
+        "trigger_remote_comment_id": review.trigger_remote_comment_id,
+        "trigger_actor_login": review.trigger_actor_login,
+        "review_finding_id": (
+            str(review.review_finding_id) if review.review_finding_id else None
+        ),
+    }
+
+
+def _build_followup_context(
+    review: ReviewRow,
+    *,
+    finding_title: str = "",
+    finding_body: str = "",
+    file_path: str | None = None,
+    line_start: int | None = None,
+) -> FollowupContext:
+    if review.parent_review_id is None or review.comment_artifact_id is None:
+        msg = f"Follow-up review {review.id} is missing linkage metadata"
+        raise ValueError(msg)
+    if not review.thread_root_remote_comment_id:
+        msg = f"Follow-up review {review.id} is missing thread root comment id"
+        raise ValueError(msg)
+    if not review.trigger_remote_comment_id or review.trigger_body is None:
+        msg = f"Follow-up review {review.id} is missing trigger metadata"
+        raise ValueError(msg)
+    if review.comment_kind not in {"inline", "summary"}:
+        msg = f"Follow-up review {review.id} has invalid comment_kind"
+        raise ValueError(msg)
+    return FollowupContext(
+        parent_review_id=str(review.parent_review_id),
+        comment_artifact_id=str(review.comment_artifact_id),
+        review_finding_id=(
+            str(review.review_finding_id) if review.review_finding_id else None
+        ),
+        thread_root_remote_comment_id=review.thread_root_remote_comment_id,
+        trigger_remote_comment_id=review.trigger_remote_comment_id,
+        trigger_body=review.trigger_body,
+        trigger_actor_login=review.trigger_actor_login or "",
+        comment_kind=review.comment_kind,  # type: ignore[arg-type]
+        finding_title=finding_title,
+        finding_body=finding_body,
+        file_path=file_path,
+        line_start=line_start,
+    )
 
 
 def _secret_env_from_integration(
@@ -169,6 +247,7 @@ def build_review_execution_request(
     git_credentials: ResolvedGitCredentials,
     infra: CodeReviewSettings,
     org_settings: OrganizationSettingsRowProxy,
+    followup: FollowupContext | None = None,
 ) -> ReviewExecutionRequest:
     namespace = infra.k8s_run_namespace or infra.k8s_namespace
     git_secret = SecretRef(
@@ -185,8 +264,13 @@ def build_review_execution_request(
         org_settings.default_system_prompt,
         repo_integration.system_prompt,
     )
+    opencode_agent = org_settings.opencode_agent
+    if review.review_type == "followup":
+        opencode_agent = "comment-responder"
     return ReviewExecutionRequest(
         review_id=review_id,
+        review_type=review.review_type,  # type: ignore[arg-type]
+        followup=followup,
         review=ReviewContext(
             repo_full_name=review.repo_full_name,
             pr_number=review.pr_number,
@@ -204,7 +288,7 @@ def build_review_execution_request(
         ),
         config=ExecutionConfig(
             workspace_root=infra.workspace_root,
-            opencode_agent=org_settings.opencode_agent,
+            opencode_agent=opencode_agent,
             opencode_log_level=org_settings.opencode_log_level,
             review_timeout_seconds=org_settings.review_timeout_seconds,
             system_prompt=system_prompt,
@@ -261,6 +345,29 @@ async def prepare_review_execution(
 
     git_credentials = await resolve_git_credentials(conn, repo_integration)
 
+    followup: FollowupContext | None = None
+    if review.review_type == "followup":
+        finding_title = ""
+        finding_body = ""
+        file_path = None
+        line_start = None
+        if review.review_finding_id is not None and review.parent_review_id is not None:
+            findings = await repo.list_findings(review.parent_review_id)
+            for finding in findings:
+                if finding.id == review.review_finding_id:
+                    finding_title = finding.title
+                    finding_body = finding.body
+                    file_path = finding.file_path
+                    line_start = finding.line_start
+                    break
+        followup = _build_followup_context(
+            review,
+            finding_title=finding_title,
+            finding_body=finding_body,
+            file_path=file_path,
+            line_start=line_start,
+        )
+
     return build_review_execution_request(
         review_id=review_id,
         review=review,
@@ -269,6 +376,7 @@ async def prepare_review_execution(
         git_credentials=git_credentials,
         infra=infra,
         org_settings=org_settings,
+        followup=followup,
     )
 
 
@@ -308,4 +416,28 @@ async def prepare_review_job(
         infra=infra,
         org_settings=org_settings,
     )
+    if review.review_type == "followup":
+        finding_title = ""
+        finding_body = ""
+        file_path = None
+        line_start = None
+        if review.review_finding_id is not None and review.parent_review_id is not None:
+            findings = await repo.list_findings(review.parent_review_id)
+            for finding in findings:
+                if finding.id == review.review_finding_id:
+                    finding_title = finding.title
+                    finding_body = finding.body
+                    file_path = finding.file_path
+                    line_start = finding.line_start
+                    break
+        followup = _build_followup_context(
+            review,
+            finding_title=finding_title,
+            finding_body=finding_body,
+            file_path=file_path,
+            line_start=line_start,
+        )
+        environment["COGITO_REVIEW_FOLLOWUP_CONTEXT"] = json.dumps(
+            followup.model_dump(mode="json")
+        )
     return ReviewJobRequest(review_id=review_id, environment=environment)

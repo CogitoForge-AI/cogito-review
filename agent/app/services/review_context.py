@@ -91,6 +91,15 @@ def require_review_env(settings: AgentSettings) -> None:
     if settings.pr_number <= 0:
         missing.append("COGITO_REVIEW_PR_NUMBER")
 
+    if settings.review_type == "followup":
+        for field in (
+            "thread_root_remote_comment_id",
+            "trigger_body",
+            "comment_kind",
+        ):
+            if not str(getattr(settings, field, "")).strip():
+                missing.append(f"COGITO_REVIEW_{field.upper()}")
+
     if missing:
         msg = f"Missing required review environment: {', '.join(missing)}"
         raise ValueError(msg)

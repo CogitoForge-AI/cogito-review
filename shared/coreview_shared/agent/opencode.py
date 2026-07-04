@@ -83,6 +83,97 @@ class OpenCodeAgent:
         findings = self._parse_cli_output(stdout)
         return ReviewRunResult.from_findings(findings, self._llm_calls)
 
+    async def run_comment_followup(
+        self,
+        workspace: Workspace,
+        *,
+        finding_title: str,
+        finding_body: str,
+        trigger_body: str,
+        thread_messages: list[dict[str, str]],
+        file_path: str | None = None,
+        line_start: int | None = None,
+    ) -> tuple[str, tuple[LlmCallUsage, ...]]:
+        if self._setup_artifacts.config_path is None:
+            msg = "OpenCodeAgent.setup() must be called before run_comment_followup()"
+            raise RuntimeError(msg)
+        self._llm_calls = []
+        prompt = self._build_followup_prompt(
+            finding_title=finding_title,
+            finding_body=finding_body,
+            trigger_body=trigger_body,
+            thread_messages=thread_messages,
+            file_path=file_path,
+            line_start=line_start,
+        )
+        stdout, stderr = await self._run_opencode_cli(workspace, prompt)
+        if stderr.strip():
+            logger.debug("opencode stderr tail:\n%s", stderr.strip())
+        reply = self._parse_followup_output(stdout)
+        if not reply.strip():
+            msg = "OpenCode comment follow-up returned empty reply"
+            raise RuntimeError(msg)
+        return reply.strip(), tuple(self._llm_calls)
+
+    def _build_followup_prompt(
+        self,
+        *,
+        finding_title: str,
+        finding_body: str,
+        trigger_body: str,
+        thread_messages: list[dict[str, str]],
+        file_path: str | None,
+        line_start: int | None,
+    ) -> str:
+        location = ""
+        if file_path:
+            location = f"\nFile: {file_path}"
+            if line_start is not None:
+                location += f":{line_start}"
+        thread_lines = []
+        for message in thread_messages:
+            author = message.get("actor_login", "unknown")
+            body = message.get("body", "")
+            thread_lines.append(f"- {author}: {body}")
+        thread_block = (
+            "\n".join(thread_lines) if thread_lines else "- (no prior messages)"
+        )
+        return (
+            "Respond to the developer in the review comment thread.\n\n"
+            f"Original finding title: {finding_title}\n"
+            f"Original finding body:\n{finding_body}{location}\n\n"
+            f"Developer message:\n{trigger_body}\n\n"
+            f"Thread history:\n{thread_block}\n\n"
+            "Return only the reply text to post in the thread."
+        )
+
+    def _parse_followup_output(self, stdout: str) -> str:
+        text_parts: list[str] = []
+        for line in stdout.splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                text_parts.append(line)
+                continue
+            if not isinstance(event, dict):
+                continue
+            if event.get("type") == "text":
+                text = self._extract_text_from_event(event)
+                if text.strip():
+                    text_parts.append(text.strip())
+            part = event.get("part")
+            if isinstance(part, dict):
+                text = part.get("text")
+                if isinstance(text, str) and text.strip():
+                    text_parts.append(text.strip())
+        for text in reversed(text_parts):
+            if text.strip():
+                return text.strip()
+        return ""
+
     def _build_command(self, workspace_path: str) -> list[str]:
         # Global flags (--print-logs, --log-level) must precede the subcommand.
         # --print-logs writes internal logs to stderr; --format json streams

@@ -57,8 +57,37 @@ async def test_list_reviews_filters_by_pr_number(client: AsyncClient) -> None:
     mock_repo.list_reviews.assert_awaited_once_with(
         team_ids=[DEFAULT_TEAM_ID],
         status=None,
+        review_type=None,
         repo_full_names=["owner/repo"],
         pr_number=42,
+        search=None,
+        limit=20,
+        offset=0,
+    )
+
+
+@pytest.mark.asyncio
+async def test_list_reviews_filters_by_review_type(client: AsyncClient) -> None:
+    review = make_review_row(
+        id=uuid4(),
+        repo_full_name="owner/repo",
+        pr_number=1,
+        review_type="followup",
+    )
+    mock_repo = AsyncMock()
+    mock_repo.list_reviews = AsyncMock(return_value=[review])
+    mock_repo.count_reviews = AsyncMock(return_value=1)
+
+    with patch("app.api.v1.reviews.ReviewRepository", return_value=mock_repo):
+        response = await client.get("/api/v1/reviews?review_type=followup")
+
+    assert response.status_code == 200
+    mock_repo.list_reviews.assert_awaited_once_with(
+        team_ids=[DEFAULT_TEAM_ID],
+        status=None,
+        review_type="followup",
+        repo_full_names=None,
+        pr_number=None,
         search=None,
         limit=20,
         offset=0,

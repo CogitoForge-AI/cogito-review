@@ -284,13 +284,6 @@ async def _ingest_github_analytics_event(
             payload=payload,
             delivery_id=delivery_id,
         )
-    if event_type == "pull_request_review_comment":
-        return await _ingest_github_review_comment_event(
-            conn,
-            repo_integration=repo_integration,
-            payload=payload,
-            delivery_id=delivery_id,
-        )
     return 0
 
 

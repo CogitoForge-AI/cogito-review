@@ -71,6 +71,7 @@ Follow the principles below during feature development.
 
 ### 5. Documentation updates
   - Always ask the user before creating a PR.
+  - When creating a PR, always use `main` as the base branch.
   - Before updating documentation, report the proposed changes to the user for review.
   - If the user agrees, update @docs.
   - Do not update @docs on your own just because you notice information that could be clarified; propose the changes first and wait for user approval.

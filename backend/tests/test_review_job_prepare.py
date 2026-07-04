@@ -192,3 +192,32 @@ def test_build_agent_environment_requires_callback_config() -> None:
             infra=_infra(agent_callback_url=""),
             org_settings=_org_settings(),
         )
+
+
+def test_build_agent_environment_includes_followup_env_keys() -> None:
+    from uuid import uuid4
+
+    parent_id = uuid4()
+    artifact_id = uuid4()
+    review = make_review_row(
+        review_type="followup",
+        parent_review_id=parent_id,
+        comment_artifact_id=artifact_id,
+        thread_root_remote_comment_id="3522231672",
+        trigger_body="what is this fix",
+        comment_kind="inline",
+    )
+    env = build_agent_environment(
+        review_id=str(review.id),
+        review=review,
+        repo_integration=make_repo_integration_row(),
+        llm_provider=_LlmProvider(),
+        git_credentials=ResolvedGitCredentials(github_token="token"),
+        infra=_infra(),
+        org_settings=_org_settings(),
+    )
+    assert env["COGITO_REVIEW_REVIEW_TYPE"] == "followup"
+    assert env["COGITO_REVIEW_THREAD_ROOT_REMOTE_COMMENT_ID"] == "3522231672"
+    assert env["COGITO_REVIEW_TRIGGER_BODY"] == "what is this fix"
+    assert env["COGITO_REVIEW_COMMENT_KIND"] == "inline"
+    assert env["COGITO_REVIEW_OPENCODE_AGENT"] == "comment-responder"

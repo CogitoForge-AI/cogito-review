@@ -49,6 +49,23 @@ async def handle_review_callback(conn, event: ReviewCallbackEvent) -> None:
         return
 
     if event.event == "review.completed":
+        review_row = await repo.get(review_id)
+        is_followup = review_row is not None and review_row.review_type == "followup"
+        if is_followup:
+            response_id = event.metadata.get("response_remote_comment_id")
+            response_body = event.metadata.get("response_body")
+            if isinstance(response_id, str) and response_id.strip():
+                body = response_body.strip() if isinstance(response_body, str) else None
+                await repo.update_followup_response(
+                    review_id,
+                    response_remote_comment_id=response_id.strip(),
+                    response_body=body or None,
+                )
+            await repo.update_status(review_id, status="completed", set_completed=True)
+            await persist_token_usage_from_callback(conn, review=row, event=event)
+            logger.info("Follow-up review %s completed via callback", event.review_id)
+            return
+
         await repo.update_request_metadata(
             review_id,
             pr_title=request.pr_title,

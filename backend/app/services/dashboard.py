@@ -107,6 +107,15 @@ def _to_review_response(row: ReviewRow) -> ReviewResponse:
         summary_comment_posted=row.summary_comment_posted,
         inline_comments_posted=row.inline_comments_posted,
         inline_comments_skipped=row.inline_comments_skipped,
+        review_type=row.review_type,  # type: ignore[arg-type]
+        parent_review_id=row.parent_review_id,
+        comment_kind=row.comment_kind,  # type: ignore[arg-type]
+        thread_root_remote_comment_id=row.thread_root_remote_comment_id,
+        trigger_remote_comment_id=row.trigger_remote_comment_id,
+        trigger_body=row.trigger_body,
+        trigger_actor_login=row.trigger_actor_login,
+        response_remote_comment_id=row.response_remote_comment_id,
+        response_body=row.response_body,
     )
 
 

@@ -167,7 +167,11 @@ class _ReviewCallbackClient:
         result: ReviewCallbackResult | None = None,
         error: ReviewCallbackError | None = None,
         token_usage: ReviewCallbackTokenUsage | None = None,
+        extra_metadata: dict | None = None,
     ) -> ReviewCallbackEvent:
+        metadata = dict(self._metadata)
+        if extra_metadata:
+            metadata.update(extra_metadata)
         return ReviewCallbackEvent(
             event=event,
             review_id=context.review_id,
@@ -177,7 +181,7 @@ class _ReviewCallbackClient:
             result=result,
             error=error,
             token_usage=token_usage,
-            metadata=dict(self._metadata),
+            metadata=metadata,
         )
 
     async def post_event(self, payload: ReviewCallbackEvent) -> None:
@@ -245,9 +249,20 @@ class ReviewReporter:
         publish_result: ReviewPublishResult | None = None,
         error: Exception | None = None,
         token_usage: ReviewCallbackTokenUsage | None = None,
+        followup_response_remote_comment_id: str | None = None,
+        followup_response_body: str | None = None,
     ) -> None:
         result = None
         callback_error = None
+        extra_metadata = None
+        if followup_response_remote_comment_id or followup_response_body:
+            extra_metadata = {}
+            if followup_response_remote_comment_id:
+                extra_metadata["response_remote_comment_id"] = (
+                    followup_response_remote_comment_id
+                )
+            if followup_response_body:
+                extra_metadata["response_body"] = followup_response_body
         if findings is not None:
             stats = publish_result or ReviewPublishResult(findings=tuple(findings))
             result = ReviewCallbackResult(
@@ -270,6 +285,7 @@ class ReviewReporter:
             result=result,
             error=callback_error,
             token_usage=token_usage,
+            extra_metadata=extra_metadata,
         )
         await self._client(context).post_event(payload)
 

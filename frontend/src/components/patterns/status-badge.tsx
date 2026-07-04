@@ -118,3 +118,21 @@ export function EnabledBadge({
     </Badge>
   )
 }
+
+export function ReviewTypeBadge({
+  reviewType,
+  className,
+}: {
+  reviewType: string | undefined
+  className?: string
+}) {
+  const isFollowup = reviewType === "followup"
+  return (
+    <Badge
+      variant={isFollowup ? "info" : "outline"}
+      className={cn("h-5 px-1.5 text-[10px]", className)}
+    >
+      {isFollowup ? "Follow-up" : "Full review"}
+    </Badge>
+  )
+}

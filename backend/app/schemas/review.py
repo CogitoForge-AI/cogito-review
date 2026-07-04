@@ -45,6 +45,15 @@ class ReviewResponse(BaseModel):
     inline_comments_posted: int = 0
     inline_comments_skipped: int = 0
     findings: list[ReviewFindingResponse] = Field(default_factory=list)
+    review_type: Literal["full_review", "followup"] = "full_review"
+    parent_review_id: UUID | None = None
+    comment_kind: Literal["inline", "summary"] | None = None
+    thread_root_remote_comment_id: str | None = None
+    trigger_remote_comment_id: str | None = None
+    trigger_body: str | None = None
+    trigger_actor_login: str | None = None
+    response_remote_comment_id: str | None = None
+    response_body: str | None = None
 
 
 class ReviewListResponse(PaginatedResponse[ReviewResponse]):

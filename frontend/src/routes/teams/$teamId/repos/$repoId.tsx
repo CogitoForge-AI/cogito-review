@@ -1,18 +1,16 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import {
   flexRender,
   getCoreRowModel,
   useReactTable,
-  type ColumnDef,
 } from "@tanstack/react-table"
 import { useMemo, useState } from "react"
 
-import type { Review } from "@/api/types"
 import { AppShell } from "@/components/layout/AppShell"
 import { BackLink } from "@/components/patterns/back-link"
 import { DataPanel } from "@/components/patterns/data-panel"
 import { EmptyState } from "@/components/patterns/empty-state"
-import { StatusBadge } from "@/components/patterns/status-badge"
+import { repoReviewColumns } from "@/components/reviews/review-table-columns"
 import { RepoIntegrationDialog } from "@/components/settings/RepoIntegrationDialog"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -26,17 +24,10 @@ import {
 } from "@/components/ui/table"
 import { useTeamRepo } from "@/hooks/use-settings"
 import { useReviews } from "@/hooks/use-reviews"
-import { cn } from "@/lib/utils"
 
 export const Route = createFileRoute("/teams/$teamId/repos/$repoId")({
   component: RepositoryDetailPage,
 })
-
-function lastRunAt(review: Review): string {
-  const ts = review.completed_at ?? review.started_at
-  if (!ts) return "—"
-  return new Date(ts).toLocaleString()
-}
 
 function RepositoryDetailPage() {
   const { teamId, repoId } = Route.useParams()
@@ -50,75 +41,7 @@ function RepositoryDetailPage() {
     repo?.repo_full_name ? { repo: [repo.repo_full_name] } : undefined,
   )
 
-  const reviewColumns = useMemo<ColumnDef<Review>[]>(
-    () => [
-      {
-        accessorKey: "pr_number",
-        header: "PR #",
-        cell: ({ row }) => (
-          <Link
-            to="/reviews/$reviewId"
-            params={{ reviewId: row.original.id }}
-            className="font-medium hover:underline"
-          >
-            #{row.original.pr_number}
-          </Link>
-        ),
-      },
-      {
-        accessorKey: "pr_title",
-        header: "PR name",
-        cell: ({ row }) => {
-          const title = row.original.pr_title.trim()
-          if (!title) {
-            return <span className="text-muted-foreground">—</span>
-          }
-          return (
-            <Link
-              to="/reviews/$reviewId"
-              params={{ reviewId: row.original.id }}
-              className="hover:underline"
-              title={title}
-            >
-              <span className="line-clamp-1">{title}</span>
-            </Link>
-          )
-        },
-      },
-      {
-        accessorKey: "status",
-        header: "Status",
-        cell: ({ row }) => <StatusBadge status={row.original.status} />,
-      },
-      {
-        accessorKey: "findings_count",
-        header: "Findings",
-        cell: ({ row }) => {
-          const count = row.original.findings_count
-          return (
-            <span
-              className={cn(
-                "tabular-nums",
-                count === 0 && "text-muted-foreground",
-              )}
-            >
-              {count}
-            </span>
-          )
-        },
-      },
-      {
-        id: "last_run",
-        header: "Last run",
-        cell: ({ row }) => (
-          <span className="text-muted-foreground whitespace-nowrap text-xs">
-            {lastRunAt(row.original)}
-          </span>
-        ),
-      },
-    ],
-    [],
-  )
+  const reviewColumns = useMemo(() => repoReviewColumns(), [])
 
   const reviewTable = useReactTable({
     data: reviews.data?.items ?? [],

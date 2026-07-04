@@ -1,4 +1,4 @@
-.PHONY: help dev prod prod-down migrate migrate-down openapi lint test test-unit build-agent render-opencode-config pre-commit-install pre-commit
+.PHONY: help dev prod prod-down migrate migrate-down openapi lint test build-agent render-opencode-config install pre-commit-install
 
 ifneq (,$(wildcard .env))
 include .env
@@ -21,11 +21,10 @@ help:
 		"  build-agent           Build the local agent image" \
 		"  render-opencode-config Render backend OpenCode config on the host" \
 		"  openapi               Export OpenAPI and regenerate frontend types" \
-		"  lint                  Run Ruff, ESLint, and TypeScript checks" \
-		"  test-unit             Run unit test suites" \
-		"  test                  Run unit and integration tests" \
-		"  pre-commit-install    Install local pre-commit hooks" \
-		"  pre-commit            Run pre-commit on all files"
+		"  lint                  Auto-fix lint, format Python, and typecheck frontend" \
+		"  test                  Run unit tests (shared, backend, agent, frontend)" \
+		"  install               Sync deps and install git pre-commit hooks" \
+		"  pre-commit-install    Alias for install"
 
 # --- Stack lifecycle (Docker Compose only; local / contributor workflows) ---
 
@@ -65,19 +64,18 @@ openapi:
 	cd frontend && yarn openapi:generate
 
 lint:
-	cd shared && uv run ruff check .
-	cd backend && uv run ruff check .
-	cd agent && uv run ruff check .
-	cd frontend && yarn lint && yarn typecheck
+	cd shared && uv run ruff check --fix . && uv run ruff format .
+	cd backend && uv run ruff check --fix . && uv run ruff format .
+	cd agent && uv run ruff check --fix . && uv run ruff format .
+	cd frontend && yarn eslint --fix . && yarn typecheck
 
 test:
-	cd backend && uv run pytest
-	cd backend && uv run pytest -m integration
-
-test-unit:
 	cd shared && uv run pytest
 	cd backend && uv run pytest -m "not integration"
 	cd agent && uv run pytest
+	cd frontend && yarn test
+
+install: pre-commit-install
 
 pre-commit-install:
 	uv sync --locked --group dev
@@ -86,6 +84,3 @@ pre-commit-install:
 	cd agent && uv sync --locked --all-groups
 	cd frontend && corepack enable yarn && yarn install --frozen-lockfile
 	uv run pre-commit install
-
-pre-commit:
-	uv run pre-commit run --all-files

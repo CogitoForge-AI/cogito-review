@@ -17,6 +17,8 @@ export interface ReviewFinding {
   created_at: string
 }
 
+export type ReviewType = "full_review" | "followup"
+
 export interface Review {
   id: string
   provider: string
@@ -42,6 +44,15 @@ export interface Review {
   inline_comments_posted: number
   inline_comments_skipped: number
   findings: ReviewFinding[]
+  review_type: ReviewType
+  parent_review_id: string | null
+  comment_kind: "inline" | "summary" | null
+  thread_root_remote_comment_id: string | null
+  trigger_remote_comment_id: string | null
+  trigger_body: string | null
+  trigger_actor_login: string | null
+  response_remote_comment_id: string | null
+  response_body: string | null
 }
 
 export interface ReviewList {

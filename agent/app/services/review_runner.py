@@ -8,6 +8,7 @@ from coreview_shared.schemas.review_callback import (
 )
 
 from app.config import clear_agent_settings_cache, get_agent_settings
+from app.services.comment_followup_runner import execute_followup_logic
 from app.services.review_context import build_review_context, cleanup_review_context
 from app.services.review_reporter import ReviewReporter
 
@@ -42,6 +43,9 @@ async def execute_review_logic(review_id: str) -> None:
     infra = get_agent_settings()
     if not infra.review_id.strip():
         infra = infra.model_copy(update={"review_id": review_id})
+    if infra.review_type == "followup":
+        await execute_followup_logic(review_id)
+        return
     context = None
     review_agent = None
     reporter = ReviewReporter()

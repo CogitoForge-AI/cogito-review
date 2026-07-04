@@ -80,3 +80,29 @@ export function formatLineRange(
   }
   return String(lineStart)
 }
+
+export function isFollowupReview(review: { review_type?: string | null }): boolean {
+  return review.review_type === "followup"
+}
+
+export function formatReviewType(reviewType: string | undefined): string {
+  if (reviewType === "followup") return "Follow-up"
+  return "Full review"
+}
+
+export function githubPullDiscussionUrl(
+  prUrl: string | null | undefined,
+  commentId: string | null | undefined,
+): string | null {
+  const base = prUrl?.trim()
+  const id = commentId?.trim()
+  if (!base || !id) return null
+  return `${base.split("#")[0]}#discussion_r${id}`
+}
+
+const FOLLOWUP_REPLY_FOOTER_PATTERN =
+  /\n*---\n*\n\*Reply from \[Cogito Review\][\s\S]*$/i
+
+export function stripFollowupReplyFooter(body: string): string {
+  return body.replace(FOLLOWUP_REPLY_FOOTER_PATTERN, "").trim()
+}

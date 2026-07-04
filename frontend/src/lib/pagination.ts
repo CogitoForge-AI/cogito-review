@@ -52,6 +52,7 @@ export const DEFAULT_REVIEWS_SEARCH = {
   page: 1,
   q: "",
   status: "all",
+  review_type: "all",
   repo: [] as string[],
 } as const
 

@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router"
 
 import type { DashboardReviewsSection } from "@/api/dashboard-types"
 import { DataPanel } from "@/components/patterns/data-panel"
-import { StatusBadge } from "@/components/patterns/status-badge"
+import { ReviewTypeBadge, StatusBadge } from "@/components/patterns/status-badge"
+import { isFollowupReview } from "@/lib/review-utils"
 import {
   Card,
   CardContent,
@@ -156,6 +157,7 @@ export function DashboardReviewActivity({
                   <TableHeader>
                     <TableRow>
                       <TableHead>Pull request</TableHead>
+                      <TableHead>Type</TableHead>
                       <TableHead>Repository</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Updated</TableHead>
@@ -173,12 +175,25 @@ export function DashboardReviewActivity({
                             <span className="font-medium">
                               #{review.pr_number}
                             </span>
-                            {review.pr_title ? (
+                            {isFollowupReview(review) ? (
+                              review.trigger_body?.trim() ? (
+                                <span className="text-muted-foreground ml-1.5 italic">
+                                  "{review.trigger_body.trim()}"
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground ml-1.5">
+                                  follow-up
+                                </span>
+                              )
+                            ) : review.pr_title ? (
                               <span className="text-muted-foreground ml-1.5">
                                 {review.pr_title}
                               </span>
                             ) : null}
                           </Link>
+                        </TableCell>
+                        <TableCell>
+                          <ReviewTypeBadge reviewType={review.review_type} />
                         </TableCell>
                         <TableCell className="text-muted-foreground">
                           {review.repo_full_name}
