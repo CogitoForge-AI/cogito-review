@@ -6,6 +6,9 @@ from uuid import uuid4
 import pytest
 
 from app.repositories.git_provider_connections import GitProviderConnectionRow
+from app.services.git_connection_providers.ado_oauth import (
+    AdoOAuthGitConnectionProvider,
+)
 from app.services.git_connection_providers.bitbucket_oauth import (
     BitbucketOAuthGitConnectionProvider,
 )
@@ -15,7 +18,6 @@ from app.services.git_connection_providers.github_app import (
 from app.services.git_connection_providers.gitlab_oauth import (
     GitLabOAuthGitConnectionProvider,
 )
-from app.services.git_connection_providers.pat import PatGitConnectionProvider
 from app.services.git_connection_providers.registry import get_git_connection_provider
 
 
@@ -49,9 +51,11 @@ def test_registry_routes_gitlab_oauth() -> None:
     assert isinstance(provider, GitLabOAuthGitConnectionProvider)
 
 
-def test_registry_routes_gitlab_pat() -> None:
-    provider = get_git_connection_provider(_row(git_provider="gitlab", auth_type="pat"))
-    assert isinstance(provider, PatGitConnectionProvider)
+def test_registry_routes_ado_oauth() -> None:
+    provider = get_git_connection_provider(
+        _row(git_provider="azure-devops", auth_type="oauth")
+    )
+    assert isinstance(provider, AdoOAuthGitConnectionProvider)
 
 
 def test_registry_routes_bitbucket_oauth() -> None:
@@ -61,22 +65,13 @@ def test_registry_routes_bitbucket_oauth() -> None:
     assert isinstance(provider, BitbucketOAuthGitConnectionProvider)
 
 
-def test_registry_routes_bitbucket_pat() -> None:
-    provider = get_git_connection_provider(
-        _row(git_provider="bitbucket", auth_type="pat")
-    )
-    assert isinstance(provider, PatGitConnectionProvider)
-
-
-def test_registry_routes_bitbucket_dc_pat() -> None:
-    provider = get_git_connection_provider(
-        _row(git_provider="bitbucket-dc", auth_type="pat")
-    )
-    assert isinstance(provider, PatGitConnectionProvider)
-
-
 def test_registry_rejects_unknown_pair() -> None:
     with pytest.raises(ValueError, match="Unsupported git connection"):
         get_git_connection_provider(
             _row(git_provider="bitbucket-dc", auth_type="oauth")
         )
+
+
+def test_registry_rejects_pat_connections() -> None:
+    with pytest.raises(ValueError, match="Unsupported git connection"):
+        get_git_connection_provider(_row(git_provider="gitlab", auth_type="pat"))

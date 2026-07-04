@@ -55,7 +55,7 @@ async def test_gitlab_oauth_authorize_url_validates_instance(
     admin_client_with_db: AsyncClient,
 ) -> None:
     with patch(
-        "app.services.git_connections.validate_gitlab_instance",
+        "app.services.git_connection_flows.gitlab_oauth_flow.validate_gitlab_instance",
         AsyncMock(side_effect=ValueError("GitLab instance is not reachable")),
     ):
         response = await admin_client_with_db.post(
@@ -78,11 +78,11 @@ async def test_gitlab_oauth_authorize_url_returns_redirect_url(
     suffix = uuid.uuid4().hex[:8]
     with (
         patch(
-            "app.services.git_connections.validate_gitlab_instance",
+            "app.services.git_connection_flows.gitlab_oauth_flow.validate_gitlab_instance",
             AsyncMock(return_value=None),
         ),
         patch(
-            "app.services.git_connections.store_pending_gitlab_oauth",
+            "app.services.git_connection_flows.gitlab_oauth_flow.store_pending_gitlab_oauth",
             AsyncMock(return_value=None),
         ),
     ):
@@ -106,7 +106,7 @@ async def test_gitlab_oauth_callback_redirects_to_frontend(
     team_id = DEFAULT_TEAM_ID
     with (
         patch(
-            "app.api.v1.gitlab_oauth.verify_gitlab_oauth_state",
+            "app.api.v1.gitlab_oauth.verify_oauth_state",
             return_value=(team_id, uuid.uuid4(), "pending-key"),
         ),
         patch(

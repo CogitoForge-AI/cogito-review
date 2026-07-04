@@ -20,7 +20,18 @@ Each Git provider implementation is responsible for:
 - publishing inline comments
 - cleaning up the review workspace
 
-Most provider implementations live in `shared/coreview_shared/providers/git/`.
+Most provider implementations live in `shared/coreview_shared/git/`.
+
+## Capability matrix
+
+Provider connection and repository integration methods are defined in
+`shared/coreview_shared/git/capabilities.py` and exposed through
+`GET /api/v1/git-providers/capabilities`.
+
+- **Git Connection** (`git_provider_connections.auth_type`): `app` or `oauth` only.
+- **Repository integration** (`repo_integrations.credential_method`): `connection` (uses a team Git connection) or `pat` (token stored on the repo row).
+
+PAT is a repository integration method, not a Git connection type.
 
 ## Supported providers
 
@@ -36,23 +47,24 @@ Provider selection happens through `repo_integrations.git_provider`.
 
 ## Git Connection layer
 
-Team-scoped Git API credentials are stored in `git_provider_connections`, not on individual repository integrations.
+Team-scoped Git API credentials are stored in `git_provider_connections`.
 
-- Each team connects a Git provider once per instance (SaaS or self-hosted URL).
-- Repository integrations reference the connection through `repo_integrations.connection_id`.
-- Runtime credential resolution (`resolve_git_credentials`) reads tokens exclusively from the linked connection.
+- Connection auth types: `app` (GitHub App today) or `oauth` (GitLab, Azure DevOps, Bitbucket Cloud).
+- Repository integrations either reference a connection (`credential_method=connection`, `connection_id` set) or store a PAT on the repo (`credential_method=pat`, `encrypted_token` on `repo_integrations`).
+- Runtime credential resolution (`resolve_git_credentials`) reads from the linked connection or the repo PAT token.
 - Webhook secrets remain on `repo_integrations` because they are per-repository webhook endpoints.
 
-Team admins manage connections through **Team → Git Connections** (`git_connection.manage` RBAC action). Members with `repo.create` can list repositories from an active connection when adding a repo integration.
+Team admins manage connections through **Team → Git Connections** (`git_connection.manage` RBAC action). Members with `repo.create` can list repositories from an active connection when adding a repo integration with `credential_method=connection`.
 
-Migration `023_git_provider_connections.sql` backfills connections from legacy per-repo tokens and removes token columns from `repo_integrations`.
+Migration `027_pat_on_repo.sql` moves PAT tokens from `git_provider_connections` onto `repo_integrations` and restricts connection `auth_type` to `app` and `oauth`.
 
 ## Provider assembly
 
 Provider construction is centralized in:
 
-- `backend/app/providers/factory.py`
-- `agent/app/providers/factory.py`
+- `shared/coreview_shared/git/factory.py`
+- `backend/app/providers/factory.py` (adds runtime provider)
+- `agent/app/providers/factory.py` (agent env bootstrap)
 
 The system builds a provider bundle from the resolved review runtime configuration.
 
@@ -128,7 +140,7 @@ This allows webhook routes to reuse a common review-enqueue flow after provider 
 GitHub.com uses a **two-layer** model aligned with the product UI:
 
 1. **Team Git connection** — GitHub App only (`auth_type=app`).
-2. **Repository integration** — GitHub App (pick repos from the installation) or personal access token (`auth_type=pat` connection created inline when adding the repo).
+2. **Repository integration** — GitHub App (pick repos from the installation) or personal access token (`credential_method=pat` connection created inline when adding the repo).
 
 **GitHub App (`auth_type=app`)** — recommended for organizations:
 
@@ -138,10 +150,10 @@ GitHub.com uses a **two-layer** model aligned with the product UI:
 4. Webhooks: `/api/v1/webhooks/github/app` (App webhook secret; no per-repo secret).
 5. Subscribe to `pull_request`, `pull_request_review_comment`, `installation`, `installation_repositories`.
 
-**Personal access token (`auth_type=pat`)** — repository setup only (not a separate Git Connections flow):
+**Personal access token (`credential_method=pat`)** — repository setup only:
 
 1. Team admin adds a repository under **Settings → Repositories → GitHub → Personal access token**.
-2. Cogito Review creates or reuses a team PAT connection and validates access to the named repository.
+2. Cogito Review stores the PAT on `repo_integrations.encrypted_token` and validates access to the named repository.
 3. Webhooks: `/api/v1/webhooks/github/{integration_id}` with per-integration webhook secret on each GitHub repository.
 4. Enable `pull_request` and `pull_request_review_comment` on the repository webhook.
 
@@ -155,7 +167,7 @@ GitHub.com uses a **two-layer** model aligned with the product UI:
 GitLab uses the same **two-layer** model as GitHub:
 
 1. **Team Git connection** — OAuth only (`auth_type=oauth`). Cloud (`instance_url=""`) and self-hosted instances (including `http://` internal URLs) share the same flow.
-2. **Repository integration** — GitLab OAuth (pick connection + project; webhooks auto-provisioned) or personal access token (inline PAT connection + manual webhook signing token).
+2. **Repository integration** — GitLab OAuth (pick connection + project; webhooks auto-provisioned) or personal access token (inline PAT on the repo + manual webhook signing token).
 
 See `website/content/deployment/gitlab-integration.md` for operator and team-admin steps.
 
@@ -178,10 +190,10 @@ Note: Cogito Review uses the confidential authorization-code flow. The GitLab ap
 3. Cogito Review auto-creates a project webhook at `/api/v1/webhooks/gitlab/{integration_id}` with merge request and note events.
 4. Requires Maintainer or Owner on the GitLab project. GitLab.com requires `COGITO_REVIEW_PUBLIC_API_URL` to be an HTTPS URL GitLab can reach.
 
-**Personal access token (`auth_type=pat`)** — repository setup only:
+**Personal access token (`credential_method=pat`)** — repository setup only:
 
 1. Team admin → **Settings → Repositories → GitLab → Personal access token**.
-2. Enter repository path, PAT, and webhook signing token; Cogito Review creates or reuses a PAT connection for that instance.
+2. Enter repository path, PAT, and webhook signing token; Cogito Review creates or reuses a PAT on the repo for that instance.
 3. Webhooks: `/api/v1/webhooks/gitlab/{integration_id}` — configure manually on the GitLab project with the signing token from the dialog.
 
 - supports both token-style and signed webhook verification
@@ -193,7 +205,7 @@ Note: Cogito Review uses the confidential authorization-code flow. The GitLab ap
 Azure DevOps uses the same **two-layer** model as GitLab:
 
 1. **Team Git connection** — Microsoft Entra ID OAuth only (`auth_type=oauth`). `instance_url` stores the Azure DevOps organization name (e.g. `contoso`).
-2. **Repository integration** — OAuth (pick connection + repo; Service Hooks auto-provisioned) or personal access token (inline PAT connection + manual Service Hook Basic auth).
+2. **Repository integration** — OAuth (pick connection + repo; Service Hooks auto-provisioned) or personal access token (inline PAT on the repo + manual Service Hook Basic auth).
 
 See `website/content/deployment/azure-devops-integration.md` for operator and team-admin steps.
 
@@ -214,10 +226,10 @@ Note: Cogito Review uses Microsoft Entra ID OAuth, not the deprecated Azure DevO
 3. Cogito Review auto-creates Service Hook subscriptions at `/api/v1/webhooks/azure-devops/{integration_id}` for pull request created, updated, and commented events.
 4. Requires permission to create Service Hooks on the Azure DevOps project.
 
-**Personal access token (`auth_type=pat`)** — repository setup only:
+**Personal access token (`credential_method=pat`)** — repository setup only:
 
 1. Team admin → **Settings → Repositories → Azure DevOps → Personal access token**.
-2. Enter organization, `org/project/repo`, PAT, and Service Hook Basic auth username/password; Cogito Review creates or reuses a PAT connection for that organization.
+2. Enter organization, `org/project/repo`, PAT, and Service Hook Basic auth username/password; Cogito Review creates or reuses a PAT on the repo for that organization.
 3. Webhooks: `/api/v1/webhooks/azure-devops/{integration_id}` — configure Service Hooks manually on the Azure DevOps project.
 
 - webhook authentication: Basic auth pair (`username:password` secret format)
@@ -230,7 +242,7 @@ Note: Cogito Review uses Microsoft Entra ID OAuth, not the deprecated Azure DevO
 Bitbucket Cloud uses the same **two-layer** model as GitLab and Azure DevOps:
 
 1. **Team Git connection** — OAuth only (`auth_type=oauth`). `instance_url` stores the **workspace slug** (for example `magiskboy98`), not a full Bitbucket URL.
-2. **Repository integration** — OAuth (pick connection + repository; webhooks auto-provisioned) or App Password (inline PAT connection + manual webhook secret).
+2. **Repository integration** — OAuth (pick connection + repository; webhooks auto-provisioned) or App Password (inline PAT on the repo + manual webhook secret).
 
 See `website/content/deployment/bitbucket-integration.md` for operator and team-admin steps.
 
@@ -251,10 +263,10 @@ See `website/content/deployment/bitbucket-integration.md` for operator and team-
 3. Cogito Review auto-creates a repository webhook at `/api/v1/webhooks/bitbucket/{integration_id}` with events `pullrequest:created`, `pullrequest:updated`, `pullrequest:comment_created`.
 4. Requires `COGITO_REVIEW_PUBLIC_API_URL` to be an HTTPS URL Bitbucket can reach (use a tunnel for local dev).
 
-**App Password (`auth_type=pat`)** — repository setup only:
+**App Password (`credential_method=pat`)** — repository setup only:
 
 1. Team admin → **Settings → Repositories → Bitbucket → App Password**.
-2. Enter `workspace/repo`, App Password, and webhook HMAC secret; Cogito Review creates or reuses a PAT connection for that workspace.
+2. Enter `workspace/repo`, App Password, and webhook HMAC secret; Cogito Review creates or reuses a PAT on the repo for that workspace.
 3. Webhooks: `/api/v1/webhooks/bitbucket/{integration_id}` — configure manually on the Bitbucket repository.
 
 - webhook signature: HMAC (`X-Hub-Signature`)

@@ -12,7 +12,7 @@ from app.schemas.git_connection import (
     AdoOAuthRedirectUriResponse,
     AdoWebhookProvisionStatusResponse,
 )
-from app.services.ado_oauth_state import verify_ado_oauth_state
+from app.services.git_connection_flows.oauth_state import verify_oauth_state
 from app.services.git_connection_providers.ado_oauth import ado_oauth_redirect_uri
 from app.services.git_connections import complete_ado_oauth_connection
 from app.services.git_credential_validation import GitCredentialValidationError
@@ -52,7 +52,7 @@ async def ado_oauth_callback(
             status_code=status.HTTP_302_FOUND,
         )
     try:
-        team_id, _, _ = verify_ado_oauth_state(state)
+        team_id, _, _ = verify_oauth_state(state, provider_label="Azure DevOps")
         await complete_ado_oauth_connection(conn, code=code, state=state)
     except AdoOAuthError as exc:
         team_path = f"/teams/{team_id}" if team_id is not None else ""

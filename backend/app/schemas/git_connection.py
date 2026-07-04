@@ -30,10 +30,8 @@ class GitConnectionListResponse(PaginatedResponse[GitConnectionResponse]):
 class GitConnectionCreate(BaseModel):
     git_provider: str = Field(min_length=1, max_length=32)
     instance_url: str = Field(default="", max_length=512)
-    auth_type: str = Field(default="pat", min_length=1, max_length=32)
-    token: str = Field(default="", max_length=512)
+    auth_type: str = Field(min_length=1, max_length=32)
     external_account_id: str = Field(default="", max_length=256)
-    repo_full_name: str = Field(default="", max_length=512)
 
 
 class GitConnectionRevokeResponse(BaseModel):
@@ -118,3 +116,16 @@ class BitbucketOAuthRedirectUriResponse(BaseModel):
 class BitbucketWebhookProvisionStatusResponse(BaseModel):
     auto_provision_available: bool
     public_api_base_url: str = ""
+
+
+class GitProviderCapabilitiesResponse(BaseModel):
+    git_provider: str
+    connection_methods: list[str]
+    repo_methods: list[str]
+    instance_url_kind: str
+    pat_repo_only: bool
+    connection_method_stubs: list[str] = []
+
+
+class GitProviderCapabilitiesListResponse(BaseModel):
+    items: list[GitProviderCapabilitiesResponse]

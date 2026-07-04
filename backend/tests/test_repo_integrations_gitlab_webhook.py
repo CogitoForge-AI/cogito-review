@@ -2,11 +2,16 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
+from coreview_shared.git.models import GitConfigValidationResult
 
 from app.schemas.repo_integration import RepoIntegrationCreate
 from app.services.gitlab_webhook_provisioning import GitLabWebhookProvisionError
 from app.services.repo_integrations import create_repo_integration
-from tests.helpers.git_connections import DEFAULT_CONNECTION_ID, make_connection_row
+from tests.helpers.git_connections import (
+    DEFAULT_CONNECTION_ID,
+    make_connection_row,
+    make_repo_integration_row,
+)
 
 
 @pytest.mark.asyncio
@@ -27,8 +32,6 @@ async def test_create_repo_integration_auto_provisions_gitlab_oauth_webhook() ->
     )
     integration_id = uuid4()
 
-    from tests.helpers.git_connections import make_repo_integration_row
-
     conn = AsyncMock()
     with (
         patch(
@@ -39,29 +42,32 @@ async def test_create_repo_integration_auto_provisions_gitlab_oauth_webhook() ->
             AsyncMock(return_value=None),
         ),
         patch(
-            "app.services.repo_integrations._validate_connection_for_repo",
-            AsyncMock(return_value=None),
-        ),
+            "app.services.repo_integrations.get_git_connection_provider"
+        ) as get_provider,
         patch(
             "app.services.repo_integrations.get_active_connection_for_team",
             AsyncMock(return_value=created_row),
         ),
         patch(
-            "app.services.repo_integrations.gitlab_oauth_webhook_auto_provision_enabled",
+            "app.services.git_webhook_strategy.gitlab_oauth_webhook_auto_provision_enabled",
             return_value=True,
         ),
         patch(
             "app.services.repo_integrations.RepoIntegrationRepository",
         ) as repo_repo_cls,
         patch(
-            "app.services.repo_integrations.provision_gitlab_project_webhook",
-            AsyncMock(return_value="whsec_generated"),
+            "app.services.repo_integrations.apply_webhook_auto_provision",
+            AsyncMock(return_value={"gitlab_webhook_secret": "whsec_generated"}),
         ) as provision_mock,
         patch(
             "app.services.repo_integrations.to_repo_integration_response",
             AsyncMock(return_value=object()),
         ),
     ):
+        provider = get_provider.return_value
+        provider.validate_connection = AsyncMock(
+            return_value=GitConfigValidationResult(ok=True, message="ok")
+        )
         team_repo_cls.return_value.get = AsyncMock(return_value=object())
         repo_repo = repo_repo_cls.return_value
         empty_row = make_repo_integration_row(
@@ -101,8 +107,6 @@ async def test_create_repo_integration_rolls_back_when_gitlab_webhook_fails() ->
     )
     integration_id = uuid4()
 
-    from tests.helpers.git_connections import make_repo_integration_row
-
     conn = AsyncMock()
     with (
         patch(
@@ -113,22 +117,21 @@ async def test_create_repo_integration_rolls_back_when_gitlab_webhook_fails() ->
             AsyncMock(return_value=None),
         ),
         patch(
-            "app.services.repo_integrations._validate_connection_for_repo",
-            AsyncMock(return_value=None),
-        ),
+            "app.services.repo_integrations.get_git_connection_provider"
+        ) as get_provider,
         patch(
             "app.services.repo_integrations.get_active_connection_for_team",
             AsyncMock(return_value=connection),
         ),
         patch(
-            "app.services.repo_integrations.gitlab_oauth_webhook_auto_provision_enabled",
+            "app.services.git_webhook_strategy.gitlab_oauth_webhook_auto_provision_enabled",
             return_value=True,
         ),
         patch(
             "app.services.repo_integrations.RepoIntegrationRepository",
         ) as repo_repo_cls,
         patch(
-            "app.services.repo_integrations.provision_gitlab_project_webhook",
+            "app.services.repo_integrations.apply_webhook_auto_provision",
             AsyncMock(
                 side_effect=GitLabWebhookProvisionError(
                     "Insufficient permissions",
@@ -141,6 +144,10 @@ async def test_create_repo_integration_rolls_back_when_gitlab_webhook_fails() ->
             AsyncMock(return_value=None),
         ) as delete_mock,
     ):
+        provider = get_provider.return_value
+        provider.validate_connection = AsyncMock(
+            return_value=GitConfigValidationResult(ok=True, message="ok")
+        )
         team_repo_cls.return_value.get = AsyncMock(return_value=object())
         repo_repo = repo_repo_cls.return_value
         repo_repo.create = AsyncMock(

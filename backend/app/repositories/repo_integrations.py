@@ -5,6 +5,8 @@ from uuid import UUID
 
 import asyncpg
 
+from app.services.secrets import decrypt_secrets_dict, encrypt_secrets_dict
+
 _ADO_COLUMNS = """
     ado_organization, ado_project,
     ado_webhook_username, ado_webhook_password,
@@ -22,7 +24,8 @@ _BITBUCKET_COLUMNS = """
 """
 
 _SELECT_COLUMNS = f"""
-    id, team_id, connection_id, external_repo_id, name, git_provider, repo_full_name,
+    id, team_id, connection_id, credential_method, encrypted_token,
+    external_repo_id, name, git_provider, repo_full_name,
     llm_provider_id, github_webhook_secret, system_prompt, enabled,
     {_ADO_COLUMNS},
     {_GITLAB_COLUMNS},
@@ -35,7 +38,9 @@ _SELECT_COLUMNS = f"""
 class RepoIntegrationRow:
     id: UUID
     team_id: UUID
-    connection_id: UUID
+    connection_id: UUID | None
+    credential_method: str
+    encrypted_token: dict[str, str]
     external_repo_id: str
     name: str
     git_provider: str
@@ -63,6 +68,9 @@ class RepoIntegrationRow:
         if not configured:
             return True
         return configured == repo_full_name.strip()
+
+    def decrypted_token(self) -> str:
+        return decrypt_secrets_dict(self.encrypted_token).get("token", "")
 
 
 class RepoIntegrationRepository:
@@ -154,11 +162,13 @@ class RepoIntegrationRepository:
             return []
         rows = await self._conn.fetch(
             """
-            SELECT ri.id, ri.team_id, ri.connection_id, ri.external_repo_id, ri.name,
+            SELECT ri.id, ri.team_id, ri.connection_id, ri.credential_method,
+                   ri.encrypted_token, ri.external_repo_id, ri.name,
                    ri.git_provider, ri.repo_full_name, ri.llm_provider_id,
                    ri.github_webhook_secret, ri.system_prompt, ri.enabled,
                    ri.ado_organization, ri.ado_project,
                    ri.ado_webhook_username, ri.ado_webhook_password,
+                   ri.ado_service_hook_ids,
                    ri.gitlab_base_url, ri.gitlab_webhook_secret,
                    ri.bitbucket_webhook_secret, ri.bitbucket_dc_base_url,
                    ri.bitbucket_dc_webhook_username, ri.bitbucket_dc_webhook_password,
@@ -219,11 +229,13 @@ class RepoIntegrationRepository:
             idx += 1
         args.extend([limit, offset])
         query = f"""
-            SELECT ri.id, ri.team_id, ri.connection_id, ri.external_repo_id, ri.name,
+            SELECT ri.id, ri.team_id, ri.connection_id, ri.credential_method,
+                   ri.encrypted_token, ri.external_repo_id, ri.name,
                    ri.git_provider, ri.repo_full_name, ri.llm_provider_id,
                    ri.github_webhook_secret, ri.system_prompt, ri.enabled,
                    ri.ado_organization, ri.ado_project,
                    ri.ado_webhook_username, ri.ado_webhook_password,
+                   ri.ado_service_hook_ids,
                    ri.gitlab_base_url, ri.gitlab_webhook_secret,
                    ri.bitbucket_webhook_secret, ri.bitbucket_dc_base_url,
                    ri.bitbucket_dc_webhook_username, ri.bitbucket_dc_webhook_password,
@@ -391,7 +403,9 @@ class RepoIntegrationRepository:
         self,
         *,
         team_id: UUID,
-        connection_id: UUID,
+        credential_method: str,
+        connection_id: UUID | None = None,
+        token: str = "",
         external_repo_id: str = "",
         name: str,
         git_provider: str,
@@ -411,10 +425,16 @@ class RepoIntegrationRepository:
         bitbucket_dc_webhook_password: str = "",
         llm_provider_id: UUID | None = None,
     ) -> RepoIntegrationRow:
+        encrypted_token = (
+            encrypt_secrets_dict({"token": token.strip()})
+            if credential_method == "pat"
+            else {}
+        )
         row = await self._conn.fetchrow(
             f"""
             INSERT INTO repo_integrations (
-                team_id, connection_id, external_repo_id, name, git_provider,
+                team_id, connection_id, credential_method, encrypted_token,
+                external_repo_id, name, git_provider,
                 repo_full_name, llm_provider_id, github_webhook_secret, system_prompt,
                 enabled, ado_organization, ado_project,
                 ado_webhook_username, ado_webhook_password,
@@ -423,13 +443,15 @@ class RepoIntegrationRepository:
                 bitbucket_dc_webhook_username, bitbucket_dc_webhook_password
             )
             VALUES (
-                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
-                $16, $17, $18, $19, $20
+                $1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                $15, $16, $17, $18, $19, $20, $21, $22
             )
             RETURNING {_SELECT_COLUMNS}
             """,
             team_id,
             connection_id,
+            credential_method,
+            json.dumps(encrypted_token),
             external_repo_id.strip(),
             name,
             git_provider,
@@ -482,6 +504,8 @@ class RepoIntegrationRepository:
         bitbucket_dc_webhook_username: str | None = None,
         bitbucket_dc_webhook_password: str | None = None,
         clear_bitbucket_dc_webhook_password: bool = False,
+        token: str | None = None,
+        clear_token: bool = False,
         llm_provider_id: UUID | None = None,
         clear_llm_provider_id: bool = False,
     ) -> RepoIntegrationRow:
@@ -501,6 +525,13 @@ class RepoIntegrationRepository:
             if ado_service_hook_ids is not None
             else None
         )
+        resolved_token_json = None
+        if clear_token:
+            resolved_token_json = json.dumps({})
+        elif token is not None:
+            resolved_token_json = json.dumps(
+                encrypt_secrets_dict({"token": token.strip()})
+            )
 
         row = await self._conn.fetchrow(
             f"""
@@ -537,6 +568,10 @@ class RepoIntegrationRepository:
                 bitbucket_dc_webhook_password = CASE
                     WHEN $24 THEN '' ELSE COALESCE($25, bitbucket_dc_webhook_password)
                 END,
+                encrypted_token = CASE
+                    WHEN $27::jsonb IS NOT NULL THEN $27::jsonb
+                    ELSE encrypted_token
+                END,
                 updated_at = now()
             WHERE id = $1
             RETURNING {_SELECT_COLUMNS}
@@ -569,6 +604,7 @@ class RepoIntegrationRepository:
             clear_bitbucket_dc_webhook_password,
             bitbucket_dc_webhook_password,
             ado_service_hook_ids_json,
+            resolved_token_json,
         )
         if row is None:
             msg = "failed to update repo integration"
@@ -597,11 +633,27 @@ def _parse_service_hook_ids(raw) -> list[str]:
     return []
 
 
+def _parse_encrypted_token(raw: object) -> dict[str, str]:
+    if isinstance(raw, dict):
+        secrets = raw
+    elif isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            parsed = {}
+        secrets = parsed if isinstance(parsed, dict) else {}
+    else:
+        secrets = {}
+    return {str(key): str(value) for key, value in secrets.items()}
+
+
 def _row_to_repo_integration(row: asyncpg.Record) -> RepoIntegrationRow:
     return RepoIntegrationRow(
         id=row["id"],
         team_id=row["team_id"],
         connection_id=row["connection_id"],
+        credential_method=row["credential_method"],
+        encrypted_token=_parse_encrypted_token(row["encrypted_token"]),
         external_repo_id=row["external_repo_id"],
         name=row["name"],
         git_provider=row["git_provider"],

@@ -32,7 +32,6 @@ import {
 } from "@/hooks/use-git-connections"
 
 const AUTH_TYPE_LABELS: Record<string, string> = {
-  pat: "PAT",
   oauth: "OAuth",
   app: "App",
 }
@@ -124,7 +123,8 @@ export function GitConnectionsPanel({
       >
         {(items) => {
           const visibleItems = items.filter(
-            (connection) => connection.git_provider !== "bitbucket-dc",
+            (connection) =>
+              connection.auth_type === "app" || connection.auth_type === "oauth",
           )
           return (
           <Table>

@@ -12,7 +12,7 @@ from app.schemas.git_connection import (
     BitbucketOAuthRedirectUriResponse,
     BitbucketWebhookProvisionStatusResponse,
 )
-from app.services.bitbucket_oauth_state import verify_bitbucket_oauth_state
+from app.services.git_connection_flows.oauth_state import verify_oauth_state
 from app.services.git_connection_providers.bitbucket_oauth import (
     bitbucket_oauth_redirect_uri,
 )
@@ -58,7 +58,7 @@ async def bitbucket_oauth_callback(
             status_code=status.HTTP_302_FOUND,
         )
     try:
-        team_id, _, _ = verify_bitbucket_oauth_state(state)
+        team_id, _, _ = verify_oauth_state(state, provider_label="Bitbucket")
         await complete_bitbucket_oauth_connection(conn, code=code, state=state)
     except BitbucketOAuthError as exc:
         team_path = f"/teams/{team_id}" if team_id is not None else ""

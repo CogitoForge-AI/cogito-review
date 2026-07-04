@@ -15,6 +15,6 @@ def test_bitbucket_webhook_events_include_analytics() -> None:
 
 def test_bitbucket_oauth_webhook_auto_provision_enabled() -> None:
     oauth_row = make_connection_row(git_provider="bitbucket", auth_type="oauth")
-    pat_row = make_connection_row(git_provider="bitbucket", auth_type="pat")
+    app_row = make_connection_row(git_provider="github", auth_type="app")
     assert bitbucket_oauth_webhook_auto_provision_enabled(oauth_row) is True
-    assert bitbucket_oauth_webhook_auto_provision_enabled(pat_row) is False
+    assert bitbucket_oauth_webhook_auto_provision_enabled(app_row) is False

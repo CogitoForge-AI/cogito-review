@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -9,7 +10,8 @@ from app.schemas.pagination import PaginatedResponse
 class RepoIntegrationResponse(BaseModel):
     id: UUID
     team_id: UUID
-    connection_id: UUID
+    connection_id: UUID | None
+    credential_method: Literal["connection", "pat"]
     external_repo_id: str
     name: str
     git_provider: str
@@ -18,7 +20,7 @@ class RepoIntegrationResponse(BaseModel):
     llm_provider_name: str | None
     system_prompt: str
     enabled: bool
-    connection_status: str
+    connection_status: str | None
     github_webhook_secret_configured: bool
     ado_organization: str
     ado_project: str
@@ -34,7 +36,8 @@ class RepoIntegrationResponse(BaseModel):
 
 
 class RepoIntegrationCreate(BaseModel):
-    connection_id: UUID
+    connection_id: UUID | None = None
+    token: str = Field(default="", max_length=512)
     external_repo_id: str = Field(default="", max_length=256)
     name: str = Field(default="", max_length=128)
     git_provider: str = Field(default="github", min_length=1, max_length=32)
@@ -74,6 +77,11 @@ class RepoIntegrationUpdate(BaseModel):
     repo_full_name: str | None = Field(
         default=None,
         description="owner/repo or org/project/repo — empty accepts all repositories",
+    )
+    token: str | None = Field(
+        default=None,
+        max_length=512,
+        description="Omit to keep; empty string clears PAT token",
     )
     github_webhook_secret: str | None = Field(
         default=None,
@@ -134,7 +142,13 @@ class GitConfigValidationResponse(BaseModel):
 class RepoIntegrationValidate(BaseModel):
     integration_id: UUID | None = Field(
         default=None,
-        description="When set, validates the stored integration connection and repo",
+        description="When set, validates the stored integration credentials and repo",
     )
     connection_id: UUID | None = None
+    git_provider: str | None = None
+    token: str = Field(default="")
     repo_full_name: str = Field(default="")
+    gitlab_base_url: str = Field(default="")
+    bitbucket_dc_base_url: str = Field(default="")
+    ado_organization: str = Field(default="")
+    ado_project: str = Field(default="")

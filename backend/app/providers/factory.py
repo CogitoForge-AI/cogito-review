@@ -1,15 +1,10 @@
 from functools import lru_cache
 
-from coreview_shared.ci.bitbucket_cloud import BitbucketCloudCIProvider
-from coreview_shared.ci.bitbucket_dc import BitbucketDataCenterCIProvider
-from coreview_shared.ci.github import GitHubCIProvider
-from coreview_shared.ci.gitlab import GitLabCIProvider
-from coreview_shared.ci.noop import NoOpCIProvider
-from coreview_shared.git.azure_devops import AzureDevOpsProvider
-from coreview_shared.git.bitbucket_cloud import BitbucketCloudProvider
-from coreview_shared.git.bitbucket_dc import BitbucketDataCenterProvider
-from coreview_shared.git.github import GitHubProvider
-from coreview_shared.git.gitlab import GitLabProvider
+from coreview_shared.git.factory import (
+    build_ci_provider,
+    build_git_ci_bundle,
+    build_git_provider,
+)
 from coreview_shared.providers import ProviderBundle
 from coreview_shared.runtime.docker.provider import DockerRuntimeProvider
 from coreview_shared.runtime.k8s.provider import K8sRuntimeProvider
@@ -23,64 +18,10 @@ from app.config import (
     get_settings,
 )
 
-_GIT_PROVIDERS: dict[str, type] = {
-    "github": GitHubProvider,
-    "azure-devops": AzureDevOpsProvider,
-    "gitlab": GitLabProvider,
-    "bitbucket": BitbucketCloudProvider,
-    "bitbucket-dc": BitbucketDataCenterProvider,
-}
-
 _RUNTIME_PROVIDERS: dict[str, type] = {
     "docker": DockerRuntimeProvider,
     "k8s": K8sRuntimeProvider,
 }
-
-
-def _build_git_provider(runtime: ReviewRuntimeConfig):
-    git_cls = _GIT_PROVIDERS.get(runtime.git_provider)
-    if git_cls is None:
-        msg = f"Unsupported git provider: {runtime.git_provider}"
-        raise NotImplementedError(msg)
-
-    if git_cls is GitHubProvider:
-        return GitHubProvider(token=runtime.github_token)
-    if git_cls is GitLabProvider:
-        return GitLabProvider(
-            token=runtime.gitlab_token,
-            base_url=runtime.gitlab_base_url,
-        )
-    if git_cls is BitbucketCloudProvider:
-        return BitbucketCloudProvider(token=runtime.bitbucket_token)
-    if git_cls is BitbucketDataCenterProvider:
-        return BitbucketDataCenterProvider(
-            token=runtime.bitbucket_dc_token,
-            base_url=runtime.bitbucket_dc_base_url,
-        )
-    return AzureDevOpsProvider(
-        pat=runtime.ado_pat,
-        organization=runtime.ado_organization,
-        project=runtime.ado_project,
-        use_bearer=runtime.ado_use_bearer,
-    )
-
-
-def _build_ci_provider(runtime: ReviewRuntimeConfig):
-    if runtime.git_provider == "github":
-        return GitHubCIProvider(token=runtime.github_token)
-    if runtime.git_provider == "gitlab":
-        return GitLabCIProvider(
-            token=runtime.gitlab_token,
-            base_url=runtime.gitlab_base_url,
-        )
-    if runtime.git_provider == "bitbucket":
-        return BitbucketCloudCIProvider(token=runtime.bitbucket_token)
-    if runtime.git_provider == "bitbucket-dc":
-        return BitbucketDataCenterCIProvider(
-            token=runtime.bitbucket_dc_token,
-            base_url=runtime.bitbucket_dc_base_url,
-        )
-    return NoOpCIProvider()
 
 
 def _build_runtime(
@@ -123,10 +64,6 @@ def build_runtime_provider(
     return _build_runtime(cfg, db_settings.database_url)
 
 
-def build_git_provider(runtime: ReviewRuntimeConfig):
-    return _build_git_provider(runtime)
-
-
 def build_providers(
     runtime: ReviewRuntimeConfig,
     *,
@@ -136,12 +73,20 @@ def build_providers(
     cfg = infra or get_code_review_settings()
     db_settings = app_settings or get_settings()
 
-    git = _build_git_provider(runtime)
-    ci = _build_ci_provider(runtime)
+    bundle = build_git_ci_bundle(runtime)
     runtime_provider = _build_runtime(cfg, db_settings.database_url)
-    return ProviderBundle(git=git, ci=ci, runtime=runtime_provider)
+    return ProviderBundle(git=bundle.git, ci=bundle.ci, runtime=runtime_provider)
 
 
 @lru_cache
 def get_runtime_provider() -> RuntimeProvider:
     return build_runtime_provider()
+
+
+__all__ = [
+    "build_ci_provider",
+    "build_git_provider",
+    "build_providers",
+    "build_runtime_provider",
+    "get_runtime_provider",
+]

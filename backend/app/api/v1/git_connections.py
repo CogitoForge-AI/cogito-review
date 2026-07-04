@@ -13,7 +13,6 @@ from app.schemas.git_connection import (
     AdoOAuthAuthorizeUrlResponse,
     BitbucketOAuthAuthorizeRequest,
     BitbucketOAuthAuthorizeUrlResponse,
-    GitConnectionCreate,
     GitConnectionListResponse,
     GitConnectionResponse,
     GitConnectionRevokeResponse,
@@ -25,13 +24,11 @@ from app.services.git_connections import (
     build_ado_oauth_authorize_url,
     build_bitbucket_oauth_authorize_url,
     build_gitlab_oauth_authorize_url,
-    create_git_connection,
     get_git_connection,
     list_connection_repositories,
     list_git_connections_for_team,
     revoke_git_connection,
 )
-from app.services.git_credential_validation import GitCredentialValidationError
 
 router = APIRouter()
 
@@ -164,31 +161,6 @@ async def get_git_connection_by_id(
         return await get_git_connection(conn, team_id, connection_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
-
-
-@router.post(
-    "",
-    response_model=GitConnectionResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def post_git_connection(
-    team_id: UUID,
-    payload: GitConnectionCreate,
-    conn: asyncpg.Connection = Depends(get_conn),
-    user: UserRow = Depends(get_current_user),
-    _user=Depends(require_team_action_dep(ActionKey.GIT_CONNECTION_MANAGE)),
-) -> GitConnectionResponse:
-    try:
-        return await create_git_connection(
-            conn,
-            team_id,
-            payload,
-            connected_by_user_id=user.id,
-        )
-    except GitCredentialValidationError:
-        raise
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
 @router.post("/{connection_id}/revoke", response_model=GitConnectionRevokeResponse)
