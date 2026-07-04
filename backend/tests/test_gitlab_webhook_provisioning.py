@@ -22,9 +22,9 @@ from tests.helpers.git_connections import make_connection_row
 
 def test_gitlab_oauth_webhook_auto_provision_enabled() -> None:
     oauth_connection = make_connection_row(git_provider="gitlab", auth_type="oauth")
-    pat_connection = make_connection_row(git_provider="gitlab", auth_type="pat")
+    app_connection = make_connection_row(git_provider="github", auth_type="app")
     assert gitlab_oauth_webhook_auto_provision_enabled(oauth_connection) is True
-    assert gitlab_oauth_webhook_auto_provision_enabled(pat_connection) is False
+    assert gitlab_oauth_webhook_auto_provision_enabled(app_connection) is False
 
 
 @pytest.mark.parametrize(

@@ -6,7 +6,9 @@ import pytest
 from app.repositories.git_provider_connections import GitProviderConnectionRepository
 from app.repositories.teams import DEFAULT_TEAM_ID
 from app.services.git_credentials import (
-    map_connection_to_credentials,
+    access_token_to_credentials,
+    map_connection_to_access_token,
+    map_pat_to_access_token,
     resolve_git_credentials,
 )
 from tests.helpers.git_connections import (
@@ -16,25 +18,39 @@ from tests.helpers.git_connections import (
 )
 
 
-def test_map_connection_to_credentials_github_pat() -> None:
-    connection = make_connection_row(
-        auth_type="pat",
-        encrypted_secrets={"token": "ghp_test"},
-        installation_id=None,
+@pytest.mark.asyncio
+async def test_map_connection_to_access_token_github_app() -> None:
+    connection = make_connection_row()
+    with patch(
+        "app.services.git_credentials.get_cached_installation_token",
+        new=AsyncMock(return_value="ghs_test"),
+    ):
+        access = await map_connection_to_access_token(connection)
+    credentials = access_token_to_credentials(access)
+    assert credentials.github_token == "ghs_test"
+
+
+def test_map_pat_to_access_token_github() -> None:
+    integration = make_repo_integration_row(
+        credential_method="pat",
+        connection_id=None,
+        encrypted_token={"token": "ghp_test"},
     )
-    credentials = map_connection_to_credentials(connection)
+    access = map_pat_to_access_token(integration)
+    credentials = access_token_to_credentials(access)
     assert credentials.github_token == "ghp_test"
 
 
-def test_map_connection_to_credentials_bitbucket_dc_pat() -> None:
-    connection = make_connection_row(
+def test_map_pat_to_access_token_bitbucket_dc() -> None:
+    integration = make_repo_integration_row(
         git_provider="bitbucket-dc",
-        auth_type="pat",
-        instance_url="https://bitbucket.example.com",
-        encrypted_secrets={"token": "dc-token"},
-        installation_id=None,
+        credential_method="pat",
+        connection_id=None,
+        encrypted_token={"token": "dc-token"},
+        bitbucket_dc_base_url="https://bitbucket.example.com",
     )
-    credentials = map_connection_to_credentials(connection)
+    access = map_pat_to_access_token(integration)
+    credentials = access_token_to_credentials(access)
     assert credentials.bitbucket_dc_token == "dc-token"
     assert credentials.bitbucket_dc_base_url == "https://bitbucket.example.com"
 
@@ -57,20 +73,13 @@ async def test_resolve_git_credentials_mints_github_app_token() -> None:
 
 
 @pytest.mark.asyncio
-async def test_resolve_git_credentials_validates_team_and_provider() -> None:
-    integration = make_repo_integration_row(connection_id=DEFAULT_CONNECTION_ID)
-    connection = make_connection_row(
-        id=DEFAULT_CONNECTION_ID,
-        auth_type="pat",
-        encrypted_secrets={"token": "ghp_test"},
-        installation_id=None,
+async def test_resolve_git_credentials_reads_pat_from_repo() -> None:
+    integration = make_repo_integration_row(
+        credential_method="pat",
+        connection_id=None,
+        encrypted_token={"token": "ghp_test"},
     )
-    with patch.object(
-        GitProviderConnectionRepository,
-        "get_active",
-        new=AsyncMock(return_value=connection),
-    ):
-        credentials = await resolve_git_credentials(object(), integration)
+    credentials = await resolve_git_credentials(object(), integration)
     assert credentials.github_token == "ghp_test"
 
 

@@ -7,6 +7,7 @@ from app.api.v1 import (
     bitbucket_oauth,
     dashboard,
     git_connections,
+    git_providers,
     github_app,
     gitlab_oauth,
     health,
@@ -47,6 +48,11 @@ v1_router.include_router(
     git_connections.router,
     prefix="/teams/{team_id}/git-connections",
     tags=["git-connections"],
+)
+v1_router.include_router(
+    git_providers.router,
+    prefix="/git-providers",
+    tags=["git-providers"],
 )
 v1_router.include_router(
     github_app.router,

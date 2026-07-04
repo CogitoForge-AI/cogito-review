@@ -1,4 +1,8 @@
-import type { RepoIntegrationCreate } from "@/api/settings-types"
+import type {
+  GitCredentialMethod,
+  GitProviderCapabilities,
+  RepoIntegrationCreate,
+} from "@/api/settings-types"
 
 export const GITLAB_CLOUD_BASE_URL = "https://gitlab.com"
 
@@ -210,7 +214,6 @@ export function repoFormFromGitProvider(
   provider: GitProviderDefinition,
 ): RepoIntegrationCreate {
   return {
-    connection_id: "",
     external_repo_id: "",
     name: "",
     git_provider: provider.gitProvider,
@@ -224,4 +227,101 @@ export function repoFormFromGitProvider(
     bitbucket_dc_webhook_password: "",
     enabled: true,
   }
+}
+
+export function pickerIdsForGitProvider(
+  gitProvider: string,
+): GitProviderPickerId[] {
+  if (gitProvider === "gitlab") {
+    return ["gitlab-cloud", "gitlab-self-hosted"]
+  }
+  if (isGitProviderPickerId(gitProvider)) {
+    return [gitProvider]
+  }
+  return []
+}
+
+export function providerIdsWithConnectionMethods(
+  capabilities: GitProviderCapabilities[],
+): GitProviderPickerId[] {
+  const connectable = new Set(
+    capabilities
+      .filter((item) => item.connection_methods.length > 0)
+      .map((item) => item.git_provider),
+  )
+  return GIT_PROVIDERS.filter((provider) =>
+    connectable.has(provider.gitProvider),
+  ).map((provider) => provider.id)
+}
+
+export function providerIdsWithRepoMethods(
+  capabilities: GitProviderCapabilities[],
+): GitProviderPickerId[] {
+  const integratable = new Set(
+    capabilities
+      .filter((item) => item.repo_methods.length > 0)
+      .map((item) => item.git_provider),
+  )
+  return GIT_PROVIDERS.filter((provider) =>
+    integratable.has(provider.gitProvider),
+  ).map((provider) => provider.id)
+}
+
+export function getProviderCapabilities(
+  capabilities: GitProviderCapabilities[],
+  gitProvider: string,
+): GitProviderCapabilities | undefined {
+  return capabilities.find((item) => item.git_provider === gitProvider)
+}
+
+export function defaultCredentialMethod(
+  caps: GitProviderCapabilities | undefined,
+): GitCredentialMethod {
+  if (!caps) return "connection"
+  if (caps.pat_repo_only || caps.repo_methods.length === 1) {
+    return caps.repo_methods.includes("pat") ? "pat" : "connection"
+  }
+  return caps.repo_methods.includes("connection") ? "connection" : "pat"
+}
+
+export function connectionMethodLabel(gitProvider: string): string {
+  switch (gitProvider) {
+    case "github":
+      return "GitHub App"
+    case "gitlab":
+      return "GitLab OAuth"
+    case "azure-devops":
+      return "Azure DevOps OAuth"
+    case "bitbucket":
+      return "Bitbucket OAuth"
+    default:
+      return "Team connection"
+  }
+}
+
+export function patMethodLabel(gitProvider: string): string {
+  switch (gitProvider) {
+    case "bitbucket":
+      return "App Password"
+    case "bitbucket-dc":
+      return "HTTP access token"
+    default:
+      return "Personal access token"
+  }
+}
+
+export function connectionAuthTypeFilter(
+  gitProvider: string,
+  connectionMethods: GitProviderCapabilities["connection_methods"],
+): "app" | "oauth" | undefined {
+  if (connectionMethods.length === 1) {
+    return connectionMethods[0]
+  }
+  if (gitProvider === "github" && connectionMethods.includes("app")) {
+    return "app"
+  }
+  if (connectionMethods.includes("oauth")) {
+    return "oauth"
+  }
+  return undefined
 }

@@ -96,6 +96,7 @@ async def test_list_org_repositories_paginated(client: AsyncClient) -> None:
                     id=repo_id,
                     team_id=team_id,
                     connection_id=uuid4(),
+                    credential_method="connection",
                     external_repo_id="",
                     name="My Repo",
                     git_provider="github",

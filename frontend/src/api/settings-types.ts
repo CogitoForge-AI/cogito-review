@@ -56,9 +56,26 @@ export interface GitConnectionCreate {
   git_provider: string
   instance_url?: string
   auth_type?: string
-  token?: string
   external_account_id?: string
-  repo_full_name?: string
+}
+
+export type GitConnectionAuthType = "app" | "oauth"
+
+export type GitCredentialMethod = "connection" | "pat"
+
+export type GitInstanceUrlKind = "none" | "url" | "org" | "workspace"
+
+export interface GitProviderCapabilities {
+  git_provider: string
+  connection_methods: GitConnectionAuthType[]
+  repo_methods: GitCredentialMethod[]
+  instance_url_kind: GitInstanceUrlKind
+  pat_repo_only: boolean
+  connection_method_stubs: GitConnectionAuthType[]
+}
+
+export interface GitProviderCapabilitiesListResponse {
+  items: GitProviderCapabilities[]
 }
 
 export interface GitConnectionRevokeResponse {
@@ -144,7 +161,8 @@ export interface RemoteRepositoryItem {
 export interface RepoIntegration {
   id: string
   team_id: string
-  connection_id: string
+  connection_id: string | null
+  credential_method: GitCredentialMethod
   external_repo_id: string
   name: string
   git_provider: string
@@ -153,7 +171,7 @@ export interface RepoIntegration {
   llm_provider_name: string | null
   system_prompt: string
   enabled: boolean
-  connection_status: string
+  connection_status: string | null
   github_webhook_secret_configured: boolean
   ado_organization: string
   ado_project: string
@@ -169,7 +187,8 @@ export interface RepoIntegration {
 }
 
 export interface RepoIntegrationCreate {
-  connection_id: string
+  connection_id?: string
+  token?: string
   external_repo_id?: string
   name?: string
   git_provider?: string

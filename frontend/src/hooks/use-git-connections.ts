@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/api/client"
 import type {
   GitConnection,
-  GitConnectionCreate,
   GitConnectionRevokeResponse,
+  GitProviderCapabilitiesListResponse,
   GitHubAppInstallUrl,
   GitHubAppStatus,
   GitLabOAuthAuthorizeRequest,
@@ -32,19 +32,11 @@ export function useGitConnections(teamId: string) {
   })
 }
 
-export function useCreateGitConnection(teamId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (payload: GitConnectionCreate) =>
-      api<GitConnection>(`/teams/${teamId}/git-connections`, {
-        method: "POST",
-        body: JSON.stringify(payload),
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["teams", teamId, "git-connections"],
-      })
-    },
+export function useGitProviderCapabilities() {
+  return useQuery({
+    queryKey: ["git-providers", "capabilities"],
+    queryFn: () =>
+      api<GitProviderCapabilitiesListResponse>("/git-providers/capabilities"),
   })
 }
 

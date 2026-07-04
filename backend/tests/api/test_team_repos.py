@@ -23,13 +23,14 @@ async def test_update_repo_integration(client_with_db: AsyncClient) -> None:
     suffix = uuid.uuid4().hex[:8]
     connection_id = await get_or_create_github_connection(client_with_db, suffix)
     with patch(
-        "app.services.repo_integrations.validate_git_credentials_for_integration",
-        new=AsyncMock(
+        "app.services.repo_integrations.get_git_connection_provider"
+    ) as get_provider:
+        provider = get_provider.return_value
+        provider.validate_connection = AsyncMock(
             return_value=GitConfigValidationResult(
                 ok=True, message="Connection successful."
             )
-        ),
-    ):
+        )
         create = await client_with_db.post(
             f"/api/v1/teams/{DEFAULT_TEAM_ID}/repos",
             json={
@@ -71,8 +72,10 @@ async def test_create_repo_integration_rejects_invalid_credentials(
     suffix = uuid.uuid4().hex[:8]
     connection_id = await get_or_create_github_connection(client_with_db, suffix)
     with patch(
-        "app.services.repo_integrations.validate_git_credentials_for_integration",
-        new=AsyncMock(
+        "app.services.repo_integrations.get_git_connection_provider"
+    ) as get_provider:
+        provider = get_provider.return_value
+        provider.validate_connection = AsyncMock(
             side_effect=__import__(
                 "app.services.git_credential_validation",
                 fromlist=["GitCredentialValidationError"],
@@ -84,8 +87,7 @@ async def test_create_repo_integration_rejects_invalid_credentials(
                     details={"provider": "github"},
                 )
             )
-        ),
-    ):
+        )
         response = await client_with_db.post(
             f"/api/v1/teams/{DEFAULT_TEAM_ID}/repos",
             json={

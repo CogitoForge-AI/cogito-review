@@ -41,7 +41,7 @@ async def test_bitbucket_oauth_authorize_url_returns_redirect_url(
 ) -> None:
     suffix = uuid.uuid4().hex[:8]
     with patch(
-        "app.services.git_connections.store_pending_bitbucket_oauth",
+        "app.services.git_connection_flows.bitbucket_oauth_flow.store_pending_bitbucket_oauth",
         AsyncMock(return_value=None),
     ):
         response = await admin_client_with_db.post(
@@ -64,7 +64,7 @@ async def test_bitbucket_oauth_callback_redirects_to_frontend(
     team_id = DEFAULT_TEAM_ID
     with (
         patch(
-            "app.api.v1.bitbucket_oauth.verify_bitbucket_oauth_state",
+            "app.api.v1.bitbucket_oauth.verify_oauth_state",
             return_value=(team_id, uuid.uuid4(), "pending-key"),
         ),
         patch(

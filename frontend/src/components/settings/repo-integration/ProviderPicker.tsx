@@ -9,16 +9,21 @@ type ProviderPickerProps = {
   onSelect: (providerId: GitProviderPickerId) => void
   /** Omit providers marked hideFromGitConnections or matching these ids. */
   forGitConnections?: boolean
+  /** When set, only show providers whose id is in this list. */
+  allowedProviderIds?: GitProviderPickerId[]
 }
 
 export function ProviderPicker({
   onSelect,
   forGitConnections = false,
+  allowedProviderIds,
 }: ProviderPickerProps) {
+  const allowed = allowedProviderIds ? new Set(allowedProviderIds) : null
   const providers = GIT_PROVIDERS.filter(
     (provider) =>
       !provider.disabled &&
-      (!forGitConnections || !provider.hideFromGitConnections),
+      (!forGitConnections || !provider.hideFromGitConnections) &&
+      (!allowed || allowed.has(provider.id)),
   )
   return (
     <div className="grid grid-cols-4 gap-2.5 px-6 py-4">

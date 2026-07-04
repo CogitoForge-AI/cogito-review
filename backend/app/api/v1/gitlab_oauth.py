@@ -12,10 +12,10 @@ from app.schemas.git_connection import (
     GitLabOAuthRedirectUriResponse,
     GitLabWebhookProvisionStatusResponse,
 )
+from app.services.git_connection_flows.oauth_state import verify_oauth_state
 from app.services.git_connection_providers.gitlab_oauth import gitlab_oauth_redirect_uri
 from app.services.git_connections import complete_gitlab_oauth_connection
 from app.services.git_credential_validation import GitCredentialValidationError
-from app.services.gitlab_oauth_state import verify_gitlab_oauth_state
 from app.services.public_urls import gitlab_webhook_base_url
 
 router = APIRouter()
@@ -52,7 +52,7 @@ async def gitlab_oauth_callback(
             status_code=status.HTTP_302_FOUND,
         )
     try:
-        team_id, _, _ = verify_gitlab_oauth_state(state)
+        team_id, _, _ = verify_oauth_state(state, provider_label="GitLab")
         await complete_gitlab_oauth_connection(conn, code=code, state=state)
     except GitLabOAuthError as exc:
         team_path = f"/teams/{team_id}" if team_id is not None else ""

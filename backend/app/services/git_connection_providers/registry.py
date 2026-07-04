@@ -14,20 +14,12 @@ from app.services.git_connection_providers.github_app import (
 from app.services.git_connection_providers.gitlab_oauth import (
     GitLabOAuthGitConnectionProvider,
 )
-from app.services.git_connection_providers.pat import PatGitConnectionProvider
-
-_PAT_PROVIDER = PatGitConnectionProvider()
 
 _PROVIDERS: dict[tuple[str, str], GitConnectionProvider] = {
     ("github", "app"): GithubAppGitConnectionProvider(),
-    ("github", "pat"): _PAT_PROVIDER,
-    ("gitlab", "pat"): _PAT_PROVIDER,
     ("gitlab", "oauth"): GitLabOAuthGitConnectionProvider(),
-    ("azure-devops", "pat"): _PAT_PROVIDER,
     ("azure-devops", "oauth"): AdoOAuthGitConnectionProvider(),
-    ("bitbucket", "pat"): _PAT_PROVIDER,
     ("bitbucket", "oauth"): BitbucketOAuthGitConnectionProvider(),
-    ("bitbucket-dc", "pat"): _PAT_PROVIDER,
 }
 
 

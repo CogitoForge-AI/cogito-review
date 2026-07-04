@@ -41,6 +41,8 @@ def make_repo_integration_row(**overrides: object) -> RepoIntegrationRow:
         "id": uuid4(),
         "team_id": DEFAULT_TEAM_ID,
         "connection_id": DEFAULT_CONNECTION_ID,
+        "credential_method": "connection",
+        "encrypted_token": {},
         "external_repo_id": "1",
         "name": "acme/app",
         "git_provider": "github",

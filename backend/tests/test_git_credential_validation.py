@@ -7,7 +7,6 @@ from app.repositories.teams import DEFAULT_TEAM_ID
 from app.schemas.repo_integration import RepoIntegrationValidate
 from app.services.git_credential_validation import (
     GitCredentialValidationError,
-    validate_git_credentials_for_integration,
     validate_repo_integration_payload,
 )
 from tests.helpers.git_connections import (
@@ -18,7 +17,7 @@ from tests.helpers.git_connections import (
 
 
 @pytest.mark.asyncio
-async def test_validate_git_credentials_for_integration_success() -> None:
+async def test_validate_repo_integration_payload_connection_success() -> None:
     connection = make_connection_row()
     with (
         patch(
@@ -33,17 +32,19 @@ async def test_validate_git_credentials_for_integration_success() -> None:
         provider.validate_connection = AsyncMock(
             return_value=GitConfigValidationResult(ok=True, message="ok")
         )
-        result = await validate_git_credentials_for_integration(
+        result = await validate_repo_integration_payload(
             object(),
             team_id=DEFAULT_TEAM_ID,
-            connection_id=DEFAULT_CONNECTION_ID,
-            repo_full_name="acme/app",
+            payload=RepoIntegrationValidate(
+                connection_id=DEFAULT_CONNECTION_ID,
+                repo_full_name="acme/app",
+            ),
         )
     assert result.ok is True
 
 
 @pytest.mark.asyncio
-async def test_validate_git_credentials_for_integration_raises_on_failure() -> None:
+async def test_validate_repo_integration_payload_connection_raises_on_failure() -> None:
     connection = make_connection_row()
     with (
         patch(
@@ -63,17 +64,19 @@ async def test_validate_git_credentials_for_integration_raises_on_failure() -> N
             )
         )
         with pytest.raises(GitCredentialValidationError):
-            await validate_git_credentials_for_integration(
+            await validate_repo_integration_payload(
                 object(),
                 team_id=DEFAULT_TEAM_ID,
-                connection_id=DEFAULT_CONNECTION_ID,
-                repo_full_name="acme/app",
+                payload=RepoIntegrationValidate(
+                    connection_id=DEFAULT_CONNECTION_ID,
+                    repo_full_name="acme/app",
+                ),
             )
 
 
 @pytest.mark.asyncio
-async def test_validate_repo_integration_payload_requires_connection_id() -> None:
-    with pytest.raises(ValueError, match="connection_id is required"):
+async def test_validate_repo_integration_payload_requires_connection_or_token() -> None:
+    with pytest.raises(ValueError, match="connection_id or token is required"):
         await validate_repo_integration_payload(
             object(),
             team_id=DEFAULT_TEAM_ID,

@@ -17,47 +17,46 @@ async def test_finish_github_app_install_links_unlinked_installation() -> None:
         account_id=1,
         account_type="User",
     )
-    with patch(
-        "app.services.git_connections.github_app_configured",
+    flow = patch(
+        "app.services.git_connection_flows.github_app_flow.GithubAppFlow.is_configured",
         return_value=True,
-    ):
-        with patch(
-            "app.services.git_connections._active_github_app_connection",
-            new=AsyncMock(return_value=None),
-        ):
-            with patch(
-                "app.services.git_connections.get_pending_github_app_install",
-                new=AsyncMock(
-                    return_value=PendingGithubAppInstall(
-                        team_id=DEFAULT_TEAM_ID,
-                        user_id=user_id,
-                    )
-                ),
-            ):
-                with patch(
-                    "app.services.git_connections.list_app_installations",
-                    new=AsyncMock(return_value=[installation]),
-                ):
-                    with patch(
-                        "app.services.git_connections.GitProviderConnectionRepository.list_active_github_installation_ids",
-                        new=AsyncMock(return_value=set()),
-                    ):
-                        with patch(
-                            "app.services.git_connections.complete_github_app_install",
-                            new=AsyncMock(return_value="ok"),
-                        ) as complete:
-                            from app.services.git_connections import (
-                                finish_github_app_install,
-                            )
+    )
+    active = patch(
+        "app.services.git_connection_flows.github_app_flow.GithubAppFlow._active_connection",
+        new=AsyncMock(return_value=None),
+    )
+    pending = patch(
+        "app.services.git_connection_flows.github_app_flow.get_pending_github_app_install",
+        new=AsyncMock(
+            return_value=PendingGithubAppInstall(
+                team_id=DEFAULT_TEAM_ID,
+                user_id=user_id,
+            )
+        ),
+    )
+    list_installs = patch(
+        "app.services.git_connection_flows.github_app_flow.list_app_installations",
+        new=AsyncMock(return_value=[installation]),
+    )
+    linked_ids = patch(
+        "app.services.git_connection_flows.github_app_flow.GitProviderConnectionRepository.list_active_github_installation_ids",
+        new=AsyncMock(return_value=set()),
+    )
+    complete = patch(
+        "app.services.git_connection_flows.github_app_flow.GithubAppFlow.complete_install",
+        new=AsyncMock(return_value="ok"),
+    )
+    with flow, active, pending, list_installs, linked_ids, complete as complete_mock:
+        from app.services.git_connections import finish_github_app_install
 
-                            result = await finish_github_app_install(
-                                object(),
-                                team_id=DEFAULT_TEAM_ID,
-                                connected_by_user_id=user_id,
-                            )
+        result = await finish_github_app_install(
+            object(),
+            team_id=DEFAULT_TEAM_ID,
+            connected_by_user_id=user_id,
+        )
     assert result == "ok"
-    complete.assert_awaited_once()
-    assert complete.await_args.kwargs == {
+    complete_mock.assert_awaited_once()
+    assert complete_mock.await_args.kwargs == {
         "installation_id": 144278562,
         "team_id": DEFAULT_TEAM_ID,
         "connected_by_user_id": user_id,

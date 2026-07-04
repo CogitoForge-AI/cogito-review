@@ -20,7 +20,6 @@ export function emptyLlmForm(): LlmProviderCreate {
 
 export function emptyRepoForm(): RepoIntegrationCreate {
   return {
-    connection_id: "",
     external_repo_id: "",
     name: "",
     git_provider: "github",
