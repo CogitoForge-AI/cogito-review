@@ -5,16 +5,45 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 
-let selectWasOpenOnPointerDown = false
+const NESTED_OVERLAY_OPEN_SELECTOR = [
+  '[data-slot="select-content"][data-state="open"]',
+  '[data-slot="dropdown-menu-content"][data-state="open"]',
+  '[data-slot="dropdown-menu-sub-content"][data-state="open"]',
+].join(", ")
+
+const NESTED_OVERLAY_CONTENT_SELECTOR = [
+  '[data-slot="select-content"]',
+  '[data-slot="dropdown-menu-content"]',
+  '[data-slot="dropdown-menu-sub-content"]',
+  '[role="listbox"]',
+  "[data-radix-select-content]",
+].join(", ")
+
+const NESTED_OVERLAY_FLAG_RESET_MS = 300
+
+let nestedOverlayWasOpenOnPointerDown = false
+let resetNestedOverlayFlagTimer: ReturnType<typeof setTimeout> | undefined
+
+function isNestedOverlayOpen() {
+  return document.querySelector(NESTED_OVERLAY_OPEN_SELECTOR) !== null
+}
+
+function scheduleResetNestedOverlayFlag() {
+  if (resetNestedOverlayFlagTimer !== undefined) {
+    clearTimeout(resetNestedOverlayFlagTimer)
+  }
+
+  resetNestedOverlayFlagTimer = setTimeout(() => {
+    nestedOverlayWasOpenOnPointerDown = false
+    resetNestedOverlayFlagTimer = undefined
+  }, NESTED_OVERLAY_FLAG_RESET_MS)
+}
 
 if (typeof document !== "undefined") {
   document.addEventListener(
     "pointerdown",
     () => {
-      selectWasOpenOnPointerDown =
-        document.querySelector(
-          '[data-slot="select-content"][data-state="open"]',
-        ) !== null
+      nestedOverlayWasOpenOnPointerDown = isNestedOverlayOpen()
     },
     true,
   )
@@ -22,35 +51,46 @@ if (typeof document !== "undefined") {
   document.addEventListener(
     "pointerup",
     () => {
-      selectWasOpenOnPointerDown = false
+      if (nestedOverlayWasOpenOnPointerDown) {
+        scheduleResetNestedOverlayFlag()
+      }
     },
     true,
   )
 }
 
-function shouldPreventDialogDismiss(event: Event) {
-  if (selectWasOpenOnPointerDown) {
-    return true
-  }
-
-  const target =
+function getDismissEventTarget(event: Event) {
+  if (
     "detail" in event &&
     event.detail != null &&
     typeof event.detail === "object" &&
     "originalEvent" in event.detail &&
     event.detail.originalEvent instanceof Event
-      ? event.detail.originalEvent.target
-      : event.target
+  ) {
+    return event.detail.originalEvent.target
+  }
+
+  return event.target
+}
+
+function shouldPreventDialogDismiss(event: Event) {
+  if (nestedOverlayWasOpenOnPointerDown || isNestedOverlayOpen()) {
+    return true
+  }
+
+  const target = getDismissEventTarget(event)
 
   if (target instanceof Element) {
-    return Boolean(
-      target.closest(
-        '[data-slot="select-content"], [role="listbox"], [data-radix-select-content]',
-      ),
-    )
+    return Boolean(target.closest(NESTED_OVERLAY_CONTENT_SELECTOR))
   }
 
   return false
+}
+
+function preventDialogDismissWhenNestedOverlayOpen(event: Event) {
+  if (shouldPreventDialogDismiss(event)) {
+    event.preventDefault()
+  }
 }
 
 function Dialog({
@@ -61,7 +101,7 @@ function Dialog({
     <DialogPrimitive.Root
       data-slot="dialog"
       onOpenChange={(open) => {
-        if (!open && selectWasOpenOnPointerDown) {
+        if (!open && nestedOverlayWasOpenOnPointerDown) {
           return
         }
         onOpenChange?.(open)
@@ -102,7 +142,7 @@ function DialogOverlay({
         className
       )}
       onPointerDown={(event) => {
-        if (selectWasOpenOnPointerDown) {
+        if (nestedOverlayWasOpenOnPointerDown) {
           event.preventDefault()
         }
         onPointerDown?.(event)
@@ -118,6 +158,8 @@ function DialogContent({
   showCloseButton = true,
   onPointerDownOutside,
   onInteractOutside,
+  onFocusOutside,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -132,16 +174,22 @@ function DialogContent({
           className
         )}
         onPointerDownOutside={(event) => {
-          if (shouldPreventDialogDismiss(event)) {
-            event.preventDefault()
-          }
+          preventDialogDismissWhenNestedOverlayOpen(event)
           onPointerDownOutside?.(event)
         }}
         onInteractOutside={(event) => {
-          if (shouldPreventDialogDismiss(event)) {
+          preventDialogDismissWhenNestedOverlayOpen(event)
+          onInteractOutside?.(event)
+        }}
+        onFocusOutside={(event) => {
+          preventDialogDismissWhenNestedOverlayOpen(event)
+          onFocusOutside?.(event)
+        }}
+        onEscapeKeyDown={(event) => {
+          if (isNestedOverlayOpen()) {
             event.preventDefault()
           }
-          onInteractOutside?.(event)
+          onEscapeKeyDown?.(event)
         }}
         {...props}
       >
