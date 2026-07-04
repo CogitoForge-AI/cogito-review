@@ -11,7 +11,7 @@ repos:
         exclude: ^(\.agents/|.*\.svg$)
       - id: check-yaml
         args: [--allow-multiple-documents]
-        exclude: ^docker-compose(\.override)?\.yaml$
+        exclude: ^(docker-compose(\.override)?\.yaml$|deploy/helm/)
       - id: check-json
         exclude: ^frontend/tsconfig.*\.json$
       - id: check-toml

@@ -10,6 +10,7 @@ from app.config import get_code_review_settings, get_settings
 from app.exceptions import register_exception_handlers
 from app.lifespan import lifespan
 from app.observability.middleware import PrometheusMiddleware
+from app.services.system_settings import bootstrap_cors_origins_sync
 
 
 def create_app() -> FastAPI:
@@ -22,7 +23,7 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_origins,
+        allow_origins=bootstrap_cors_origins_sync(),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

@@ -32,7 +32,7 @@ async def require_team_access(
 
 
 async def require_org_admin(user: UserRow) -> None:
-    if not user.is_org_admin:
+    if not user.is_org_admin and not user.is_superuser:
         raise AccessDeniedError
 
 

@@ -37,10 +37,12 @@ def build_opencode_config_from_llm_providers(
     providers: list[Any],
     default: Any | None,
     infra: CodeReviewSettings | None = None,
+    *,
+    opencode_agent: str = "code-reviewer",
 ) -> dict[str, Any]:
     """Build OpenCode config with all registered LLM providers."""
     infra = infra or get_code_review_settings()
-    agent_name = infra.opencode_agent
+    agent_name = opencode_agent or "code-reviewer"
     agent_cfg = build_code_reviewer_agent_config(agent_name)
     if default is not None:
         agent_cfg["model"] = default.resolved_opencode_model

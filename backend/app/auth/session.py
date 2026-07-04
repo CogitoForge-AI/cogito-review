@@ -5,6 +5,8 @@ from uuid import UUID
 import redis.asyncio as redis
 
 from app.config import get_code_review_settings
+from app.database import run_with_connection
+from app.services.system_settings import ensure_organization_settings
 
 SESSION_PREFIX = "cogito:session:"
 USER_SESSIONS_PREFIX = "cogito:user_sessions:"
@@ -22,17 +24,17 @@ def _user_sessions_key(user_id: UUID) -> str:
 async def create_session(*, user_id: UUID) -> str:
     session_id = secrets.token_urlsafe(32)
     payload = json.dumps({"user_id": str(user_id)})
+    org = await run_with_connection(ensure_organization_settings)
     client = _redis_client()
     try:
-        settings = get_code_review_settings()
         session_key = f"{SESSION_PREFIX}{session_id}"
         await client.setex(
             session_key,
-            settings.session_ttl_seconds,
+            org.session_ttl_seconds,
             payload,
         )
         await client.sadd(_user_sessions_key(user_id), session_id)
-        await client.expire(_user_sessions_key(user_id), settings.session_ttl_seconds)
+        await client.expire(_user_sessions_key(user_id), org.session_ttl_seconds)
     finally:
         await client.aclose()
     return session_id

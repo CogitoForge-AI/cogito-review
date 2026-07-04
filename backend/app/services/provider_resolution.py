@@ -17,6 +17,7 @@ from app.repositories.repo_integrations import (
 )
 from app.repositories.teams import TeamRepository
 from app.services.git_credentials import ResolvedGitCredentials, resolve_git_credentials
+from app.services.system_settings import ensure_organization_settings
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +134,8 @@ async def build_providers_for_repo(
         repo_integration,
         llm_provider,
     )
-    return build_providers(runtime, infra=infra)
+    org_settings = await ensure_organization_settings(conn)
+    return build_providers(runtime, infra=infra, org_settings=org_settings)
 
 
 async def sync_opencode_config_from_db(
@@ -142,6 +144,7 @@ async def sync_opencode_config_from_db(
     infra: CodeReviewSettings | None = None,
 ) -> Path:
     infra = infra or get_code_review_settings()
+    org_settings = await ensure_organization_settings(conn)
     org = await OrganizationRepository(conn).get_default()
     org_id = org.id if org else None
     llm_repo = LlmProviderRepository(conn)
@@ -151,7 +154,12 @@ async def sync_opencode_config_from_db(
         if provider.enabled
     ]
     default = await llm_repo.get_default(organization_id=org_id)
-    config = build_opencode_config_from_llm_providers(providers, default, infra)
+    config = build_opencode_config_from_llm_providers(
+        providers,
+        default,
+        infra,
+        opencode_agent=org_settings.opencode_agent,
+    )
     path = output_path or opencode_generated_config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")

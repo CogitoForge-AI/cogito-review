@@ -12,5 +12,4 @@ data:
   COGITO_REVIEW_K8S_RUNTIME_POLICY_REF: {{ .Values.runtime.runtimePolicyRef | quote }}
   COGITO_REVIEW_K8S_SCALING_POLICY_REF: {{ .Values.runtime.scalingPolicyRef | quote }}
   COGITO_REVIEW_WORKSPACE_ROOT: {{ .Values.runtime.workspaceRoot | quote }}
-  COGITO_REVIEW_AGENT_IMAGE: {{ include "cogito-review.agentImage" . | quote }}
   COGITO_REVIEW_AGENT_CALLBACK_URL: {{ include "cogito-review.agentCallbackUrl" . | quote }}

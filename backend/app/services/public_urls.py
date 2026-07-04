@@ -3,7 +3,8 @@ from __future__ import annotations
 import ipaddress
 from urllib.parse import urlparse
 
-from app.config import get_code_review_settings
+from app.config import CodeReviewSettings, get_code_review_settings
+from app.services.system_settings import OrganizationSettingsRowProxy
 
 
 def _is_local_only_host(host: str) -> bool:
@@ -31,10 +32,16 @@ def _normalize_explicit_base_url(raw: str) -> str:
     return f"http://{trimmed}"
 
 
-def public_api_base_url() -> str:
+def public_api_base_url(
+    org_settings: OrganizationSettingsRowProxy | None = None,
+    infra: CodeReviewSettings | None = None,
+) -> str:
     """Browser-reachable API origin for OAuth/SAML-style callbacks."""
-    settings = get_code_review_settings()
-    explicit = _normalize_explicit_base_url(settings.public_api_url)
+    from app.services.system_settings import get_cached_organization_settings
+
+    org = org_settings or get_cached_organization_settings()
+    settings = infra or get_code_review_settings()
+    explicit = _normalize_explicit_base_url(org.public_api_url)
     if explicit:
         return explicit
 
@@ -57,10 +64,16 @@ def public_api_base_url() -> str:
     return f"{scheme}://{host}"
 
 
-def gitlab_webhook_base_url() -> str:
+def gitlab_webhook_base_url(
+    org_settings: OrganizationSettingsRowProxy | None = None,
+    infra: CodeReviewSettings | None = None,
+) -> str:
     """Origin GitLab uses to POST project webhooks (server-to-server)."""
-    settings = get_code_review_settings()
-    explicit = _normalize_explicit_base_url(settings.public_api_url)
+    from app.services.system_settings import get_cached_organization_settings
+
+    org = org_settings or get_cached_organization_settings()
+    settings = infra or get_code_review_settings()
+    explicit = _normalize_explicit_base_url(org.public_api_url)
     if explicit:
         return explicit
 

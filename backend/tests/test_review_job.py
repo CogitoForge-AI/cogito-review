@@ -24,6 +24,7 @@ from coreview_shared.schemas.execution_contracts import (
 from app.config import CodeReviewSettings, Settings
 from app.jobs.review import run_review
 from app.providers.factory import build_runtime_provider
+from tests.helpers.org_settings import sample_org_settings
 
 
 def _sample_environment() -> dict[str, str]:
@@ -231,6 +232,7 @@ def test_build_providers_docker_runtime(mock_get_client: MagicMock) -> None:
     runtime = build_runtime_provider(
         infra=CodeReviewSettings(runtime_provider="docker"),
         app_settings=Settings(),
+        org_settings=sample_org_settings(),
     )
     assert isinstance(runtime, DockerRuntimeProvider)
 

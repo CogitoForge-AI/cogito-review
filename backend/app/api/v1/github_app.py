@@ -6,7 +6,6 @@ from fastapi.responses import RedirectResponse
 
 from app.api.v1.git_connections import router as git_connections_router
 from app.auth.dependencies import get_current_user, require_team_action_dep
-from app.config import get_code_review_settings
 from app.dependencies import get_conn
 from app.rbac.catalog import ActionKey
 from app.repositories.users import UserRow
@@ -23,13 +22,16 @@ from app.services.git_connections import (
 )
 from app.services.git_credential_validation import GitCredentialValidationError
 from app.services.github_app_state import verify_github_app_install_state
+from app.services.system_settings import ensure_organization_settings
 
 router = APIRouter()
 
 
 @router.get("/status", response_model=GitHubAppStatusResponse)
-async def get_github_app_configuration_status() -> GitHubAppStatusResponse:
-    return get_github_app_status()
+async def get_github_app_configuration_status(
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> GitHubAppStatusResponse:
+    return await get_github_app_status(conn)
 
 
 @git_connections_router.get(
@@ -101,8 +103,8 @@ async def github_app_callback(
             connected_by_user_id=user_id,
         )
     except GitCredentialValidationError as exc:
-        settings = get_code_review_settings()
-        frontend = settings.frontend_url.rstrip("/")
+        org = await ensure_organization_settings(conn)
+        frontend = org.frontend_url.rstrip("/")
         message = exc.result.message or "GitHub App connection validation failed"
         team_path = f"/teams/{team_id}" if team_id is not None else ""
         return RedirectResponse(
@@ -115,8 +117,8 @@ async def github_app_callback(
             detail=str(exc),
         ) from exc
 
-    settings = get_code_review_settings()
-    frontend = settings.frontend_url.rstrip("/")
+    org = await ensure_organization_settings(conn)
+    frontend = org.frontend_url.rstrip("/")
     return RedirectResponse(
         url=f"{frontend}/teams/{team_id}?tab=git-connections&connected=github",
         status_code=status.HTTP_302_FOUND,

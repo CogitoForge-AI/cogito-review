@@ -20,6 +20,11 @@ from app.repositories.repo_integrations import (
 from app.repositories.reviews import ReviewRepository, ReviewRow
 from app.services.git_credentials import ResolvedGitCredentials, resolve_git_credentials
 from app.services.provider_resolution import resolve_llm_provider_for_repo
+from app.services.system_settings import (
+    OrganizationSettingsRowProxy,
+    ensure_organization_settings,
+    resolve_combined_system_prompt,
+)
 
 
 async def resolve_repo_integration_for_review(
@@ -58,6 +63,7 @@ def build_agent_environment(
     llm_provider,
     git_credentials: ResolvedGitCredentials,
     infra: CodeReviewSettings,
+    org_settings: OrganizationSettingsRowProxy,
 ) -> dict[str, str]:
     if not infra.agent_callback_url.strip():
         msg = "COGITO_REVIEW_AGENT_CALLBACK_URL is not configured"
@@ -73,6 +79,11 @@ def build_agent_environment(
     if not bitbucket_dc_base_url:
         bitbucket_dc_base_url = git_credentials.bitbucket_dc_base_url
 
+    system_prompt = resolve_combined_system_prompt(
+        org_settings.default_system_prompt,
+        repo_integration.system_prompt,
+    )
+
     env: dict[str, str] = {
         "COGITO_REVIEW_REPO_FULL_NAME": review.repo_full_name,
         "COGITO_REVIEW_PR_NUMBER": str(review.pr_number),
@@ -84,9 +95,11 @@ def build_agent_environment(
         "COGITO_REVIEW_LLM_API_TOKEN": llm_provider.api_token,
         "COGITO_REVIEW_LLM_MODEL": llm_provider.model,
         "COGITO_REVIEW_OPENCODE_MODEL": llm_provider.resolved_opencode_model,
-        "COGITO_REVIEW_OPENCODE_AGENT": infra.opencode_agent,
-        "COGITO_REVIEW_REVIEW_TIMEOUT_SECONDS": str(infra.review_timeout_seconds),
-        "COGITO_REVIEW_OPENCODE_LOG_LEVEL": infra.opencode_log_level,
+        "COGITO_REVIEW_OPENCODE_AGENT": org_settings.opencode_agent,
+        "COGITO_REVIEW_REVIEW_TIMEOUT_SECONDS": str(
+            org_settings.review_timeout_seconds
+        ),
+        "COGITO_REVIEW_OPENCODE_LOG_LEVEL": org_settings.opencode_log_level,
         "COGITO_REVIEW_WORKSPACE_ROOT": infra.workspace_root,
         "COGITO_REVIEW_REVIEW_ID": review_id,
         "COGITO_REVIEW_CALLBACK_URL": infra.agent_callback_url,
@@ -94,8 +107,8 @@ def build_agent_environment(
         "COGITO_REVIEW_CALLBACK_METADATA": _callback_metadata(review),
         "PYTHONUNBUFFERED": "1",
     }
-    if repo_integration.system_prompt.strip():
-        env["COGITO_REVIEW_SYSTEM_PROMPT"] = repo_integration.system_prompt
+    if system_prompt:
+        env["COGITO_REVIEW_SYSTEM_PROMPT"] = system_prompt
     if repo_integration.git_provider == "azure-devops":
         env["COGITO_REVIEW_ADO_ORGANIZATION"] = repo_integration.ado_organization
         env["COGITO_REVIEW_ADO_PROJECT"] = repo_integration.ado_project
@@ -120,6 +133,7 @@ def _secret_env_from_integration(
     llm_provider,
     git_credentials: ResolvedGitCredentials,
     infra: CodeReviewSettings,
+    org_settings: OrganizationSettingsRowProxy,
 ) -> dict[str, str]:
     env = build_agent_environment(
         review_id=str(review.id),
@@ -128,6 +142,7 @@ def _secret_env_from_integration(
         llm_provider=llm_provider,
         git_credentials=git_credentials,
         infra=infra,
+        org_settings=org_settings,
     )
     secret_keys = {
         "COGITO_REVIEW_GITHUB_TOKEN",
@@ -153,6 +168,7 @@ def build_review_execution_request(
     llm_provider,
     git_credentials: ResolvedGitCredentials,
     infra: CodeReviewSettings,
+    org_settings: OrganizationSettingsRowProxy,
 ) -> ReviewExecutionRequest:
     namespace = infra.k8s_run_namespace or infra.k8s_namespace
     git_secret = SecretRef(
@@ -164,6 +180,10 @@ def build_review_execution_request(
         name=f"review-{review_id}-llm",
         key="credentials",
         namespace=namespace,
+    )
+    system_prompt = resolve_combined_system_prompt(
+        org_settings.default_system_prompt,
+        repo_integration.system_prompt,
     )
     return ReviewExecutionRequest(
         review_id=review_id,
@@ -184,10 +204,10 @@ def build_review_execution_request(
         ),
         config=ExecutionConfig(
             workspace_root=infra.workspace_root,
-            opencode_agent=infra.opencode_agent,
-            opencode_log_level=infra.opencode_log_level,
-            review_timeout_seconds=infra.review_timeout_seconds,
-            system_prompt=repo_integration.system_prompt,
+            opencode_agent=org_settings.opencode_agent,
+            opencode_log_level=org_settings.opencode_log_level,
+            review_timeout_seconds=org_settings.review_timeout_seconds,
+            system_prompt=system_prompt,
             llm_provider_id=llm_provider.provider_id,
             llm_base_url=llm_provider.base_url,
             llm_model=llm_provider.model,
@@ -209,6 +229,7 @@ def build_review_execution_request(
             llm_provider=llm_provider,
             git_credentials=git_credentials,
             infra=infra,
+            org_settings=org_settings,
         ),
     )
 
@@ -220,6 +241,7 @@ async def prepare_review_execution(
     infra: CodeReviewSettings | None = None,
 ) -> ReviewExecutionRequest:
     infra = infra or get_code_review_settings()
+    org_settings = await ensure_organization_settings(conn)
 
     repo = ReviewRepository(conn)
     review = await repo.get(UUID(review_id))
@@ -246,6 +268,7 @@ async def prepare_review_execution(
         llm_provider=llm_provider,
         git_credentials=git_credentials,
         infra=infra,
+        org_settings=org_settings,
     )
 
 
@@ -256,6 +279,7 @@ async def prepare_review_job(
     infra: CodeReviewSettings | None = None,
 ) -> ReviewJobRequest:
     infra = infra or get_code_review_settings()
+    org_settings = await ensure_organization_settings(conn)
 
     repo = ReviewRepository(conn)
     review = await repo.get(UUID(review_id))
@@ -282,5 +306,6 @@ async def prepare_review_job(
         llm_provider=llm_provider,
         git_credentials=git_credentials,
         infra=infra,
+        org_settings=org_settings,
     )
     return ReviewJobRequest(review_id=review_id, environment=environment)

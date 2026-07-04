@@ -30,7 +30,7 @@ class OAuthConnectionFlow(Protocol):
 
 
 class GitAppConnectionFlow(Protocol):
-    def is_configured(self) -> bool: ...
+    async def is_configured(self, conn) -> bool: ...
 
     async def build_install_url(
         self,

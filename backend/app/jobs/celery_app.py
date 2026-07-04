@@ -17,14 +17,24 @@ from app.config import get_code_review_settings
 logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
-settings = get_code_review_settings()
+infra_settings = get_code_review_settings()
 
 celery_app = Celery(
     "code_review",
-    broker=settings.celery_broker_url,
-    backend=settings.celery_broker_url,
+    broker=infra_settings.celery_broker_url,
+    backend=infra_settings.celery_broker_url,
     include=["app.jobs.review", "app.jobs.review_analytics", "app.jobs.usage_metrics"],
 )
+
+_runner: asyncio.Runner | None = None
+_worker_org_settings = None
+
+_DEFAULT_REVIEW_TIMEOUT_SECONDS = 600
+_DEFAULT_ANALYTICS_ROLLUP_INTERVAL_SECONDS = 86400
+_DEFAULT_ANALYTICS_BACKFILL_DAYS = 30
+_DEFAULT_USAGE_ROLLUP_INTERVAL_SECONDS = 86400
+_DEFAULT_USAGE_ROLLUP_WINDOW_DAYS = 30
+_DEFAULT_WORKER_CONCURRENCY = 1
 
 celery_app.conf.update(
     task_serializer="json",
@@ -32,25 +42,57 @@ celery_app.conf.update(
     result_serializer="json",
     timezone="UTC",
     enable_utc=True,
-    # Celery setup_defaults() ignores Worker.pool_cls and defaults to prefork.
     worker_pool="app.jobs.celery_app:AsyncioTaskPool",
-    task_soft_time_limit=settings.review_timeout_seconds,
-    task_time_limit=settings.review_timeout_seconds + 60,
+    worker_concurrency=_DEFAULT_WORKER_CONCURRENCY,
+    task_soft_time_limit=_DEFAULT_REVIEW_TIMEOUT_SECONDS,
+    task_time_limit=_DEFAULT_REVIEW_TIMEOUT_SECONDS + 60,
     beat_schedule={
         "review-analytics-recompute": {
             "task": "review.analytics.recompute",
-            "schedule": settings.analytics_rollup_interval_seconds,
-            "args": (settings.analytics_backfill_days, None),
+            "schedule": _DEFAULT_ANALYTICS_ROLLUP_INTERVAL_SECONDS,
+            "args": (_DEFAULT_ANALYTICS_BACKFILL_DAYS, None),
         },
         "usage-metrics-recompute": {
             "task": "usage.metrics.recompute",
-            "schedule": settings.usage_rollup_interval_seconds,
-            "args": (settings.usage_rollup_window_days, None),
+            "schedule": _DEFAULT_USAGE_ROLLUP_INTERVAL_SECONDS,
+            "args": (_DEFAULT_USAGE_ROLLUP_WINDOW_DAYS, None),
         },
     },
 )
 
-_runner: asyncio.Runner | None = None
+
+def _load_worker_org_settings():
+    global _worker_org_settings
+    if _worker_org_settings is not None:
+        return _worker_org_settings
+    if _runner is None:
+        msg = "Worker async runtime is not initialized"
+        raise RuntimeError(msg)
+    from app.services.system_settings import ensure_organization_settings
+
+    _worker_org_settings = _runner.run(ensure_organization_settings())
+    return _worker_org_settings
+
+
+def configure_celery_from_org_settings() -> None:
+    org = _load_worker_org_settings()
+    celery_app.conf.update(
+        worker_concurrency=org.worker_concurrency,
+        task_soft_time_limit=org.review_timeout_seconds,
+        task_time_limit=org.review_timeout_seconds + 60,
+        beat_schedule={
+            "review-analytics-recompute": {
+                "task": "review.analytics.recompute",
+                "schedule": org.analytics_rollup_interval_seconds,
+                "args": (org.analytics_backfill_days, None),
+            },
+            "usage-metrics-recompute": {
+                "task": "usage.metrics.recompute",
+                "schedule": org.usage_rollup_interval_seconds,
+                "args": (org.usage_rollup_window_days, None),
+            },
+        },
+    )
 
 
 def run_worker_async(coro: Coroutine[object, object, T]) -> T:
@@ -71,7 +113,7 @@ def get_worker_loop() -> asyncio.AbstractEventLoop:
 
 def _init_worker_process(app, hostname: str) -> None:
     """Initialize Celery child process state and bind one asyncio loop."""
-    global _runner
+    global _runner, _worker_org_settings
 
     celery_process_initializer(app, hostname)
     if _runner is not None:
@@ -81,11 +123,13 @@ def _init_worker_process(app, hostname: str) -> None:
 
     _runner = asyncio.Runner()
     _runner.run(init_db_pool())
+    _worker_org_settings = None
+    configure_celery_from_org_settings()
 
 
 def _shutdown_worker_process(pid: int, exitcode: int) -> None:
     """Close DB pool and tear down the worker asyncio loop."""
-    global _runner
+    global _runner, _worker_org_settings
 
     try:
         if _runner is not None:
@@ -94,6 +138,7 @@ def _shutdown_worker_process(pid: int, exitcode: int) -> None:
             _runner.run(close_db_pool())
             _runner.close()
             _runner = None
+            _worker_org_settings = None
     finally:
         celery_process_destructor(pid, exitcode)
 

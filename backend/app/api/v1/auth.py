@@ -39,6 +39,7 @@ from app.services.identity_provider import (
     provision_user_from_claims,
 )
 from app.services.install import authenticate_local_user
+from app.services.system_settings import ensure_organization_settings
 from app.services.teams import list_users
 from app.services.users import assert_user_can_login
 
@@ -83,15 +84,18 @@ def _resolve_redirect(state: str | None, frontend_url: str) -> str:
 def _apply_session_cookie(
     response: RedirectResponse,
     session_id: str,
+    *,
+    auth_enabled: bool,
+    frontend_url: str,
+    session_ttl_seconds: int,
 ) -> RedirectResponse:
-    settings = get_code_review_settings()
     response.set_cookie(
         key=SESSION_COOKIE,
         value=session_id,
         httponly=True,
-        secure=settings.auth_enabled and "localhost" not in settings.frontend_url,
+        secure=auth_enabled and "localhost" not in frontend_url,
         samesite="lax",
-        max_age=settings.session_ttl_seconds,
+        max_age=session_ttl_seconds,
     )
     return response
 
@@ -139,18 +143,19 @@ async def login(
     request: Request,
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> RedirectResponse:
-    settings = get_code_review_settings()
-    if not settings.auth_enabled:
-        return RedirectResponse(url=settings.frontend_url)
+    infra = get_code_review_settings()
+    org = await ensure_organization_settings(conn)
+    if not infra.auth_enabled:
+        return RedirectResponse(url=org.frontend_url)
 
     idp = await get_enabled_identity_provider(conn)
     if idp is None:
         return RedirectResponse(
-            url=f"{settings.frontend_url.rstrip('/')}/login?error=idp_not_configured"
+            url=f"{org.frontend_url.rstrip('/')}/login?error=idp_not_configured"
         )
 
-    return_to = request.query_params.get("return_to", settings.frontend_url)
-    redirect_target = _resolve_redirect(return_to, settings.frontend_url)
+    return_to = request.query_params.get("return_to", org.frontend_url)
+    redirect_target = _resolve_redirect(return_to, org.frontend_url)
     state = await create_auth_state(return_to=redirect_target)
 
     if idp.protocol == "saml":
@@ -158,7 +163,7 @@ async def login(
         url = auth.login(return_to=state)
         return RedirectResponse(url=url)
 
-    url = await build_authorization_url(row=idp, state=state)
+    url = await build_authorization_url(conn=conn, row=idp, state=state)
     return RedirectResponse(url=url)
 
 
@@ -169,7 +174,8 @@ async def callback(
     state: str | None = None,
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> RedirectResponse:
-    settings = get_code_review_settings()
+    infra = get_code_review_settings()
+    org = await ensure_organization_settings(conn)
     if not code:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -190,7 +196,7 @@ async def callback(
             detail="OIDC not configured",
         )
 
-    userinfo = await exchange_code(row=idp, code=code)
+    userinfo = await exchange_code(conn=conn, row=idp, code=code)
     sub = extract_nested_claim(userinfo, idp.sub_claim) or str(userinfo.get("sub", ""))
     email = extract_nested_claim(userinfo, idp.email_claim) or str(
         userinfo.get("email", "")
@@ -217,9 +223,15 @@ async def callback(
         ) from exc
 
     session_id = await _complete_login(conn, user)
-    redirect_url = _resolve_redirect(return_to, settings.frontend_url)
+    redirect_url = _resolve_redirect(return_to, org.frontend_url)
     redirect = RedirectResponse(url=redirect_url, status_code=302)
-    return _apply_session_cookie(redirect, session_id)
+    return _apply_session_cookie(
+        redirect,
+        session_id,
+        auth_enabled=infra.auth_enabled,
+        frontend_url=org.frontend_url,
+        session_ttl_seconds=org.session_ttl_seconds,
+    )
 
 
 @router.get("/saml/login")
@@ -227,9 +239,10 @@ async def saml_login(
     request: Request,
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> RedirectResponse:
-    settings = get_code_review_settings()
-    if not settings.auth_enabled:
-        return RedirectResponse(url=settings.frontend_url)
+    infra = get_code_review_settings()
+    org = await ensure_organization_settings(conn)
+    if not infra.auth_enabled:
+        return RedirectResponse(url=org.frontend_url)
 
     idp = await get_enabled_identity_provider(conn)
     if idp is None or idp.protocol != "saml":
@@ -238,8 +251,8 @@ async def saml_login(
             detail="SAML not configured",
         )
 
-    return_to = request.query_params.get("return_to", settings.frontend_url)
-    redirect_target = _resolve_redirect(return_to, settings.frontend_url)
+    return_to = request.query_params.get("return_to", org.frontend_url)
+    redirect_target = _resolve_redirect(return_to, org.frontend_url)
     state = await create_auth_state(return_to=redirect_target)
     auth = build_saml_auth(request, idp)
     url = auth.login(return_to=state)
@@ -253,7 +266,8 @@ async def saml_acs(
     saml_response: str = Form(default="", alias="SAMLResponse"),
     relay_state: str = Form(default="", alias="RelayState"),
 ) -> RedirectResponse:
-    settings = get_code_review_settings()
+    infra = get_code_review_settings()
+    org = await ensure_organization_settings(conn)
     idp = await get_enabled_identity_provider(conn)
     if idp is None or idp.protocol != "saml":
         raise HTTPException(
@@ -274,7 +288,7 @@ async def saml_acs(
             detail=str(exc),
         ) from exc
 
-    return_to = await consume_auth_state(relay_state) or settings.frontend_url
+    return_to = await consume_auth_state(relay_state) or org.frontend_url
     sub = extract_nested_claim(claims, idp.sub_claim) or claims.get("sub", "")
     email = extract_nested_claim(claims, idp.email_claim) or claims.get("email", "")
     name = extract_nested_claim(claims, idp.name_claim) or claims.get("name", "")
@@ -297,9 +311,15 @@ async def saml_acs(
         ) from exc
 
     session_id = await _complete_login(conn, user)
-    redirect_url = _resolve_redirect(return_to, settings.frontend_url)
+    redirect_url = _resolve_redirect(return_to, org.frontend_url)
     redirect = RedirectResponse(url=redirect_url, status_code=302)
-    return _apply_session_cookie(redirect, session_id)
+    return _apply_session_cookie(
+        redirect,
+        session_id,
+        auth_enabled=infra.auth_enabled,
+        frontend_url=org.frontend_url,
+        session_ttl_seconds=org.session_ttl_seconds,
+    )
 
 
 @router.get("/saml/metadata")
@@ -328,15 +348,21 @@ async def saml_metadata(
     )
 
 
-def _set_json_session_cookie(response: Response, session_id: str) -> None:
-    settings = get_code_review_settings()
+def _set_json_session_cookie(
+    response: Response,
+    session_id: str,
+    *,
+    auth_enabled: bool,
+    frontend_url: str,
+    session_ttl_seconds: int,
+) -> None:
     response.set_cookie(
         key=SESSION_COOKIE,
         value=session_id,
         httponly=True,
-        secure=settings.auth_enabled and "localhost" not in settings.frontend_url,
+        secure=auth_enabled and "localhost" not in frontend_url,
         samesite="lax",
-        max_age=settings.session_ttl_seconds,
+        max_age=session_ttl_seconds,
     )
 
 
@@ -358,13 +384,20 @@ async def local_login(
         )
 
     session_id = await _complete_login(conn, user)
-    _set_json_session_cookie(response, session_id)
-    settings = get_code_review_settings()
+    infra = get_code_review_settings()
+    org = await ensure_organization_settings(conn)
+    _set_json_session_cookie(
+        response,
+        session_id,
+        auth_enabled=infra.auth_enabled,
+        frontend_url=org.frontend_url,
+        session_ttl_seconds=org.session_ttl_seconds,
+    )
     team_ids = await get_accessible_team_ids(conn, user)
     return MeResponse(
         user=_user_response(user),
         team_ids=team_ids,
-        auth_enabled=settings.auth_enabled,
+        auth_enabled=infra.auth_enabled,
     )
 
 

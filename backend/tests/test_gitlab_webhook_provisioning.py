@@ -18,6 +18,7 @@ from app.services.public_urls import (
     is_webhook_url_unreachable_from_gitlab_saas,
 )
 from tests.helpers.git_connections import make_connection_row
+from tests.helpers.org_settings import sample_org_settings
 
 
 def test_gitlab_oauth_webhook_auto_provision_enabled() -> None:
@@ -38,15 +39,9 @@ def test_gitlab_webhook_base_url_keeps_internal_hostname(
     agent_callback_url: str,
     expected_host: str,
 ) -> None:
-    settings = CodeReviewSettings(
-        agent_callback_url=agent_callback_url,
-        public_api_url="",
-    )
-    with patch(
-        "app.services.public_urls.get_code_review_settings",
-        return_value=settings,
-    ):
-        url = gitlab_webhook_base_url()
+    infra = CodeReviewSettings(agent_callback_url=agent_callback_url)
+    org = sample_org_settings(public_api_url="")
+    url = gitlab_webhook_base_url(org, infra)
     assert expected_host in url
 
 

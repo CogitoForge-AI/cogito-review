@@ -92,29 +92,28 @@ In Kubernetes mode the worker does not use the Docker socket. Agent workspace is
 
 ## Environment configuration
 
-Important runtime environment groups:
+Configuration is split into **infrastructure env** (set at deploy time, not editable in the UI) and **system settings** (stored in PostgreSQL, editable by org admins under **Settings → System**).
 
-### Application and database
+### Infrastructure env (deploy time)
+
+#### Application and database
 
 - `DATABASE_URL`
 - `APP_PORT`
 - pool sizing settings
 
-### Worker and runtime
+#### Worker and runtime
 
 Shared:
 
 - `COGITO_REVIEW_RUNTIME_PROVIDER` (`docker` or `k8s`)
 - `COGITO_REVIEW_CELERY_BROKER_URL`
 - `COGITO_REVIEW_WORKSPACE_ROOT`
-- `COGITO_REVIEW_AGENT_IMAGE`
 
 Docker-only:
 
 - `COGITO_REVIEW_DOCKER_HOST`
 - `COGITO_REVIEW_AGENT_NETWORK`
-- `COGITO_REVIEW_AGENT_MEM_LIMIT`
-- `COGITO_REVIEW_AGENT_CPUS`
 
 Kubernetes-only:
 
@@ -123,17 +122,38 @@ Kubernetes-only:
 - `COGITO_REVIEW_K8S_SCALING_POLICY_REF`
 - `COGITO_REVIEW_K8S_KUBECONFIG_PATH` (optional)
 
-### Agent callback security
+#### Agent callback security
 
 - `COGITO_REVIEW_AGENT_CALLBACK_URL`
 - `COGITO_REVIEW_AGENT_CALLBACK_SECRET`
 
-### Auth and secrets
+#### Auth bootstrap and secrets
 
 - `COGITO_REVIEW_AUTH_ENABLED`
 - `COGITO_REVIEW_SESSION_SECRET`
 - `COGITO_REVIEW_SECRETS_ENCRYPTION_KEY`
-- `COGITO_REVIEW_FRONTEND_URL`
+- `COGITO_REVIEW_BOOTSTRAP_ORG_ADMIN_EMAIL`
+
+#### Observability
+
+- `COGITO_REVIEW_METRICS_ENABLED`
+- `COGITO_REVIEW_METRICS_BIND_HOST`
+- `COGITO_REVIEW_METRICS_BIND_PORT`
+
+### System settings (database, UI)
+
+Org admins configure these via **Settings → System** after install. They are **not** read from env. Migration `028_organization_system_settings.sql` seeds defaults for the default organization.
+
+| Group | Examples |
+| --- | --- |
+| General | `frontend_url`, `public_api_url`, `session_ttl_seconds`, organization name |
+| Review | `review_timeout_seconds`, `opencode_agent`, `default_system_prompt` |
+| Analytics | rolling/backfill windows, rollup intervals |
+| Runtime limits | `agent_image`, `agent_mem_limit`, `agent_cpus`, `worker_concurrency` |
+| Application | `cors_origins`, `recent_review_limit` |
+| GitHub App | App ID, slug, private key, webhook secret (encrypted in DB) |
+
+Some fields require a service restart after save (`cors_origins`, `worker_concurrency`). Review runtime fields apply on the next job when the worker reads from the database.
 
 ### GitHub.com (two options)
 
@@ -141,24 +161,19 @@ GitHub.com supports **two team connection methods** — a team may use one or bo
 
 | Method | `auth_type` | When to use |
 | --- | --- | --- |
-| **GitHub App** | `app` | Recommended for orgs; requires server `COGITO_REVIEW_GITHUB_APP_*` env vars |
+| **GitHub App** | `app` | Recommended for orgs; configure under **Settings → System → GitHub App** |
 | **Personal access token** | `pat` | Simple setup; no GitHub App required; webhook secret per repository |
 
-**GitHub App** env vars (App method only):
-
-- `COGITO_REVIEW_GITHUB_APP_ID` — numeric App ID from GitHub App settings
-- `COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY` — PEM private key generated when the App is created (see [GitHub App credentials](#github-app-credentials))
-- `COGITO_REVIEW_GITHUB_APP_WEBHOOK_SECRET` — webhook secret from GitHub App settings (verifies inbound App webhooks)
-- `COGITO_REVIEW_GITHUB_APP_SLUG` — public app slug (for example `acme-code-review`), used in the install URL
+**GitHub App** credentials (App method only) are stored encrypted in `organization_github_app`, not in env.
 
 Setup URL (GitHub App settings): `{backend}/api/v1/github/app/callback`
 Webhook URL: `{backend}/api/v1/webhooks/github/app`
 
-**Full step-by-step guide (create App, permissions, events, env vars, troubleshooting):** `website/content/deployment/github-app-setup.md`
+**Full step-by-step guide (create App, permissions, events, troubleshooting):** `website/content/deployment/github-app-setup.md`
 
 ## GitHub App credentials
 
-`COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY` is a **deployment secret**. It is never stored in PostgreSQL.
+GitHub App private keys are stored **encrypted in PostgreSQL** (`organization_github_app`), not in deployment env vars.
 
 **Purpose:** the backend signs short-lived App JWTs (RS256, ~9 minutes) with this key. Those JWTs authenticate Cogito Review as the GitHub App when calling:
 
@@ -166,27 +181,14 @@ Webhook URL: `{backend}/api/v1/webhooks/github/app`
 - `GET /app/installations/{id}` (metadata after install callback)
 - `GET /installation/repositories` (repo picker; via installation token)
 
-This is separate from **installation access tokens** (minted at runtime, ~1 hour TTL) and from **`COGITO_REVIEW_GITHUB_APP_WEBHOOK_SECRET`** (inbound webhook verification).
+This is separate from **installation access tokens** (minted at runtime, ~1 hour TTL) and from the **webhook secret** (inbound webhook verification).
 
-**How to obtain the private key:**
+**How to configure:**
 
-1. GitHub → **Settings → Developer settings → GitHub Apps → New GitHub App** (or open the existing Cogito Review app).
-2. Configure permissions: Contents (read), Pull requests (read/write), Checks (read), Metadata (read).
-3. Subscribe to events: `pull_request`, `pull_request_review_comment`, `installation`, `installation_repositories`.
-4. Click **Generate a private key**. GitHub downloads a `.pem` file **once**; store it securely.
-5. Copy the **App ID** and **Webhook secret** from the same page.
+1. Create the GitHub App (see `website/content/deployment/github-app-setup.md`).
+2. As org admin, open **Settings → System → GitHub App** and enter App ID, slug, private key, and webhook secret.
 
-**Configuration formats** (backend accepts any of):
-
-```bash
-# Inline PEM with escaped newlines (standard GitHub App RSA PEM file contents)
-COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY="<paste-pem-with-escaped-newlines>"
-
-# Base64-encoded PEM (common in CI/Kubernetes)
-COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY="<base64-of-pem-file>"
-```
-
-Do not commit `.pem` files. To rotate: generate a new key in GitHub App settings, update the env var, rolling-restart API and worker processes.
+Do not commit `.pem` files. To rotate: generate a new key in GitHub App settings, update via System settings, then rolling-restart API and worker processes if needed.
 
 See also: `website/content/deployment/github-app-setup.md`.
 

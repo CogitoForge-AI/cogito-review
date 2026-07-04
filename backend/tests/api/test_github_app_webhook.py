@@ -1,6 +1,8 @@
 import hashlib
 import hmac
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
@@ -8,16 +10,52 @@ import pytest
 from fastapi.responses import JSONResponse
 from httpx import AsyncClient
 
+from app.services.system_settings import GithubAppCredentials
 from tests.helpers.git_connections import (
     DEFAULT_CONNECTION_ID,
     make_connection_row,
     make_repo_integration_row,
 )
+from tests.helpers.org_settings import sample_org_settings
 
 
 def _sign_github_payload(body: bytes, secret: str) -> str:
     digest = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
     return f"sha256={digest}"
+
+
+def _github_credentials(*, webhook_secret: str = "whsec_test") -> GithubAppCredentials:
+    return GithubAppCredentials(
+        github_app_id="1",
+        github_app_slug="test-app",
+        github_app_private_key="key",
+        github_app_webhook_secret=webhook_secret,
+    )
+
+
+@contextmanager
+def _github_webhook_patches(
+    *,
+    webhook_secret: str = "whsec_test",
+    review_timeout_seconds: int = 600,
+) -> Iterator[None]:
+    with (
+        patch(
+            "app.api.v1.webhooks.load_github_app_credentials",
+            new=AsyncMock(
+                return_value=_github_credentials(webhook_secret=webhook_secret),
+            ),
+        ),
+        patch(
+            "app.api.v1.webhooks.ensure_organization_settings",
+            new=AsyncMock(
+                return_value=sample_org_settings(
+                    review_timeout_seconds=review_timeout_seconds,
+                )
+            ),
+        ),
+    ):
+        yield
 
 
 @pytest.mark.integration
@@ -26,10 +64,7 @@ async def test_github_app_webhook_rejects_invalid_signature(
     admin_client_with_db: AsyncClient,
 ) -> None:
     body = json.dumps({"action": "opened"}).encode()
-    with patch(
-        "app.api.v1.webhooks.get_code_review_settings",
-    ) as get_settings:
-        get_settings.return_value.github_app_webhook_secret = "whsec_test"
+    with _github_webhook_patches():
         response = await admin_client_with_db.post(
             "/api/v1/webhooks/github/app",
             content=body,
@@ -60,10 +95,7 @@ async def test_github_app_webhook_ignores_unknown_installation(
     }
     body = json.dumps(payload).encode()
     secret = "whsec_test"
-    with patch(
-        "app.api.v1.webhooks.get_code_review_settings",
-    ) as get_settings:
-        get_settings.return_value.github_app_webhook_secret = secret
+    with _github_webhook_patches(webhook_secret=secret):
         response = await admin_client_with_db.post(
             "/api/v1/webhooks/github/app",
             content=body,
@@ -107,11 +139,7 @@ async def test_github_app_webhook_routes_to_integration(
         connection_id=DEFAULT_CONNECTION_ID,
         repo_full_name="acme/app",
     )
-    with patch(
-        "app.api.v1.webhooks.get_code_review_settings",
-    ) as get_settings:
-        get_settings.return_value.github_app_webhook_secret = secret
-        get_settings.return_value.review_timeout_seconds = 600
+    with _github_webhook_patches(webhook_secret=secret):
         with patch(
             "app.repositories.git_provider_connections.GitProviderConnectionRepository.get_active_by_installation_id",
             new=AsyncMock(return_value=connection),
@@ -169,11 +197,7 @@ async def test_github_app_webhook_routes_review_comment_for_analytics(
         connection_id=DEFAULT_CONNECTION_ID,
         repo_full_name="acme/app",
     )
-    with patch(
-        "app.api.v1.webhooks.get_code_review_settings",
-    ) as get_settings:
-        get_settings.return_value.github_app_webhook_secret = secret
-        get_settings.return_value.review_timeout_seconds = 600
+    with _github_webhook_patches(webhook_secret=secret):
         with patch(
             "app.repositories.git_provider_connections.GitProviderConnectionRepository.get_active_by_installation_id",
             new=AsyncMock(return_value=connection),

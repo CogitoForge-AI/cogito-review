@@ -6,7 +6,6 @@ from coreview_shared.git.gitlab_oauth import GitLabOAuthError
 from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import RedirectResponse
 
-from app.config import get_code_review_settings
 from app.dependencies import get_conn
 from app.schemas.git_connection import (
     GitLabOAuthRedirectUriResponse,
@@ -17,6 +16,7 @@ from app.services.git_connection_providers.gitlab_oauth import gitlab_oauth_redi
 from app.services.git_connections import complete_gitlab_oauth_connection
 from app.services.git_credential_validation import GitCredentialValidationError
 from app.services.public_urls import gitlab_webhook_base_url
+from app.services.system_settings import ensure_organization_settings
 
 router = APIRouter()
 
@@ -43,8 +43,8 @@ async def gitlab_oauth_callback(
     state: str | None = Query(None),
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> RedirectResponse:
-    settings = get_code_review_settings()
-    frontend = settings.frontend_url.rstrip("/")
+    org = await ensure_organization_settings(conn)
+    frontend = org.frontend_url.rstrip("/")
     team_id: UUID | None = None
     if not code or not state:
         return RedirectResponse(

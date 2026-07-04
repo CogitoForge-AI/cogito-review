@@ -18,6 +18,7 @@ from app.services.review_rereview import (
     resolve_latest_pr_metadata,
 )
 from tests.conftest import make_dev_user, make_effective_permissions, make_review_row
+from tests.helpers.org_settings import sample_org_settings
 
 
 def _review_row(
@@ -295,6 +296,10 @@ async def test_prepare_rereview_recovers_stale_in_progress_review() -> None:
         patch(
             "app.services.review_rereview.resolve_latest_pr_metadata",
             AsyncMock(return_value=_pr_metadata(head_sha=review.head_sha)),
+        ),
+        patch(
+            "app.services.review_rereview.ensure_organization_settings",
+            AsyncMock(return_value=sample_org_settings()),
         ),
     ):
         result = await prepare_rereview(conn, review.id)

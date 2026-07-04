@@ -42,6 +42,14 @@ class PermissionChecker:
         action_key = action.value
         scope_key = resolved_scope.value
 
+        if user.is_superuser:
+            return PermissionDecision(
+                allowed=True,
+                action=action_key,
+                scope=scope_key,
+                role_key=RoleKey.ORG_ADMIN.value,
+            )
+
         org_roles = await self._resolve_org_roles(user)
         matrix = await PermissionCache.get_matrix(self._repo)
 

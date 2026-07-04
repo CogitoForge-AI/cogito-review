@@ -599,8 +599,58 @@ export interface paths {
         /** Get Git Connections */
         get: operations["get_git_connections_api_v1_teams__team_id__git_connections_get"];
         put?: never;
-        /** Post Git Connection */
-        post: operations["post_git_connection_api_v1_teams__team_id__git_connections_post"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/git-connections/gitlab/oauth/authorize-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Gitlab Oauth Authorize Url */
+        post: operations["post_gitlab_oauth_authorize_url_api_v1_teams__team_id__git_connections_gitlab_oauth_authorize_url_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/git-connections/ado/oauth/authorize-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Ado Oauth Authorize Url */
+        post: operations["post_ado_oauth_authorize_url_api_v1_teams__team_id__git_connections_ado_oauth_authorize_url_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/git-connections/bitbucket/oauth/authorize-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Bitbucket Oauth Authorize Url */
+        post: operations["post_bitbucket_oauth_authorize_url_api_v1_teams__team_id__git_connections_bitbucket_oauth_authorize_url_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -650,6 +700,244 @@ export interface paths {
         };
         /** Get Connection Repositories */
         get: operations["get_connection_repositories_api_v1_teams__team_id__git_connections__connection_id__repositories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/git-connections/github/install-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Github App Install Url */
+        get: operations["get_github_app_install_url_api_v1_teams__team_id__git_connections_github_install_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{team_id}/git-connections/github/finish-install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish Github App Installation */
+        post: operations["finish_github_app_installation_api_v1_teams__team_id__git_connections_github_finish_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git-providers/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Git Provider Capabilities */
+        get: operations["get_git_provider_capabilities_api_v1_git_providers_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/github/app/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Github App Configuration Status */
+        get: operations["get_github_app_configuration_status_api_v1_github_app_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/github/app/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Github App Callback */
+        get: operations["github_app_callback_api_v1_github_app_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gitlab/oauth/redirect-uri": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Gitlab Oauth Redirect Uri */
+        get: operations["get_gitlab_oauth_redirect_uri_api_v1_gitlab_oauth_redirect_uri_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gitlab/oauth/webhook-provision-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Gitlab Webhook Provision Status */
+        get: operations["get_gitlab_webhook_provision_status_api_v1_gitlab_oauth_webhook_provision_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gitlab/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gitlab Oauth Callback */
+        get: operations["gitlab_oauth_callback_api_v1_gitlab_oauth_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ado/oauth/redirect-uri": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ado Oauth Redirect Uri */
+        get: operations["get_ado_oauth_redirect_uri_api_v1_ado_oauth_redirect_uri_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ado/oauth/webhook-provision-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ado Webhook Provision Status */
+        get: operations["get_ado_webhook_provision_status_api_v1_ado_oauth_webhook_provision_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ado/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ado Oauth Callback */
+        get: operations["ado_oauth_callback_api_v1_ado_oauth_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bitbucket/oauth/redirect-uri": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bitbucket Oauth Redirect Uri */
+        get: operations["get_bitbucket_oauth_redirect_uri_api_v1_bitbucket_oauth_redirect_uri_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bitbucket/oauth/webhook-provision-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bitbucket Webhook Provision Status */
+        get: operations["get_bitbucket_webhook_provision_status_api_v1_bitbucket_oauth_webhook_provision_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bitbucket/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bitbucket Oauth Callback */
+        get: operations["bitbucket_oauth_callback_api_v1_bitbucket_oauth_callback_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -816,6 +1104,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/system": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get System Settings */
+        get: operations["get_system_settings_api_v1_settings_system_get"];
+        /** Put System Settings */
+        put: operations["put_system_settings_api_v1_settings_system_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/system/github-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Github App Settings */
+        put: operations["put_github_app_settings_api_v1_settings_system_github_app_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/repos": {
         parameters: {
             query?: never;
@@ -847,6 +1170,23 @@ export interface paths {
         get: operations["get_repo_integration_legacy_api_v1_settings_repos__integration_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/github/app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Github App Webhook */
+        post: operations["github_app_webhook_api_v1_webhooks_github_app_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1044,6 +1384,66 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdoOAuthAuthorizeRequest */
+        AdoOAuthAuthorizeRequest: {
+            /** Organization */
+            organization: string;
+            /** Tenant Id */
+            tenant_id: string;
+            /** Client Id */
+            client_id: string;
+            /** Client Secret */
+            client_secret: string;
+        };
+        /** AdoOAuthAuthorizeUrlResponse */
+        AdoOAuthAuthorizeUrlResponse: {
+            /** Url */
+            url: string;
+        };
+        /** AdoOAuthRedirectUriResponse */
+        AdoOAuthRedirectUriResponse: {
+            /** Redirect Uri */
+            redirect_uri: string;
+        };
+        /** AdoWebhookProvisionStatusResponse */
+        AdoWebhookProvisionStatusResponse: {
+            /** Auto Provision Available */
+            auto_provision_available: boolean;
+            /**
+             * Public Api Base Url
+             * @default
+             */
+            public_api_base_url: string;
+        };
+        /** BitbucketOAuthAuthorizeRequest */
+        BitbucketOAuthAuthorizeRequest: {
+            /** Workspace */
+            workspace: string;
+            /** Client Id */
+            client_id: string;
+            /** Client Secret */
+            client_secret: string;
+        };
+        /** BitbucketOAuthAuthorizeUrlResponse */
+        BitbucketOAuthAuthorizeUrlResponse: {
+            /** Url */
+            url: string;
+        };
+        /** BitbucketOAuthRedirectUriResponse */
+        BitbucketOAuthRedirectUriResponse: {
+            /** Redirect Uri */
+            redirect_uri: string;
+        };
+        /** BitbucketWebhookProvisionStatusResponse */
+        BitbucketWebhookProvisionStatusResponse: {
+            /** Auto Provision Available */
+            auto_provision_available: boolean;
+            /**
+             * Public Api Base Url
+             * @default
+             */
+            public_api_base_url: string;
+        };
         /** Body_saml_acs_api_v1_auth_saml_acs_post */
         Body_saml_acs_api_v1_auth_saml_acs_post: {
             /**
@@ -1227,31 +1627,6 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
-        /** GitConnectionCreate */
-        GitConnectionCreate: {
-            /** Git Provider */
-            git_provider: string;
-            /**
-             * Instance Url
-             * @default
-             */
-            instance_url: string;
-            /**
-             * Auth Type
-             * @default pat
-             */
-            auth_type: string;
-            /**
-             * Token
-             * @default
-             */
-            token: string;
-            /**
-             * External Account Id
-             * @default
-             */
-            external_account_id: string;
-        };
         /** GitConnectionListResponse */
         GitConnectionListResponse: {
             /** Items */
@@ -1322,6 +1697,76 @@ export interface components {
             revoked_at: string;
             /** Linked Repo Count */
             linked_repo_count: number;
+        };
+        /** GitHubAppInstallUrlResponse */
+        GitHubAppInstallUrlResponse: {
+            /** Url */
+            url: string;
+        };
+        /** GitHubAppStatusResponse */
+        GitHubAppStatusResponse: {
+            /** Configured */
+            configured: boolean;
+            /**
+             * Slug
+             * @default
+             */
+            slug: string;
+        };
+        /** GitLabOAuthAuthorizeRequest */
+        GitLabOAuthAuthorizeRequest: {
+            /**
+             * Instance Url
+             * @default
+             */
+            instance_url: string;
+            /** Client Id */
+            client_id: string;
+            /** Client Secret */
+            client_secret: string;
+        };
+        /** GitLabOAuthAuthorizeUrlResponse */
+        GitLabOAuthAuthorizeUrlResponse: {
+            /** Url */
+            url: string;
+        };
+        /** GitLabOAuthRedirectUriResponse */
+        GitLabOAuthRedirectUriResponse: {
+            /** Redirect Uri */
+            redirect_uri: string;
+        };
+        /** GitLabWebhookProvisionStatusResponse */
+        GitLabWebhookProvisionStatusResponse: {
+            /** Auto Provision Available */
+            auto_provision_available: boolean;
+            /**
+             * Public Api Base Url
+             * @default
+             */
+            public_api_base_url: string;
+        };
+        /** GitProviderCapabilitiesListResponse */
+        GitProviderCapabilitiesListResponse: {
+            /** Items */
+            items: components["schemas"]["GitProviderCapabilitiesResponse"][];
+        };
+        /** GitProviderCapabilitiesResponse */
+        GitProviderCapabilitiesResponse: {
+            /** Git Provider */
+            git_provider: string;
+            /** Connection Methods */
+            connection_methods: string[];
+            /** Repo Methods */
+            repo_methods: string[];
+            /** Instance Url Kind */
+            instance_url_kind: string;
+            /** Pat Repo Only */
+            pat_repo_only: boolean;
+            /**
+             * Connection Method Stubs
+             * @default []
+             */
+            connection_method_stubs: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1661,11 +2106,13 @@ export interface components {
              * Format: uuid
              */
             team_id: string;
+            /** Connection Id */
+            connection_id: string | null;
             /**
-             * Connection Id
-             * Format: uuid
+             * Credential Method
+             * @enum {string}
              */
-            connection_id: string;
+            credential_method: "connection" | "pat";
             /** External Repo Id */
             external_repo_id: string;
             /** Name */
@@ -1683,7 +2130,7 @@ export interface components {
             /** Enabled */
             enabled: boolean;
             /** Connection Status */
-            connection_status: string;
+            connection_status: string | null;
             /** Github Webhook Secret Configured */
             github_webhook_secret_configured: boolean;
             /** Ado Organization */
@@ -1789,11 +2236,13 @@ export interface components {
         };
         /** RepoIntegrationCreate */
         RepoIntegrationCreate: {
+            /** Connection Id */
+            connection_id?: string | null;
             /**
-             * Connection Id
-             * Format: uuid
+             * Token
+             * @default
              */
-            connection_id: string;
+            token: string;
             /**
              * External Repo Id
              * @default
@@ -1904,11 +2353,13 @@ export interface components {
              * Format: uuid
              */
             team_id: string;
+            /** Connection Id */
+            connection_id: string | null;
             /**
-             * Connection Id
-             * Format: uuid
+             * Credential Method
+             * @enum {string}
              */
-            connection_id: string;
+            credential_method: "connection" | "pat";
             /** External Repo Id */
             external_repo_id: string;
             /** Name */
@@ -1926,7 +2377,7 @@ export interface components {
             /** Enabled */
             enabled: boolean;
             /** Connection Status */
-            connection_status: string;
+            connection_status: string | null;
             /** Github Webhook Secret Configured */
             github_webhook_secret_configured: boolean;
             /** Ado Organization */
@@ -1973,6 +2424,11 @@ export interface components {
              * @description owner/repo or org/project/repo — empty accepts all repositories
              */
             repo_full_name?: string | null;
+            /**
+             * Token
+             * @description Omit to keep; empty string clears PAT token
+             */
+            token?: string | null;
             /**
              * Github Webhook Secret
              * @description Omit to keep; empty string clears
@@ -2029,16 +2485,43 @@ export interface components {
         RepoIntegrationValidate: {
             /**
              * Integration Id
-             * @description When set, validates the stored integration connection and repo
+             * @description When set, validates the stored integration credentials and repo
              */
             integration_id?: string | null;
             /** Connection Id */
             connection_id?: string | null;
+            /** Git Provider */
+            git_provider?: string | null;
+            /**
+             * Token
+             * @default
+             */
+            token: string;
             /**
              * Repo Full Name
              * @default
              */
             repo_full_name: string;
+            /**
+             * Gitlab Base Url
+             * @default
+             */
+            gitlab_base_url: string;
+            /**
+             * Bitbucket Dc Base Url
+             * @default
+             */
+            bitbucket_dc_base_url: string;
+            /**
+             * Ado Organization
+             * @default
+             */
+            ado_organization: string;
+            /**
+             * Ado Project
+             * @default
+             */
+            ado_project: string;
         };
         /** ReviewAnalyticsHistoryPointResponse */
         ReviewAnalyticsHistoryPointResponse: {
@@ -2385,6 +2868,190 @@ export interface components {
             sp_cert: string;
             /** Sp Private Key */
             sp_private_key: string;
+        };
+        /** SystemGithubAppUpdate */
+        SystemGithubAppUpdate: {
+            /** Github App Id */
+            github_app_id: string;
+            /** Github App Slug */
+            github_app_slug: string;
+            /**
+             * Github App Private Key
+             * @description Omit or empty to keep existing private key
+             * @default
+             */
+            github_app_private_key: string;
+            /**
+             * Github App Webhook Secret
+             * @description Omit or empty to keep existing webhook secret
+             * @default
+             */
+            github_app_webhook_secret: string;
+        };
+        /** SystemSettingsAnalytics */
+        SystemSettingsAnalytics: {
+            /** Analytics Rolling Days */
+            analytics_rolling_days: number;
+            /** Analytics Low Sample Threshold */
+            analytics_low_sample_threshold: number;
+            /** Analytics Backfill Days */
+            analytics_backfill_days: number;
+            /** Analytics Rollup Interval Seconds */
+            analytics_rollup_interval_seconds: number;
+            /** Usage Rollup Window Days */
+            usage_rollup_window_days: number;
+            /** Usage Rollup Interval Seconds */
+            usage_rollup_interval_seconds: number;
+        };
+        /** SystemSettingsApplication */
+        SystemSettingsApplication: {
+            /** Cors Origins */
+            cors_origins: string[];
+            /** Recent Review Limit */
+            recent_review_limit: number;
+        };
+        /** SystemSettingsGeneral */
+        SystemSettingsGeneral: {
+            /** Organization Name */
+            organization_name: string;
+            /** Frontend Url */
+            frontend_url: string;
+            /** Public Api Url */
+            public_api_url: string;
+            /** Session Ttl Seconds */
+            session_ttl_seconds: number;
+        };
+        /** SystemSettingsGithubApp */
+        SystemSettingsGithubApp: {
+            /** Configured */
+            configured: boolean;
+            /** Github App Id */
+            github_app_id: string;
+            /** Github App Slug */
+            github_app_slug: string;
+            /** Private Key Configured */
+            private_key_configured: boolean;
+            /** Webhook Secret Configured */
+            webhook_secret_configured: boolean;
+        };
+        /** SystemSettingsInfrastructure */
+        SystemSettingsInfrastructure: {
+            /** Runtime Provider */
+            runtime_provider: string;
+            /** Workspace Root */
+            workspace_root: string;
+            /** Docker Host */
+            docker_host: string;
+            /** Agent Network */
+            agent_network: string;
+            /** K8S Namespace */
+            k8s_namespace: string;
+            /** K8S Run Namespace */
+            k8s_run_namespace: string;
+            /** K8S Installation Ref */
+            k8s_installation_ref: string;
+            /** K8S Runtime Policy Ref */
+            k8s_runtime_policy_ref: string;
+            /** K8S Scaling Policy Ref */
+            k8s_scaling_policy_ref: string;
+            /** Auth Enabled */
+            auth_enabled: boolean;
+            /** Bootstrap Org Admin Email */
+            bootstrap_org_admin_email: string;
+            /** Metrics Enabled */
+            metrics_enabled: boolean;
+            /** Metrics Bind Host */
+            metrics_bind_host: string;
+            /** Metrics Bind Port */
+            metrics_bind_port: number;
+            /** Static Dir */
+            static_dir: string;
+            /** App Version */
+            app_version: string;
+        };
+        /** SystemSettingsResponse */
+        SystemSettingsResponse: {
+            general: components["schemas"]["SystemSettingsGeneral"];
+            review: components["schemas"]["SystemSettingsReview"];
+            analytics: components["schemas"]["SystemSettingsAnalytics"];
+            runtime_limits: components["schemas"]["SystemSettingsRuntimeLimits"];
+            application: components["schemas"]["SystemSettingsApplication"];
+            github_app: components["schemas"]["SystemSettingsGithubApp"];
+            infrastructure: components["schemas"]["SystemSettingsInfrastructure"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** SystemSettingsReview */
+        SystemSettingsReview: {
+            /** Review Timeout Seconds */
+            review_timeout_seconds: number;
+            /** Opencode Agent */
+            opencode_agent: string;
+            /** Opencode Log Level */
+            opencode_log_level: string;
+            /** Default System Prompt */
+            default_system_prompt: string;
+            /** Stale Review Grace Seconds */
+            stale_review_grace_seconds: number;
+        };
+        /** SystemSettingsRuntimeLimits */
+        SystemSettingsRuntimeLimits: {
+            /** Agent Mem Limit */
+            agent_mem_limit: string;
+            /** Agent Cpus */
+            agent_cpus: number;
+            /** Worker Concurrency */
+            worker_concurrency: number;
+            /** Agent Image */
+            agent_image: string;
+        };
+        /** SystemSettingsUpdate */
+        SystemSettingsUpdate: {
+            /** Organization Name */
+            organization_name?: string | null;
+            /** Frontend Url */
+            frontend_url?: string | null;
+            /** Public Api Url */
+            public_api_url?: string | null;
+            /** Session Ttl Seconds */
+            session_ttl_seconds?: number | null;
+            /** Review Timeout Seconds */
+            review_timeout_seconds?: number | null;
+            /** Opencode Agent */
+            opencode_agent?: string | null;
+            /** Opencode Log Level */
+            opencode_log_level?: string | null;
+            /** Default System Prompt */
+            default_system_prompt?: string | null;
+            /** Stale Review Grace Seconds */
+            stale_review_grace_seconds?: number | null;
+            /** Analytics Rolling Days */
+            analytics_rolling_days?: number | null;
+            /** Analytics Low Sample Threshold */
+            analytics_low_sample_threshold?: number | null;
+            /** Analytics Backfill Days */
+            analytics_backfill_days?: number | null;
+            /** Analytics Rollup Interval Seconds */
+            analytics_rollup_interval_seconds?: number | null;
+            /** Usage Rollup Window Days */
+            usage_rollup_window_days?: number | null;
+            /** Usage Rollup Interval Seconds */
+            usage_rollup_interval_seconds?: number | null;
+            /** Agent Mem Limit */
+            agent_mem_limit?: string | null;
+            /** Agent Cpus */
+            agent_cpus?: number | null;
+            /** Worker Concurrency */
+            worker_concurrency?: number | null;
+            /** Agent Image */
+            agent_image?: string | null;
+            /** Cors Origins */
+            cors_origins?: string[] | null;
+            /** Recent Review Limit */
+            recent_review_limit?: number | null;
         };
         /** TeamCreate */
         TeamCreate: {
@@ -4072,7 +4739,7 @@ export interface operations {
             };
         };
     };
-    post_git_connection_api_v1_teams__team_id__git_connections_post: {
+    post_gitlab_oauth_authorize_url_api_v1_teams__team_id__git_connections_gitlab_oauth_authorize_url_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4085,17 +4752,91 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GitConnectionCreate"];
+                "application/json": components["schemas"]["GitLabOAuthAuthorizeRequest"];
             };
         };
         responses: {
             /** @description Successful Response */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GitConnectionResponse"];
+                    "application/json": components["schemas"]["GitLabOAuthAuthorizeUrlResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_ado_oauth_authorize_url_api_v1_teams__team_id__git_connections_ado_oauth_authorize_url_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdoOAuthAuthorizeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdoOAuthAuthorizeUrlResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_bitbucket_oauth_authorize_url_api_v1_teams__team_id__git_connections_bitbucket_oauth_authorize_url_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BitbucketOAuthAuthorizeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BitbucketOAuthAuthorizeUrlResponse"];
                 };
             };
             /** @description Validation Error */
@@ -4202,6 +4943,361 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RemoteRepositoryListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_github_app_install_url_api_v1_teams__team_id__git_connections_github_install_url_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubAppInstallUrlResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    finish_github_app_installation_api_v1_teams__team_id__git_connections_github_finish_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitConnectionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_git_provider_capabilities_api_v1_git_providers_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitProviderCapabilitiesListResponse"];
+                };
+            };
+        };
+    };
+    get_github_app_configuration_status_api_v1_github_app_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubAppStatusResponse"];
+                };
+            };
+        };
+    };
+    github_app_callback_api_v1_github_app_callback_get: {
+        parameters: {
+            query: {
+                installation_id: number;
+                state: string;
+                setup_action?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_gitlab_oauth_redirect_uri_api_v1_gitlab_oauth_redirect_uri_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitLabOAuthRedirectUriResponse"];
+                };
+            };
+        };
+    };
+    get_gitlab_webhook_provision_status_api_v1_gitlab_oauth_webhook_provision_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitLabWebhookProvisionStatusResponse"];
+                };
+            };
+        };
+    };
+    gitlab_oauth_callback_api_v1_gitlab_oauth_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ado_oauth_redirect_uri_api_v1_ado_oauth_redirect_uri_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdoOAuthRedirectUriResponse"];
+                };
+            };
+        };
+    };
+    get_ado_webhook_provision_status_api_v1_ado_oauth_webhook_provision_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdoWebhookProvisionStatusResponse"];
+                };
+            };
+        };
+    };
+    ado_oauth_callback_api_v1_ado_oauth_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_bitbucket_oauth_redirect_uri_api_v1_bitbucket_oauth_redirect_uri_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BitbucketOAuthRedirectUriResponse"];
+                };
+            };
+        };
+    };
+    get_bitbucket_webhook_provision_status_api_v1_bitbucket_oauth_webhook_provision_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BitbucketWebhookProvisionStatusResponse"];
+                };
+            };
+        };
+    };
+    bitbucket_oauth_callback_api_v1_bitbucket_oauth_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -4696,6 +5792,107 @@ export interface operations {
             };
         };
     };
+    get_system_settings_api_v1_settings_system_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_system_settings_api_v1_settings_system_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_github_app_settings_api_v1_settings_system_github_app_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemGithubAppUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_repo_integrations_legacy_api_v1_settings_repos_get: {
         parameters: {
             query?: {
@@ -4754,6 +5951,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RepoIntegrationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_app_webhook_api_v1_webhooks_github_app_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-GitHub-Event"?: string | null;
+                "X-GitHub-Delivery"?: string | null;
+                "X-Hub-Signature-256"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

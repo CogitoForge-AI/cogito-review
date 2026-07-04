@@ -40,7 +40,8 @@ class NotImplementedOAuthFlow:
 
 
 class NotImplementedGitAppFlow:
-    def is_configured(self) -> bool:
+    async def is_configured(self, conn) -> bool:
+        del conn
         return False
 
     async def build_install_url(

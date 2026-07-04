@@ -8,6 +8,7 @@ from app.observability.metrics import (
 )
 from app.providers.factory import build_runtime_provider
 from app.services.review_job_prepare import prepare_review_execution
+from app.services.system_settings import ensure_organization_settings
 
 logger = logging.getLogger(__name__)
 
@@ -21,8 +22,13 @@ async def dispatch_review_job(review_id: str) -> bool:
     settings = get_settings()
     infra = get_code_review_settings()
     request = await run_with_connection(prepare_review_execution, review_id)
+    org_settings = await run_with_connection(ensure_organization_settings)
 
-    runtime = build_runtime_provider(infra=infra, app_settings=settings)
+    runtime = build_runtime_provider(
+        infra=infra,
+        app_settings=settings,
+        org_settings=org_settings,
+    )
     try:
         result = await runtime.submit_execution(request)
     except Exception:

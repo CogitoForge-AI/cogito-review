@@ -3,6 +3,7 @@ import pytest
 from app.config import CodeReviewSettings
 from app.services.git_credentials import ResolvedGitCredentials
 from app.services.review_job_prepare import build_agent_environment
+from app.services.system_settings import OrganizationSettingsRowProxy
 from tests.conftest import make_review_row
 from tests.helpers.git_connections import make_repo_integration_row
 
@@ -11,13 +12,41 @@ def _infra(**overrides: object) -> CodeReviewSettings:
     defaults = {
         "agent_callback_url": "http://callback.example/hook",
         "agent_callback_secret": "callback-secret",
-        "opencode_agent": "code-reviewer",
-        "opencode_log_level": "INFO",
-        "review_timeout_seconds": 600,
         "workspace_root": "/workspaces",
     }
     defaults.update(overrides)
     return CodeReviewSettings(**defaults)  # type: ignore[arg-type]
+
+
+def _org_settings(**overrides: object) -> OrganizationSettingsRowProxy:
+    from uuid import UUID
+
+    defaults: dict[str, object] = {
+        "organization_id": UUID("00000000-0000-4000-8000-000000000001"),
+        "organization_name": "Default Organization",
+        "review_timeout_seconds": 600,
+        "opencode_agent": "code-reviewer",
+        "opencode_log_level": "INFO",
+        "default_system_prompt": "",
+        "stale_review_grace_seconds": 120,
+        "analytics_rolling_days": 7,
+        "analytics_low_sample_threshold": 5,
+        "analytics_backfill_days": 30,
+        "analytics_rollup_interval_seconds": 86400,
+        "usage_rollup_window_days": 30,
+        "usage_rollup_interval_seconds": 86400,
+        "session_ttl_seconds": 86400,
+        "frontend_url": "http://localhost:5173",
+        "public_api_url": "",
+        "agent_mem_limit": "1g",
+        "agent_cpus": 1.0,
+        "worker_concurrency": 1,
+        "agent_image": "cogito-review-agent:dev",
+        "cors_origins": ["http://localhost:5173"],
+        "recent_review_limit": 5,
+    }
+    defaults.update(overrides)
+    return OrganizationSettingsRowProxy(**defaults)  # type: ignore[arg-type]
 
 
 class _LlmProvider:
@@ -39,6 +68,7 @@ def test_build_agent_environment_includes_review_and_credentials() -> None:
         llm_provider=_LlmProvider(),
         git_credentials=credentials,
         infra=_infra(),
+        org_settings=_org_settings(),
     )
     assert env["COGITO_REVIEW_GITHUB_TOKEN"] == "ghp_test"
     assert env["COGITO_REVIEW_REPO_FULL_NAME"] == review.repo_full_name
@@ -60,6 +90,7 @@ def test_build_agent_environment_includes_ado_credentials() -> None:
         llm_provider=_LlmProvider(),
         git_credentials=credentials,
         infra=_infra(),
+        org_settings=_org_settings(),
     )
     assert env["COGITO_REVIEW_ADO_PAT"] == "ado-pat"
 
@@ -81,6 +112,7 @@ def test_build_agent_environment_includes_gitlab_credentials() -> None:
         llm_provider=_LlmProvider(),
         git_credentials=credentials,
         infra=_infra(),
+        org_settings=_org_settings(),
     )
     assert env["COGITO_REVIEW_GITLAB_TOKEN"] == "gl-token"
 
@@ -96,6 +128,7 @@ def test_build_agent_environment_includes_bitbucket_credentials() -> None:
         llm_provider=_LlmProvider(),
         git_credentials=credentials,
         infra=_infra(),
+        org_settings=_org_settings(),
     )
     assert env["COGITO_REVIEW_BITBUCKET_TOKEN"] == "bb-token"
 
@@ -117,6 +150,7 @@ def test_build_agent_environment_includes_bitbucket_dc_credentials() -> None:
         llm_provider=_LlmProvider(),
         git_credentials=credentials,
         infra=_infra(),
+        org_settings=_org_settings(),
     )
     assert env["COGITO_REVIEW_BITBUCKET_DC_TOKEN"] == "bbdc-token"
 
@@ -129,8 +163,9 @@ def test_build_agent_environment_includes_custom_system_prompt() -> None:
         llm_provider=_LlmProvider(),
         git_credentials=ResolvedGitCredentials(github_token="token"),
         infra=_infra(),
+        org_settings=_org_settings(default_system_prompt="Org prompt"),
     )
-    assert env["COGITO_REVIEW_SYSTEM_PROMPT"] == "Custom prompt"
+    assert env["COGITO_REVIEW_SYSTEM_PROMPT"] == "Org prompt\n\nCustom prompt"
 
 
 def test_build_agent_environment_omits_system_prompt_when_default() -> None:
@@ -141,6 +176,7 @@ def test_build_agent_environment_omits_system_prompt_when_default() -> None:
         llm_provider=_LlmProvider(),
         git_credentials=ResolvedGitCredentials(github_token="token"),
         infra=_infra(),
+        org_settings=_org_settings(),
     )
     assert "COGITO_REVIEW_SYSTEM_PROMPT" not in env
 
@@ -154,4 +190,5 @@ def test_build_agent_environment_requires_callback_config() -> None:
             llm_provider=_LlmProvider(),
             git_credentials=ResolvedGitCredentials(github_token="token"),
             infra=_infra(agent_callback_url=""),
+            org_settings=_org_settings(),
         )

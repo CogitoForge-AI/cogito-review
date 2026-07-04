@@ -18,6 +18,7 @@ from app.api.v1 import (
     rbac_settings,
     repos,
     reviews,
+    system_settings,
     team_repos,
     teams,
     usage,
@@ -90,6 +91,11 @@ v1_router.include_router(
     tags=["rbac"],
 )
 v1_router.include_router(usage.router, prefix="/usage", tags=["usage"])
+v1_router.include_router(
+    system_settings.router,
+    prefix="/settings/system",
+    tags=["system-settings"],
+)
 v1_router.include_router(
     repos.router,
     prefix="/settings/repos",
