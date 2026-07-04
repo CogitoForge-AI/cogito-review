@@ -84,11 +84,20 @@ async def test_github_app_install_url_when_configured(
         ) as get_settings:
             settings = get_settings.return_value
             settings.github_app_slug = "cogito-review"
-            response = await admin_client_with_db.get(
-                f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections/github/install-url",
-            )
+            with patch(
+                "app.services.git_connections.create_github_app_install_state",
+                return_value="signed-state",
+            ):
+                with patch(
+                    "app.services.git_connections.store_pending_github_app_install",
+                    new=AsyncMock(),
+                ):
+                    response = await admin_client_with_db.get(
+                        f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections/github/install-url",
+                    )
     assert response.status_code == 200, response.text
     assert "github.com/apps/cogito-review/installations/new" in response.json()["url"]
+    assert "state=signed-state" in response.json()["url"]
 
 
 @pytest.mark.integration
