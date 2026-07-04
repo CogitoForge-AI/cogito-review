@@ -32,6 +32,7 @@ class AgentSettings(BaseSettings):
     ado_organization: str = ""
     ado_project: str = ""
     ado_pat: str = ""
+    ado_use_bearer: bool = False
     gitlab_base_url: str = ""
     gitlab_token: str = ""
     bitbucket_token: str = ""

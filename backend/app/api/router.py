@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    ado_oauth,
     agent_callbacks,
     auth,
     dashboard,
@@ -55,6 +56,11 @@ v1_router.include_router(
     gitlab_oauth.router,
     prefix="/gitlab/oauth",
     tags=["gitlab-oauth"],
+)
+v1_router.include_router(
+    ado_oauth.router,
+    prefix="/ado/oauth",
+    tags=["ado-oauth"],
 )
 v1_router.include_router(
     identity_provider.router,

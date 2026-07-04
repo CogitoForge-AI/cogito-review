@@ -5,6 +5,7 @@ from coreview_shared.git.models import GitConfigValidationResult
 
 from app.providers.factory import build_git_provider
 from app.repositories.git_provider_connections import GitProviderConnectionRow
+from app.services.git_connection_providers.ado_repos import list_ado_repos
 from app.services.git_connection_providers.base import (
     GitConnectionProvider,
     RemoteRepository,
@@ -48,6 +49,16 @@ class PatGitConnectionProvider(GitConnectionProvider):
                 offset=offset,
             )
         if connection.git_provider == "azure-devops":
+            organization = connection.instance_url.strip()
+            if organization:
+                return await list_ado_repos(
+                    token,
+                    organization=organization,
+                    query=query,
+                    limit=limit,
+                    offset=offset,
+                    use_bearer=connection.auth_type == "oauth",
+                )
             return await _list_ado_repos(token, query=query, limit=limit, offset=offset)
         if connection.git_provider == "github":
             return await _list_github_repos(

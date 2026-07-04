@@ -53,6 +53,7 @@ def make_repo_integration_row(**overrides: object) -> RepoIntegrationRow:
         "ado_project": "",
         "ado_webhook_username": "",
         "ado_webhook_password": "",
+        "ado_service_hook_ids": [],
         "gitlab_base_url": "",
         "gitlab_webhook_secret": "",
         "bitbucket_webhook_secret": "",

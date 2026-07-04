@@ -61,6 +61,7 @@ def _build_git_provider(runtime: ReviewRuntimeConfig):
         pat=runtime.ado_pat,
         organization=runtime.ado_organization,
         project=runtime.ado_project,
+        use_bearer=runtime.ado_use_bearer,
     )
 
 

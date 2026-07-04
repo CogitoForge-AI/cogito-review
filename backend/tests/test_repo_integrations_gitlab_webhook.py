@@ -153,4 +153,4 @@ async def test_create_repo_integration_rolls_back_when_gitlab_webhook_fails() ->
         with pytest.raises(GitLabWebhookProvisionError):
             await create_repo_integration(conn, team_id, payload)
 
-    delete_mock.assert_awaited_once_with(conn, integration_id)
+    delete_mock.assert_awaited_once_with(conn, integration_id, skip_hook_cleanup=True)

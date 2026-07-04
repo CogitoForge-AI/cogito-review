@@ -35,6 +35,7 @@ class ReviewRuntimeConfig:
     ado_organization: str = ""
     ado_project: str = ""
     ado_pat: str = ""
+    ado_use_bearer: bool = False
     ado_webhook_username: str = ""
     ado_webhook_password: str = ""
     gitlab_base_url: str = ""

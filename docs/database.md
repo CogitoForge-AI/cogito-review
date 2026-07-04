@@ -126,11 +126,13 @@ Common columns:
 
 Provider-specific credential groups:
 
-- GitHub token and webhook secret
-- Azure DevOps organization, project, PAT, and webhook basic-auth pair
+- GitHub token and webhook secret (or GitHub App via team connection)
+- Azure DevOps organization, project, webhook basic-auth pair, and Service Hook subscription IDs (`ado_service_hook_ids`); API tokens via team `git_provider_connections` (Entra OAuth Bearer or PAT Basic)
 - GitLab base URL, token, and webhook secret
 - Bitbucket Cloud token and webhook secret
 - Bitbucket Data Center base URL, token, and webhook basic-auth pair
+
+Team-level Git API credentials live in `git_provider_connections` (OAuth refresh tokens, PATs, GitHub App installation references). `repo_integrations.connection_id` links each repository to a connection.
 
 `repo_full_name` may be empty to act as a catch-all integration for a team.
 

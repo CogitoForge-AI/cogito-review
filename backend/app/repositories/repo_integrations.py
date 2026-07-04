@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -6,7 +7,8 @@ import asyncpg
 
 _ADO_COLUMNS = """
     ado_organization, ado_project,
-    ado_webhook_username, ado_webhook_password
+    ado_webhook_username, ado_webhook_password,
+    ado_service_hook_ids
 """
 
 _GITLAB_COLUMNS = """
@@ -46,6 +48,7 @@ class RepoIntegrationRow:
     ado_project: str
     ado_webhook_username: str
     ado_webhook_password: str
+    ado_service_hook_ids: list[str]
     gitlab_base_url: str
     gitlab_webhook_secret: str
     bitbucket_webhook_secret: str
@@ -468,6 +471,7 @@ class RepoIntegrationRepository:
         ado_project: str | None = None,
         ado_webhook_username: str | None = None,
         ado_webhook_password: str | None = None,
+        ado_service_hook_ids: list[str] | None = None,
         clear_ado_webhook_password: bool = False,
         gitlab_base_url: str | None = None,
         gitlab_webhook_secret: str | None = None,
@@ -492,6 +496,12 @@ class RepoIntegrationRepository:
         elif llm_provider_id is not None:
             resolved_llm = llm_provider_id
 
+        ado_service_hook_ids_json = (
+            json.dumps(ado_service_hook_ids)
+            if ado_service_hook_ids is not None
+            else None
+        )
+
         row = await self._conn.fetchrow(
             f"""
             UPDATE repo_integrations
@@ -512,6 +522,7 @@ class RepoIntegrationRepository:
                 ado_webhook_password = CASE
                     WHEN $15 THEN '' ELSE COALESCE($12, ado_webhook_password)
                 END,
+                ado_service_hook_ids = COALESCE($26::jsonb, ado_service_hook_ids),
                 gitlab_base_url = COALESCE($16, gitlab_base_url),
                 gitlab_webhook_secret = CASE
                     WHEN $17 THEN '' ELSE COALESCE($18, gitlab_webhook_secret)
@@ -557,6 +568,7 @@ class RepoIntegrationRepository:
             bitbucket_dc_webhook_username,
             clear_bitbucket_dc_webhook_password,
             bitbucket_dc_webhook_password,
+            ado_service_hook_ids_json,
         )
         if row is None:
             msg = "failed to update repo integration"
@@ -568,6 +580,21 @@ class RepoIntegrationRepository:
             "DELETE FROM repo_integrations WHERE id = $1",
             integration_id,
         )
+
+
+def _parse_service_hook_ids(raw) -> list[str]:
+    if raw is None:
+        return []
+    if isinstance(raw, list):
+        return [str(item) for item in raw if str(item).strip()]
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            return []
+        if isinstance(parsed, list):
+            return [str(item) for item in parsed if str(item).strip()]
+    return []
 
 
 def _row_to_repo_integration(row: asyncpg.Record) -> RepoIntegrationRow:
@@ -587,6 +614,7 @@ def _row_to_repo_integration(row: asyncpg.Record) -> RepoIntegrationRow:
         ado_project=row["ado_project"],
         ado_webhook_username=row["ado_webhook_username"],
         ado_webhook_password=row["ado_webhook_password"],
+        ado_service_hook_ids=_parse_service_hook_ids(row["ado_service_hook_ids"]),
         gitlab_base_url=row["gitlab_base_url"],
         gitlab_webhook_secret=row["gitlab_webhook_secret"],
         bitbucket_webhook_secret=row["bitbucket_webhook_secret"],

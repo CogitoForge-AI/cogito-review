@@ -100,6 +100,8 @@ def build_agent_environment(
         env["COGITO_REVIEW_ADO_ORGANIZATION"] = repo_integration.ado_organization
         env["COGITO_REVIEW_ADO_PROJECT"] = repo_integration.ado_project
         env["COGITO_REVIEW_ADO_PAT"] = git_credentials.ado_pat
+        if git_credentials.ado_use_bearer:
+            env["COGITO_REVIEW_ADO_USE_BEARER"] = "true"
     if repo_integration.git_provider == "gitlab":
         env["COGITO_REVIEW_GITLAB_BASE_URL"] = gitlab_base_url
         env["COGITO_REVIEW_GITLAB_TOKEN"] = git_credentials.gitlab_token

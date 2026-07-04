@@ -28,6 +28,11 @@ function connectionLabel(connection: GitConnection): string {
   if (provider === "gitlab") {
     return connection.auth_type === "oauth" ? "GitLab (OAuth)" : "GitLab (PAT)"
   }
+  if (provider === "azure-devops") {
+    return connection.auth_type === "oauth"
+      ? "Azure DevOps (OAuth)"
+      : "Azure DevOps (PAT)"
+  }
   return provider
 }
 
@@ -103,7 +108,9 @@ export function GitConnectionRepoPicker({
           {authTypeFilter === "app"
             ? "No GitHub App connection found. Install one under Team → Git Connections, or use Personal access token when adding a repository."
             : authTypeFilter === "oauth"
-              ? "No GitLab OAuth connection found. Connect one under Team → Git Connections, or use Personal access token when adding a repository."
+              ? gitProvider === "azure-devops"
+                ? "No Azure DevOps OAuth connection found. Connect one under Team → Git Connections, or use Personal access token when adding a repository."
+                : "No GitLab OAuth connection found. Connect one under Team → Git Connections, or use Personal access token when adding a repository."
               : "No active Git connection for this provider. Connect one in the Git Connections tab first."}
         </p>
       ) : null}

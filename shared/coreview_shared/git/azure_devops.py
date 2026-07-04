@@ -80,15 +80,22 @@ class AzureDevOpsProvider:
         pat: str,
         organization: str = "",
         project: str = "",
+        use_bearer: bool = False,
         git_workspace: GitWorkspace | None = None,
     ) -> None:
         self._pat = pat
         self._organization = organization
         self._project = project
+        self._use_bearer = use_bearer
         self._repository_ids: dict[str, str] = {}
         self._git_workspace = git_workspace or GitWorkspace()
 
     def _auth_headers(self) -> dict[str, str]:
+        if self._use_bearer:
+            return {
+                "Accept": "application/json",
+                "Authorization": f"Bearer {self._pat}",
+            }
         token = base64.b64encode(f":{self._pat}".encode()).decode()
         return {
             "Accept": "application/json",
@@ -369,6 +376,8 @@ class AzureDevOpsProvider:
         return PRContext(metadata=metadata, diff="")
 
     def _git_auth_args(self) -> list[str]:
+        if self._use_bearer:
+            return ["-c", f"http.extraheader=Authorization: Bearer {self._pat}"]
         auth_token = base64.b64encode(f":{self._pat}".encode()).decode()
         return ["-c", f"http.extraheader=Authorization: Basic {auth_token}"]
 

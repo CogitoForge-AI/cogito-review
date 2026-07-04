@@ -9,6 +9,8 @@ from app.dependencies import get_conn
 from app.rbac.catalog import ActionKey
 from app.repositories.users import UserRow
 from app.schemas.git_connection import (
+    AdoOAuthAuthorizeRequest,
+    AdoOAuthAuthorizeUrlResponse,
     GitConnectionCreate,
     GitConnectionListResponse,
     GitConnectionResponse,
@@ -18,6 +20,7 @@ from app.schemas.git_connection import (
     RemoteRepositoryListResponse,
 )
 from app.services.git_connections import (
+    build_ado_oauth_authorize_url,
     build_gitlab_oauth_authorize_url,
     create_git_connection,
     get_git_connection,
@@ -82,6 +85,34 @@ async def post_gitlab_oauth_authorize_url(
             team_id,
             user_id=user.id,
             instance_url=payload.instance_url,
+            client_id=payload.client_id,
+            client_secret=payload.client_secret,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/ado/oauth/authorize-url",
+    response_model=AdoOAuthAuthorizeUrlResponse,
+)
+async def post_ado_oauth_authorize_url(
+    team_id: UUID,
+    payload: AdoOAuthAuthorizeRequest,
+    conn: asyncpg.Connection = Depends(get_conn),
+    user: UserRow = Depends(get_current_user),
+    _user=Depends(require_team_action_dep(ActionKey.GIT_CONNECTION_MANAGE)),
+) -> AdoOAuthAuthorizeUrlResponse:
+    try:
+        return await build_ado_oauth_authorize_url(
+            conn,
+            team_id,
+            user_id=user.id,
+            organization=payload.organization,
+            tenant_id=payload.tenant_id,
             client_id=payload.client_id,
             client_secret=payload.client_secret,
         )

@@ -18,6 +18,7 @@ class ResolvedGitCredentials:
     gitlab_token: str = ""
     gitlab_base_url: str = ""
     ado_pat: str = ""
+    ado_use_bearer: bool = False
     bitbucket_token: str = ""
     bitbucket_dc_token: str = ""
     bitbucket_dc_base_url: str = ""
@@ -69,6 +70,11 @@ async def map_connection_to_credentials_async(
             gitlab_token=token,
             gitlab_base_url=connection.instance_url,
         )
+    if connection.git_provider == "azure-devops" and connection.auth_type == "oauth":
+        from app.services.ado_oauth_tokens import get_ado_oauth_access_token
+
+        token = await get_ado_oauth_access_token(conn, connection)
+        return ResolvedGitCredentials(ado_pat=token, ado_use_bearer=True)
     return map_connection_to_credentials(connection)
 
 

@@ -190,9 +190,40 @@ Note: Cogito Review uses the confidential authorization-code flow. The GitLab ap
 
 ### Azure DevOps
 
-- uses PAT for API access
-- webhook authentication is modeled as a Basic auth pair
-- review execution works, but CI integration falls back to no-op in this codebase
+Azure DevOps uses the same **two-layer** model as GitLab:
+
+1. **Team Git connection** — Microsoft Entra ID OAuth only (`auth_type=oauth`). `instance_url` stores the Azure DevOps organization name (e.g. `contoso`).
+2. **Repository integration** — OAuth (pick connection + repo; Service Hooks auto-provisioned) or personal access token (inline PAT connection + manual Service Hook Basic auth).
+
+See `website/content/deployment/azure-devops-integration.md` for operator and team-admin steps.
+
+**OAuth team connection (`auth_type=oauth`)**:
+
+1. Team admin → **Team → Git Connections → Connect Azure DevOps**.
+2. Enter organization name, Entra tenant ID, Application (client) ID, and client secret.
+3. Redirect URI to register in Entra: `{PUBLIC_API_URL}/api/v1/ado/oauth/callback` (shown in the UI via `GET /api/v1/ado/oauth/redirect-uri`; must match exactly).
+4. Required scope: `499b84ac-1321-427f-aa17-267ca6975798/.default offline_access` with Azure DevOps API delegated permissions.
+5. Runtime resolves OAuth access tokens from the connection (refresh token stored encrypted on the connection record). API calls use Bearer tokens; PAT path continues to use Basic authentication.
+
+Note: Cogito Review uses Microsoft Entra ID OAuth, not the deprecated Azure DevOps OAuth app flow. Each team registers its own Entra application (unlike GitHub App, which is created once per deployment by the platform operator). A future **platform Entra app** may simplify team setup.
+
+**OAuth repository integration**:
+
+1. Team admin → **Settings → Repositories → Azure DevOps → Azure DevOps OAuth**.
+2. Select the team OAuth connection and repository from the repo picker.
+3. Cogito Review auto-creates Service Hook subscriptions at `/api/v1/webhooks/azure-devops/{integration_id}` for pull request created, updated, and commented events.
+4. Requires permission to create Service Hooks on the Azure DevOps project.
+
+**Personal access token (`auth_type=pat`)** — repository setup only:
+
+1. Team admin → **Settings → Repositories → Azure DevOps → Personal access token**.
+2. Enter organization, `org/project/repo`, PAT, and Service Hook Basic auth username/password; Cogito Review creates or reuses a PAT connection for that organization.
+3. Webhooks: `/api/v1/webhooks/azure-devops/{integration_id}` — configure Service Hooks manually on the Azure DevOps project.
+
+- webhook authentication: Basic auth pair (`username:password` secret format)
+- handles PR create and update events that represent code changes
+- skips completed (non-active) pull requests in webhook parsing
+- CI provider falls back to no-op in this codebase
 
 ### Bitbucket Cloud
 
@@ -218,7 +249,7 @@ does not auto-subscribe analytics events.
 | GitLab | Merge request events, Comments (`Note Hook`) | Same project webhook URL |
 | Bitbucket Cloud | `pullrequest:created`, `pullrequest:updated`, `pullrequest:fulfilled`, `pullrequest:comment_created` | Same workspace/repo webhook URL |
 | Bitbucket Data Center | `pr:opened`, `pr:reopened`, `pr:merged`, `pr:comment:added` (or `pr:comment_added`) | Same webhook URL |
-| Azure DevOps | Service hooks: `git.pullrequest.created`, `git.pullrequest.updated`, `git.pullrequest.commented.on` | Configure per project in Service Hooks UI |
+| Azure DevOps | Service hooks: `git.pullrequest.created`, `git.pullrequest.updated`, `git.pullrequest.commented.on` | Auto-provisioned for OAuth integrations; manual for PAT |
 
 After enabling events, run **Recompute analytics** (or wait for the scheduled
 rollup job) so metrics reflect newly ingested engagement events.
