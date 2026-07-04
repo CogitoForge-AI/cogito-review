@@ -2,6 +2,7 @@ import asyncpg
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.services.bitbucket_webhook_provisioning import BitbucketWebhookProvisionError
 from app.services.git_credential_validation import GitCredentialValidationError
 from app.services.gitlab_webhook_provisioning import GitLabWebhookProvisionError
 
@@ -26,6 +27,21 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(GitLabWebhookProvisionError)
     async def gitlab_webhook_provision_handler(
         _request: Request, exc: GitLabWebhookProvisionError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "detail": {
+                    "error_code": exc.error_code,
+                    "message": exc.message,
+                    "details": exc.details,
+                }
+            },
+        )
+
+    @app.exception_handler(BitbucketWebhookProvisionError)
+    async def bitbucket_webhook_provision_handler(
+        _request: Request, exc: BitbucketWebhookProvisionError
     ) -> JSONResponse:
         return JSONResponse(
             status_code=400,

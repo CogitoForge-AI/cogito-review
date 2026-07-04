@@ -60,6 +60,13 @@ function connectionInstanceHint(connection: GitConnection): string | null {
   if (connection.git_provider === "azure-devops" && connection.instance_url.trim()) {
     return connection.instance_url
   }
+  if (
+    connection.git_provider === "bitbucket" &&
+    connection.auth_type === "oauth" &&
+    connection.instance_url.trim()
+  ) {
+    return `workspace: ${connection.instance_url}`
+  }
   if (connection.instance_url.trim()) {
     try {
       return new URL(connection.instance_url).host

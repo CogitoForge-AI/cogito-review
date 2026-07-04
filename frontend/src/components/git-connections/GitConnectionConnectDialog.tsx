@@ -25,8 +25,11 @@ import {
   adoOAuthPendingKey,
   githubAppInstallPendingKey,
   gitlabOAuthPendingKey,
+  bitbucketOAuthPendingKey,
   useAdoOAuthAuthorizeUrl,
   useAdoOAuthRedirectUri,
+  useBitbucketOAuthAuthorizeUrl,
+  useBitbucketOAuthRedirectUri,
   useCreateGitConnection,
   useGithubAppInstallUrl,
   useGithubAppStatus,
@@ -263,6 +266,109 @@ function AdoOAuthConnectForm({
   )
 }
 
+function BitbucketOAuthConnectForm({
+  preset,
+  teamId,
+  onBack,
+}: {
+  preset: GitProviderDefinition
+  teamId: string
+  onBack: () => void
+}) {
+  const bitbucketOAuthAuthorize = useBitbucketOAuthAuthorizeUrl(teamId)
+  const bitbucketOAuthRedirectUri = useBitbucketOAuthRedirectUri()
+  const [workspace, setWorkspace] = useState("")
+  const [clientId, setClientId] = useState("")
+  const [clientSecret, setClientSecret] = useState("")
+
+  const redirectUri =
+    bitbucketOAuthRedirectUri.data?.redirect_uri ??
+    "http://localhost:8000/api/v1/bitbucket/oauth/callback"
+
+  async function handleOAuthConnect() {
+    if (!workspace.trim()) {
+      toast.error("Enter workspace slug")
+      return
+    }
+    if (!clientId.trim() || !clientSecret.trim()) {
+      toast.error("Enter OAuth Key and Secret")
+      return
+    }
+    try {
+      const result = await bitbucketOAuthAuthorize.mutateAsync({
+        workspace: workspace.trim(),
+        client_id: clientId.trim(),
+        client_secret: clientSecret.trim(),
+      })
+      sessionStorage.setItem(bitbucketOAuthPendingKey(teamId), "1")
+      window.location.assign(result.url)
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Failed to start Bitbucket OAuth"))
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Connect {preset.label}</DialogTitle>
+        <DialogDescription>
+          Register a Bitbucket OAuth consumer in your workspace and authorize Cogito
+          Review for this team. Repository access is granted through OAuth consumer
+          permissions; no App Password is stored on the connection.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-3 py-2">
+        <Field label="Workspace slug">
+          <Input
+            required
+            value={workspace}
+            onChange={(event) => setWorkspace(event.target.value)}
+            placeholder="acme-corp"
+          />
+        </Field>
+        <Field label="OAuth Key">
+          <Input
+            required
+            value={clientId}
+            onChange={(event) => setClientId(event.target.value)}
+          />
+        </Field>
+        <Field label="OAuth Secret">
+          <Input
+            type="password"
+            required
+            value={clientSecret}
+            onChange={(event) => setClientSecret(event.target.value)}
+          />
+        </Field>
+        <p className="text-muted-foreground text-xs">
+          Create an OAuth consumer under Workspace settings → OAuth consumers. Set
+          the callback URL to{" "}
+          <code className="text-[11px] break-all">{redirectUri}</code> and enable
+          permissions for <code className="text-[11px]">repository</code>,{" "}
+          <code className="text-[11px]">pullrequest</code>,{" "}
+          <code className="text-[11px]">pullrequest:write</code>,{" "}
+          <code className="text-[11px]">webhook</code>,{" "}
+          <code className="text-[11px]">pipeline</code> (read CI), and{" "}
+          <code className="text-[11px]">account</code>.
+        </p>
+        <DialogFooter className="px-0 pt-2">
+          <Button type="button" variant="outline" onClick={onBack}>
+            Back
+          </Button>
+          <Button
+            type="button"
+            onClick={handleOAuthConnect}
+            disabled={bitbucketOAuthAuthorize.isPending}
+          >
+            Connect with Bitbucket
+          </Button>
+        </DialogFooter>
+      </div>
+    </>
+  )
+}
+
 function GitConnectionConnectDialogContent({
   teamId,
   onOpenChange,
@@ -323,7 +429,7 @@ function GitConnectionConnectDialogContent({
           <DialogTitle>Connect Git provider</DialogTitle>
           <DialogDescription>
             Choose a provider to connect once for this team. GitHub uses the Cogito
-            Review GitHub App; GitLab and Azure DevOps use OAuth.
+            Review GitHub App; GitLab, Azure DevOps, and Bitbucket use OAuth.
           </DialogDescription>
         </DialogHeader>
         <ProviderPicker onSelect={handleProviderSelect} />
@@ -400,6 +506,16 @@ function GitConnectionConnectDialogContent({
   if (preset.gitProvider === "azure-devops") {
     return (
       <AdoOAuthConnectForm
+        preset={preset}
+        teamId={teamId}
+        onBack={() => setStep("pick")}
+      />
+    )
+  }
+
+  if (preset.gitProvider === "bitbucket") {
+    return (
+      <BitbucketOAuthConnectForm
         preset={preset}
         teamId={teamId}
         onBack={() => setStep("pick")}

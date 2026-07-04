@@ -115,6 +115,25 @@ export interface AdoWebhookProvisionStatus {
   public_api_base_url: string
 }
 
+export interface BitbucketOAuthAuthorizeRequest {
+  workspace: string
+  client_id: string
+  client_secret: string
+}
+
+export interface BitbucketOAuthAuthorizeUrl {
+  url: string
+}
+
+export interface BitbucketOAuthRedirectUri {
+  redirect_uri: string
+}
+
+export interface BitbucketWebhookProvisionStatus {
+  auto_provision_available: boolean
+  public_api_base_url: string
+}
+
 export interface RemoteRepositoryItem {
   id: string
   full_name: string

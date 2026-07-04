@@ -23,7 +23,7 @@ from coreview_shared.git.validation_helpers import (
 )
 from coreview_shared.review import PRContext, PRMetadata
 from coreview_shared.workspace.git_workspace import GitWorkspace
-from coreview_shared.workspace.models import WorkspaceSpec
+from coreview_shared.workspace.models import WorkspaceSpec, workspace_spec_with_metadata
 
 logger = logging.getLogger(__name__)
 
@@ -146,8 +146,13 @@ class GitHubProvider:
             )
 
         access = self._remote_access(spec.repo_full_name)
-        prepared_workspace = await self._git_workspace.prepare_workspace(
+        workspace_spec = workspace_spec_with_metadata(
             spec,
+            head_sha=metadata.head_sha,
+            head_ref=metadata.head_ref,
+        )
+        prepared_workspace = await self._git_workspace.prepare_workspace(
+            workspace_spec,
             repo_base,
             access,
         )

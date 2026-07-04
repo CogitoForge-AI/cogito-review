@@ -227,9 +227,42 @@ Note: Cogito Review uses Microsoft Entra ID OAuth, not the deprecated Azure DevO
 
 ### Bitbucket Cloud
 
-- verifies HMAC signatures
-- supports PR create and update events
-- publishes inline and summary comments through Bitbucket APIs
+Bitbucket Cloud uses the same **two-layer** model as GitLab and Azure DevOps:
+
+1. **Team Git connection** — OAuth only (`auth_type=oauth`). `instance_url` stores the **workspace slug** (for example `magiskboy98`), not a full Bitbucket URL.
+2. **Repository integration** — OAuth (pick connection + repository; webhooks auto-provisioned) or App Password (inline PAT connection + manual webhook secret).
+
+See `website/content/deployment/bitbucket-integration.md` for operator and team-admin steps.
+
+**OAuth team connection (`auth_type=oauth`)**:
+
+1. Team admin → **Team → Git Connections → Connect Bitbucket**.
+2. Enter **workspace slug**, OAuth Key, and OAuth Secret from a workspace OAuth consumer.
+3. Redirect URI to register on Bitbucket: `{PUBLIC_API_URL}/api/v1/bitbucket/oauth/callback` (shown in the UI via `GET /api/v1/bitbucket/oauth/redirect-uri`; must match exactly).
+4. Required consumer permissions map to scopes: `account`, `repository`, `pullrequest`, `pullrequest:write`, `webhook`. Add `pipeline` (read) for pipeline CI context in the agent.
+5. Scopes are configured on the OAuth consumer in Bitbucket workspace settings, not in the authorize URL query string.
+6. Runtime resolves OAuth access tokens from the connection (refresh token stored encrypted on the connection record).
+7. After changing consumer permissions, the team must disconnect and reconnect so Bitbucket issues a new token.
+
+**OAuth repository integration**:
+
+1. Team admin → **Settings → Repositories → Bitbucket → Bitbucket OAuth**.
+2. Select the team OAuth connection and repository from the repo picker.
+3. Cogito Review auto-creates a repository webhook at `/api/v1/webhooks/bitbucket/{integration_id}` with events `pullrequest:created`, `pullrequest:updated`, `pullrequest:comment_created`.
+4. Requires `COGITO_REVIEW_PUBLIC_API_URL` to be an HTTPS URL Bitbucket can reach (use a tunnel for local dev).
+
+**App Password (`auth_type=pat`)** — repository setup only:
+
+1. Team admin → **Settings → Repositories → Bitbucket → App Password**.
+2. Enter `workspace/repo`, App Password, and webhook HMAC secret; Cogito Review creates or reuses a PAT connection for that workspace.
+3. Webhooks: `/api/v1/webhooks/bitbucket/{integration_id}` — configure manually on the Bitbucket repository.
+
+- webhook signature: HMAC (`X-Hub-Signature`)
+- handled events: `pullrequest:created`, `pullrequest:updated` for review enqueue
+- analytics feedback: threaded replies on AI inline comments via `pullrequest:comment_created`; exact keywords `Helpful` / `Not Helpful` (Bitbucket markdown backticks around the keyword are normalized)
+- workspace preparation: agent fetches PR source branch (`head_ref`) or Bitbucket ref `refs/pull-requests/<id>/from` before creating the review worktree
+- CI: commit statuses via `repository` scope; pipelines via `pipeline` scope — missing pipeline access degrades to no pipeline CI data without failing the review
+- supports inline review comments and PR-level summary comments
 
 ### Bitbucket Data Center
 
@@ -247,7 +280,7 @@ does not auto-subscribe analytics events.
 | --- | --- | --- |
 | GitHub | `pull_request`, `pull_request_review_comment` | GitHub App webhook (`/webhooks/github/app`) must subscribe to both events |
 | GitLab | Merge request events, Comments (`Note Hook`) | Same project webhook URL |
-| Bitbucket Cloud | `pullrequest:created`, `pullrequest:updated`, `pullrequest:fulfilled`, `pullrequest:comment_created` | Same workspace/repo webhook URL |
+| Bitbucket Cloud | `pullrequest:created`, `pullrequest:updated`, `pullrequest:comment_created` | OAuth auto-provisions all three; `comment_created` required for Helpful rate. `fulfilled` optional for merge metrics |
 | Bitbucket Data Center | `pr:opened`, `pr:reopened`, `pr:merged`, `pr:comment:added` (or `pr:comment_added`) | Same webhook URL |
 | Azure DevOps | Service hooks: `git.pullrequest.created`, `git.pullrequest.updated`, `git.pullrequest.commented.on` | Auto-provisioned for OAuth integrations; manual for PAT |
 

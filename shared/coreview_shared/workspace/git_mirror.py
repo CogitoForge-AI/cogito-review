@@ -63,15 +63,45 @@ class MirrorOperator:
         mirror_path: Path,
         head_sha: str,
         *,
+        head_ref: str = "",
+        pr_number: int | None = None,
         auth_args: list[str] | None = None,
     ) -> None:
-        """Fetch the requested head revision into the existing mirror."""
+        """Fetch refs needed to materialize ``head_sha`` in the mirror."""
 
         auth = auth_args or []
-        await self._git_executor.run(
-            self._git_cmd(auth, "fetch", "origin", head_sha, "--prune"),
-            cwd=mirror_path,
+        refspecs = self._mirror_fetch_refspecs(
+            head_sha=head_sha,
+            head_ref=head_ref,
+            pr_number=pr_number,
         )
+        for refspec in refspecs:
+            await self._git_executor.run(
+                self._git_cmd(auth, "fetch", "origin", refspec, "--prune"),
+                cwd=mirror_path,
+            )
+
+    def _mirror_fetch_refspecs(
+        self,
+        *,
+        head_sha: str,
+        head_ref: str,
+        pr_number: int | None,
+    ) -> list[str]:
+        branch = head_ref.strip()
+        if branch:
+            return [f"refs/heads/{branch}:refs/heads/{branch}"]
+
+        if pr_number is not None and pr_number > 0:
+            # Bitbucket Cloud exposes PR source tips at refs/pull-requests/<id>/from.
+            return [
+                f"refs/pull-requests/{pr_number}/from:"
+                f"refs/pull-requests/{pr_number}/from",
+            ]
+
+        # Never treat a commit SHA as a remote ref name; refresh branch tips instead.
+        _ = head_sha
+        return ["+refs/heads/*:refs/heads/*"]
 
     def recover_mirror(self, mirror_path: Path) -> None:
         """Remove a corrupt mirror so it can be recreated from scratch."""

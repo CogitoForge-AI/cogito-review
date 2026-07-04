@@ -165,6 +165,7 @@ class WorktreeOperator:
         pr_number: int,
         head_sha: str,
         *,
+        head_ref: str = "",
         auth_args: list[str] | None = None,
     ) -> Path:
         """Prepare a fresh review worktree from the shared repository mirror.
@@ -188,6 +189,8 @@ class WorktreeOperator:
                 await self._mirror_operator.fetch_mirror(
                     mirror_path,
                     head_sha,
+                    head_ref=head_ref,
+                    pr_number=pr_number,
                     auth_args=auth,
                 )
             except RuntimeError:
@@ -200,6 +203,8 @@ class WorktreeOperator:
                 await self._mirror_operator.fetch_mirror(
                     mirror_path,
                     head_sha,
+                    head_ref=head_ref,
+                    pr_number=pr_number,
                     auth_args=auth,
                 )
 

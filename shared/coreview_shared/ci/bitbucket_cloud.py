@@ -6,6 +6,11 @@ from coreview_shared.git.bitbucket_cloud import (
 )
 
 
+def _ci_data_unavailable(status_code: int) -> bool:
+    # Pipelines may return 403 when OAuth lacks pipeline scope or CI is disabled.
+    return status_code in {403, 404}
+
+
 class BitbucketCloudCIProvider:
     def __init__(self, token: str) -> None:
         self._token = token
@@ -24,7 +29,7 @@ class BitbucketCloudCIProvider:
                 f"/commit/{head_sha}/statuses",
                 headers=self._headers(),
             )
-            if statuses_response.status_code == 404:
+            if _ci_data_unavailable(statuses_response.status_code):
                 return "No CI checks found."
             statuses_response.raise_for_status()
             payload = statuses_response.json()
@@ -46,7 +51,7 @@ class BitbucketCloudCIProvider:
                     headers=self._headers(),
                     params={"target.commit.hash": head_sha},
                 )
-                if pipelines_response.status_code == 404:
+                if _ci_data_unavailable(pipelines_response.status_code):
                     return "No CI checks found."
                 pipelines_response.raise_for_status()
                 pipelines_payload = pipelines_response.json()

@@ -71,6 +71,11 @@ def test_normalize_feedback_keyword_accepts_quality_keywords() -> None:
         "feedback_value": "helpful",
         "match_type": "exact_keyword",
     }
+    assert normalize_feedback_keyword("`Helpful`") == {
+        "feedback_group": "quality_feedback",
+        "feedback_value": "helpful",
+        "match_type": "exact_keyword",
+    }
     assert normalize_feedback_keyword("Not Helpful.") == {
         "feedback_group": "quality_feedback",
         "feedback_value": "not_helpful",

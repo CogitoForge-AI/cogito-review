@@ -8,6 +8,24 @@ class WorkspaceSpec:
     repo_full_name: str
     pr_number: int
     head_sha: str
+    head_ref: str = ""
+
+
+def workspace_spec_with_metadata(
+    spec: WorkspaceSpec,
+    *,
+    head_sha: str,
+    head_ref: str = "",
+) -> WorkspaceSpec:
+    """Return a workspace spec enriched with provider PR metadata."""
+
+    return WorkspaceSpec(
+        review_id=spec.review_id,
+        repo_full_name=spec.repo_full_name,
+        pr_number=spec.pr_number,
+        head_sha=head_sha or spec.head_sha,
+        head_ref=head_ref,
+    )
 
 
 @dataclass(frozen=True, slots=True)

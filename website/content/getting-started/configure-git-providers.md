@@ -46,17 +46,18 @@ Before adding repositories, connect Git providers at the team level under **Team
 | **GitHub.com** | GitHub App install only | PAT when **adding a repository** (see below) |
 | **GitLab** | OAuth only | PAT when **adding a repository** (see below) |
 | **Azure DevOps** | Microsoft Entra OAuth only | PAT when **adding a repository** (see below) |
-| **Bitbucket** | Personal access token | Same token model at connection level |
+| **Bitbucket Cloud** | OAuth only | App Password when **adding a repository** (see below) |
 
 - **GitHub App** requires server configuration — see [GitHub App setup](../deployment/github-app-setup.md).
 - **GitLab OAuth** requires each team to register an OAuth application on their GitLab instance — see [GitLab integration](../deployment/gitlab-integration.md).
 - **Azure DevOps OAuth** requires each team to register a Microsoft Entra application — see [Azure DevOps integration](../deployment/azure-devops-integration.md).
+- **Bitbucket OAuth** requires each team to register an OAuth consumer in their Bitbucket workspace — see [Bitbucket Cloud integration](../deployment/bitbucket-integration.md).
 
 ## Common configuration flow
 
 1. Create or choose the team that owns the repository integration.
-2. Connect the Git provider under **Team → Git Connections** (GitHub App, GitLab OAuth, or Azure DevOps OAuth).
-3. Add the repository integration in **Settings → Repositories** — choose **GitHub App** / **GitLab OAuth** / **Azure DevOps OAuth** or **Personal access token** where applicable.
+2. Connect the Git provider under **Team → Git Connections** (GitHub App, GitLab OAuth, Azure DevOps OAuth, or Bitbucket OAuth).
+3. Add the repository integration in **Settings → Repositories** — choose the OAuth tab or **Personal access token** / **App Password** where applicable.
 4. Use **Test connection** to verify API access to the selected repository.
 5. Configure webhook credentials when prompted (automatic for GitHub App and GitLab OAuth; manual secret for PAT flows).
 6. Open or update a PR or MR to verify review ingestion.
@@ -77,7 +78,8 @@ Minimum API permissions expected by provider:
 | GitLab | PAT (add repository tab) | `api` or `read_api`; read project/MR metadata and pipeline/commit status; create MR notes |
 | Azure DevOps | Entra OAuth (team connection + repo picker) | Azure DevOps API delegated permissions (Code read/write, Project read); permission to create Service Hooks |
 | Azure DevOps | PAT (add repository tab) | Code (read & write); Project (read); manual Service Hook Basic auth |
-| Bitbucket Cloud | App password or token | Read repositories and pull requests; read build/status data; write PR comments |
+| Bitbucket Cloud | OAuth (team connection + repo picker) | Consumer permissions: `repository`, `pullrequest`, `pullrequest:write`, `webhook`, `account`; `pipeline` recommended for CI |
+| Bitbucket Cloud | App Password (add repository tab) | Repository read; pull request read/write; webhook admin for manual hooks |
 | Bitbucket Data Center | HTTP access token | Read repositories and pull requests; read build status; write PR comments |
 
 Webhook secrets are not live-tested during credential validation; only API token/PAT viability is checked.
@@ -134,10 +136,22 @@ See [Azure DevOps integration](../deployment/azure-devops-integration.md) for En
 
 ### Bitbucket Cloud
 
-- Webhook endpoint: `/api/v1/webhooks/bitbucket`
-- Verification: HMAC signatures
-- Review events: pull request create and update
-- Comment support: inline and summary comments through Bitbucket APIs
+**Team → Git Connections** supports **OAuth only**. When adding a repository, choose a tab:
+
+| Tab | Setup | Webhook |
+| --- | --- | --- |
+| **Bitbucket OAuth** | Pick OAuth connection and repository | Auto-provisioned at `/api/v1/webhooks/bitbucket/{integration_id}` |
+| **App Password** | Enter `workspace/repo`, App Password, and webhook secret | Manual repository webhook at `/api/v1/webhooks/bitbucket/{integration_id}` |
+
+- **Workspace slug:** enter the Bitbucket workspace slug on the OAuth connection (for example `acme-corp`), not a full URL.
+- OAuth callback: `{PUBLIC_API_URL}/api/v1/bitbucket/oauth/callback` (shown in the Connect Bitbucket dialog).
+- Verification: HMAC signatures on repository webhooks.
+- Review events: `pullrequest:created`, `pullrequest:updated`.
+- Analytics: `pullrequest:comment_created` (thread replies `Helpful` / `Not Helpful` on AI inline comments).
+- Comment support: inline and summary comments through Bitbucket pull request APIs.
+- After changing OAuth consumer permissions on Bitbucket, disconnect and reconnect the team connection.
+
+See [Bitbucket Cloud integration](../deployment/bitbucket-integration.md) for OAuth consumer setup, scopes, local dev with ngrok, and troubleshooting.
 
 ### Bitbucket Data Center
 
@@ -166,7 +180,7 @@ Examples:
 
 - GitHub: `pull_request`, `pull_request_review_comment`
 - GitLab: merge request events plus comments (note hook)
-- Bitbucket Cloud: created, updated, fulfilled, and comment events
+- Bitbucket Cloud: `pullrequest:created`, `pullrequest:updated`, `pullrequest:comment_created` (OAuth auto-provision includes all three)
 - Bitbucket Data Center: open, reopen, merged, and comment events
 - Azure DevOps: pull request created, updated, and commented events
 

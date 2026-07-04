@@ -10,6 +10,7 @@ from app.services.git_connection_providers.base import (
     GitConnectionProvider,
     RemoteRepository,
 )
+from app.services.git_connection_providers.bitbucket_repos import list_bitbucket_repos
 from app.services.git_connection_providers.gitlab_repos import list_gitlab_repos
 from app.services.git_credentials import connection_to_runtime_config
 
@@ -63,6 +64,17 @@ class PatGitConnectionProvider(GitConnectionProvider):
         if connection.git_provider == "github":
             return await _list_github_repos(
                 token,
+                query=query,
+                limit=limit,
+                offset=offset,
+            )
+        if connection.git_provider == "bitbucket":
+            workspace = connection.instance_url.strip()
+            if not workspace:
+                return [], 0
+            return await list_bitbucket_repos(
+                token,
+                workspace=workspace,
                 query=query,
                 limit=limit,
                 offset=offset,

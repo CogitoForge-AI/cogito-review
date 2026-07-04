@@ -99,3 +99,22 @@ class AdoOAuthRedirectUriResponse(BaseModel):
 class AdoWebhookProvisionStatusResponse(BaseModel):
     auto_provision_available: bool
     public_api_base_url: str = ""
+
+
+class BitbucketOAuthAuthorizeRequest(BaseModel):
+    workspace: str = Field(min_length=1, max_length=128)
+    client_id: str = Field(min_length=1, max_length=256)
+    client_secret: str = Field(min_length=1, max_length=512)
+
+
+class BitbucketOAuthAuthorizeUrlResponse(BaseModel):
+    url: str
+
+
+class BitbucketOAuthRedirectUriResponse(BaseModel):
+    redirect_uri: str
+
+
+class BitbucketWebhookProvisionStatusResponse(BaseModel):
+    auto_provision_available: bool
+    public_api_base_url: str = ""

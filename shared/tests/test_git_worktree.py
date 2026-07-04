@@ -64,7 +64,9 @@ async def test_prepare_repo_worktree_invokes_fetch_and_worktree(
     assert wt == expected_wt
 
     commands = [call.args[0] for call in git_executor.run.await_args_list]
-    assert any(cmd[1:3] == ["fetch", "origin"] for cmd in commands)
+    fetch_commands = [cmd for cmd in commands if cmd[1:3] == ["fetch", "origin"]]
+    assert fetch_commands
+    assert head_sha not in fetch_commands[0]
     assert any(cmd[1:3] == ["worktree", "add"] for cmd in commands)
 
 

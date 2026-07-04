@@ -27,6 +27,28 @@ _FEEDBACK_KEYWORDS: dict[str, tuple[str, str]] = {
     **_RESOLUTION_FEEDBACK_KEYWORDS,
 }
 _TRAILING_PUNCTUATION_RE = re.compile(r"[.!?]+$")
+_INLINE_CODE_FENCE_RE = re.compile(r"^`(.+)`$")
+
+
+def _normalize_feedback_body(body: str) -> str:
+    normalized = body.strip()
+    inline_code = _INLINE_CODE_FENCE_RE.match(normalized)
+    if inline_code is not None:
+        normalized = inline_code.group(1).strip()
+    return _TRAILING_PUNCTUATION_RE.sub("", normalized.lower())
+
+
+def normalize_feedback_keyword(body: str) -> dict[str, str] | None:
+    normalized = _normalize_feedback_body(body)
+    classification = _QUALITY_FEEDBACK_KEYWORDS.get(normalized)
+    if classification is None:
+        return None
+    return {
+        "feedback_group": classification[0],
+        "feedback_value": classification[1],
+        "match_type": "exact_keyword",
+    }
+
 
 _ANALYTICS_PROVIDERS = frozenset(
     {"github", "gitlab", "azure-devops", "bitbucket", "bitbucket-dc"}
@@ -46,20 +68,8 @@ def supports_applied_fixed_metric(git_provider: str) -> bool:
     return git_provider in _APPLIED_FIXED_PROVIDERS
 
 
-def normalize_feedback_keyword(body: str) -> dict[str, str] | None:
-    normalized = _TRAILING_PUNCTUATION_RE.sub("", body.strip().lower())
-    classification = _QUALITY_FEEDBACK_KEYWORDS.get(normalized)
-    if classification is None:
-        return None
-    return {
-        "feedback_group": classification[0],
-        "feedback_value": classification[1],
-        "match_type": "exact_keyword",
-    }
-
-
 def normalize_resolution_feedback_keyword(body: str) -> dict[str, str] | None:
-    normalized = _TRAILING_PUNCTUATION_RE.sub("", body.strip().lower())
+    normalized = _normalize_feedback_body(body)
     classification = _RESOLUTION_FEEDBACK_KEYWORDS.get(normalized)
     if classification is None:
         return None

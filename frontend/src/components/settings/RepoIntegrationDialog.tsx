@@ -154,6 +154,10 @@ function RepoIntegrationForm({
   const [adoConnectMethod, setAdoConnectMethod] = useState<"oauth" | "pat">("oauth")
   const [adoPat, setAdoPat] = useState("")
   const [adoPatOrganization, setAdoPatOrganization] = useState("")
+  const [bitbucketConnectMethod, setBitbucketConnectMethod] = useState<"oauth" | "pat">(
+    "oauth",
+  )
+  const [bitbucketPat, setBitbucketPat] = useState("")
 
   const editPreset =
     isEdit && repo
@@ -213,9 +217,16 @@ function RepoIntegrationForm({
       return connection.instance_url === normalizedAdoPatOrganization
     },
   )
+  const existingBitbucketPatConnection = (gitConnections.data?.items ?? []).find(
+    (connection) =>
+      connection.git_provider === "bitbucket" &&
+      connection.auth_type === "pat" &&
+      connection.status === "connected",
+  )
   const usesGithubPatCreate = !isEdit && isGitHub && githubConnectMethod === "pat"
   const usesGitlabPatCreate = !isEdit && isGitLab && gitlabConnectMethod === "pat"
   const usesAdoPatCreate = !isEdit && isAzureDevOps && adoConnectMethod === "pat"
+  const usesBitbucketPatCreate = !isEdit && isBitbucket && bitbucketConnectMethod === "pat"
   const usesGithubAppWebhook =
     isGitHub &&
     !usesGithubPatCreate &&
@@ -225,6 +236,8 @@ function RepoIntegrationForm({
     isGitLab && !isEdit && !usesGitlabPatCreate && gitlabConnectMethod === "oauth"
   const usesAdoOAuthAutoWebhook =
     isAzureDevOps && !isEdit && !usesAdoPatCreate && adoConnectMethod === "oauth"
+  const usesBitbucketOAuthAutoWebhook =
+    isBitbucket && !isEdit && !usesBitbucketPatCreate && bitbucketConnectMethod === "oauth"
 
   const isPending =
     createRepo.isPending ||
@@ -333,6 +346,34 @@ function RepoIntegrationForm({
             return
           }
         }
+      } else if (usesBitbucketPatCreate) {
+        if (!repoFullName) {
+          toast.error("Enter a repository")
+          return
+        }
+        if (!bitbucketWebhookSecret.trim()) {
+          toast.error("Enter a webhook secret")
+          return
+        }
+        if (existingBitbucketPatConnection) {
+          connectionId = existingBitbucketPatConnection.id
+        } else {
+          if (!bitbucketPat.trim()) {
+            toast.error("Enter an App Password")
+            return
+          }
+          try {
+            const connection = await createGitConnection.mutateAsync({
+              git_provider: "bitbucket",
+              auth_type: "pat",
+              token: bitbucketPat.trim(),
+            })
+            connectionId = connection.id
+          } catch (error) {
+            toast.error(apiErrorMessage(error, "Failed to connect Bitbucket App Password"))
+            return
+          }
+        }
       } else if (!connectionId) {
         toast.error("Select a Git connection first")
         return
@@ -340,7 +381,7 @@ function RepoIntegrationForm({
 
       if (!repoFullName) {
         toast.error(
-          usesGithubPatCreate || usesGitlabPatCreate || usesAdoPatCreate
+          usesGithubPatCreate || usesGitlabPatCreate || usesAdoPatCreate || usesBitbucketPatCreate
             ? "Enter a repository"
             : "Select a repository",
         )
@@ -410,7 +451,7 @@ function RepoIntegrationForm({
           payload.ado_webhook_password = adoWebhookPassword
         } else if (isGitLab && !usesGitlabOAuthAutoWebhook) {
           payload.gitlab_webhook_secret = gitlabWebhookSecret
-        } else if (isBitbucket) {
+        } else if (isBitbucket && !usesBitbucketOAuthAutoWebhook) {
           payload.bitbucket_webhook_secret = bitbucketWebhookSecret
         } else if (isBitbucketDc) {
           payload.bitbucket_dc_webhook_username = bitbucketDcWebhookUsername
@@ -646,6 +687,27 @@ function RepoIntegrationForm({
                 </div>
               ) : null}
 
+              {!isEdit && isBitbucket ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={bitbucketConnectMethod === "oauth" ? "default" : "outline"}
+                    onClick={() => setBitbucketConnectMethod("oauth")}
+                  >
+                    Bitbucket OAuth
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={bitbucketConnectMethod === "pat" ? "default" : "outline"}
+                    onClick={() => setBitbucketConnectMethod("pat")}
+                  >
+                    App Password
+                  </Button>
+                </div>
+              ) : null}
+
               {usesGithubPatCreate ? (
                 <>
                   <Field label={repoLabel}>
@@ -760,6 +822,34 @@ function RepoIntegrationForm({
                     ) : null}
                   </Field>
                 </>
+              ) : usesBitbucketPatCreate ? (
+                <>
+                  <Field label={repoLabel}>
+                    <Input
+                      required
+                      value={form.repo_full_name ?? ""}
+                      onChange={(e) =>
+                        setForm({ ...form, repo_full_name: e.target.value })
+                      }
+                      placeholder={repoPlaceholder}
+                    />
+                  </Field>
+                  <Field label="App Password">
+                    <Input
+                      type="password"
+                      required={!existingBitbucketPatConnection}
+                      autoComplete="off"
+                      value={bitbucketPat}
+                      onChange={(e) => setBitbucketPat(e.target.value)}
+                    />
+                    {existingBitbucketPatConnection ? (
+                      <p className="text-muted-foreground text-xs">
+                        Leave blank to use the existing Bitbucket App Password team
+                        connection.
+                      </p>
+                    ) : null}
+                  </Field>
+                </>
               ) : (
                 <GitConnectionRepoPicker
                   teamId={teamId}
@@ -771,7 +861,9 @@ function RepoIntegrationForm({
                         ? "oauth"
                         : !isEdit && isAzureDevOps && adoConnectMethod === "oauth"
                           ? "oauth"
-                          : undefined
+                          : !isEdit && isBitbucket && bitbucketConnectMethod === "oauth"
+                            ? "oauth"
+                            : undefined
                   }
                   connectionId={form.connection_id ?? ""}
                   onConnectionChange={(nextConnectionId) =>
@@ -904,6 +996,12 @@ function RepoIntegrationForm({
               </Field>
             )
           ) : isBitbucket ? (
+            usesBitbucketOAuthAutoWebhook ? (
+              <p className="text-sm text-muted-foreground">
+                Pull request webhooks will be configured automatically on the Bitbucket
+                repository when you create this integration.
+              </p>
+            ) : (
             <Field
               label={
                 isEdit
@@ -925,6 +1023,7 @@ function RepoIntegrationForm({
                 }
               />
             </Field>
+            )
           ) : isBitbucketDc ? (
             <>
               <Field label="Webhook username">

@@ -74,7 +74,7 @@ export const GIT_PROVIDERS: GitProviderDefinition[] = [
     id: "bitbucket",
     gitProvider: "bitbucket",
     label: "Bitbucket",
-    description: "Connect a Bitbucket Cloud repository for pull request reviews.",
+    description: "Connect using OAuth or an App Password.",
     repoLabel: "Repository (workspace/repo)",
     repoPlaceholder: "acme-corp/backend-api",
   },
