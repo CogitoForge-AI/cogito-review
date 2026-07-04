@@ -58,12 +58,22 @@ export interface GitConnectionCreate {
   auth_type?: string
   token?: string
   external_account_id?: string
+  repo_full_name?: string
 }
 
 export interface GitConnectionRevokeResponse {
   id: string
   revoked_at: string
   linked_repo_count: number
+}
+
+export interface GitHubAppStatus {
+  configured: boolean
+  slug: string
+}
+
+export interface GitHubAppInstallUrl {
+  url: string
 }
 
 export interface RemoteRepositoryItem {

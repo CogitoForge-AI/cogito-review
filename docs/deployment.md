@@ -135,7 +135,60 @@ Kubernetes-only:
 - `COGITO_REVIEW_SECRETS_ENCRYPTION_KEY`
 - `COGITO_REVIEW_FRONTEND_URL`
 
-## Build strategy
+### GitHub.com (two options)
+
+GitHub.com supports **two team connection methods** — a team may use one or both:
+
+| Method | `auth_type` | When to use |
+| --- | --- | --- |
+| **GitHub App** | `app` | Recommended for orgs; requires server `COGITO_REVIEW_GITHUB_APP_*` env vars |
+| **Personal access token** | `pat` | Simple setup; no GitHub App required; webhook secret per repository |
+
+**GitHub App** env vars (App method only):
+
+- `COGITO_REVIEW_GITHUB_APP_ID` — numeric App ID from GitHub App settings
+- `COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY` — PEM private key generated when the App is created (see [GitHub App credentials](#github-app-credentials))
+- `COGITO_REVIEW_GITHUB_APP_WEBHOOK_SECRET` — webhook secret from GitHub App settings (verifies inbound App webhooks)
+- `COGITO_REVIEW_GITHUB_APP_SLUG` — public app slug (for example `acme-code-review`), used in the install URL
+
+Setup URL (GitHub App settings): `{backend}/api/v1/github/app/callback`
+Webhook URL: `{backend}/api/v1/webhooks/github/app`
+
+**Full step-by-step guide (create App, permissions, events, env vars, troubleshooting):** `website/content/deployment/github-app-setup.md`
+
+## GitHub App credentials
+
+`COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY` is a **deployment secret**. It is never stored in PostgreSQL.
+
+**Purpose:** the backend signs short-lived App JWTs (RS256, ~9 minutes) with this key. Those JWTs authenticate Cogito Review as the GitHub App when calling:
+
+- `POST /app/installations/{installation_id}/access_tokens` (runtime review tokens)
+- `GET /app/installations/{id}` (metadata after install callback)
+- `GET /installation/repositories` (repo picker; via installation token)
+
+This is separate from **installation access tokens** (minted at runtime, ~1 hour TTL) and from **`COGITO_REVIEW_GITHUB_APP_WEBHOOK_SECRET`** (inbound webhook verification).
+
+**How to obtain the private key:**
+
+1. GitHub → **Settings → Developer settings → GitHub Apps → New GitHub App** (or open the existing Cogito Review app).
+2. Configure permissions: Contents (read), Pull requests (read/write), Checks (read), Metadata (read).
+3. Subscribe to events: `pull_request`, `pull_request_review_comment`, `installation`, `installation_repositories`.
+4. Click **Generate a private key**. GitHub downloads a `.pem` file **once**; store it securely.
+5. Copy the **App ID** and **Webhook secret** from the same page.
+
+**Configuration formats** (backend accepts any of):
+
+```bash
+# Inline PEM with escaped newlines (standard GitHub App RSA PEM file contents)
+COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY="<paste-pem-with-escaped-newlines>"
+
+# Base64-encoded PEM (common in CI/Kubernetes)
+COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY="<base64-of-pem-file>"
+```
+
+Do not commit `.pem` files. To rotate: generate a new key in GitHub App settings, update the env var, rolling-restart API and worker processes.
+
+See also: `website/content/deployment/github-app-setup.md`.
 
 ### Main application image
 

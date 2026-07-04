@@ -13,9 +13,14 @@ from app.dependencies import get_conn
 from app.jobs.review import run_review
 from app.observability.metrics import record_webhook_event
 from app.providers.factory import build_providers
+from app.repositories.git_provider_connections import GitProviderConnectionRepository
 from app.repositories.repo_integrations import RepoIntegrationRepository
 from app.repositories.reviews import ReviewRepository
 from app.schemas.review import ReviewResponse
+from app.services.git_connections import (
+    complete_github_app_install_from_webhook,
+    revoke_connection_by_installation_id,
+)
 from app.services.provider_resolution import (
     build_review_runtime_config_for_integration,
     resolve_llm_provider_for_repo,
@@ -102,6 +107,7 @@ async def _enqueue_webhook_review(
     auth_header: str | None,
     webhook_secret_resolver,
     expected_git_provider: str,
+    skip_signature_verification: bool = False,
 ) -> ReviewResponse | JSONResponse:
     repo_repo = RepoIntegrationRepository(conn)
     resolved = await repo_repo.get_with_team(integration_id)
@@ -137,7 +143,7 @@ async def _enqueue_webhook_review(
     providers = build_providers(runtime_config)
 
     webhook_secret = webhook_secret_resolver(repo_integration)
-    if not providers.git.verify_webhook_signature(
+    if not skip_signature_verification and not providers.git.verify_webhook_signature(
         body,
         auth_header,
         webhook_secret,
@@ -250,8 +256,134 @@ class _DummyLlmProvider:
     opencode_model = ""
 
 
+def _extract_installation_id(body: bytes) -> int | None:
+    try:
+        payload = json.loads(body)
+        installation = payload.get("installation")
+        if isinstance(installation, dict):
+            installation_id = installation.get("id")
+            if isinstance(installation_id, int):
+                return installation_id
+    except (json.JSONDecodeError, TypeError):
+        return None
+    return None
+
+
 def _dummy_llm_provider() -> _DummyLlmProvider:
     return _DummyLlmProvider()
+
+
+@router.post(
+    "/github/app",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=None,
+)
+async def github_app_webhook(
+    request: Request,
+    conn: asyncpg.Connection = Depends(get_conn),
+    x_github_event: str | None = Header(None, alias="X-GitHub-Event"),
+    x_github_delivery: str | None = Header(None, alias="X-GitHub-Delivery"),
+    x_hub_signature_256: str | None = Header(None, alias="X-Hub-Signature-256"),
+) -> ReviewResponse | JSONResponse:
+    body = await request.body()
+    settings = get_code_review_settings()
+    webhook_secret = settings.github_app_webhook_secret.strip()
+    if not webhook_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="GitHub App webhook secret is not configured",
+        )
+
+    from coreview_shared.git.github import GitHubProvider
+
+    git = GitHubProvider(token="")
+    if not git.verify_webhook_signature(body, x_hub_signature_256, webhook_secret):
+        record_webhook_event("github", "auth_failed")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid webhook signature",
+        )
+
+    event_type = (x_github_event or "").strip()
+    if event_type == "installation":
+        try:
+            payload = json.loads(body)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="invalid webhook payload",
+            ) from exc
+        action = payload.get("action")
+        installation_id = _extract_installation_id(body)
+        if action == "deleted" and installation_id is not None:
+            await revoke_connection_by_installation_id(conn, installation_id)
+        elif action in {"created", "added"} and installation_id is not None:
+            await complete_github_app_install_from_webhook(
+                conn,
+                installation_id=installation_id,
+            )
+        record_webhook_event("github", "ignored")
+        return JSONResponse(
+            status_code=202,
+            content={"detail": "installation event handled"},
+        )
+
+    if event_type == "installation_repositories":
+        record_webhook_event("github", "ignored")
+        return JSONResponse(
+            status_code=202,
+            content={"detail": "installation repository event acknowledged"},
+        )
+
+    if event_type not in {"pull_request", "pull_request_review_comment"}:
+        record_webhook_event("github", "ignored")
+        return JSONResponse(status_code=202, content={"detail": "event ignored"})
+
+    repo_full_name = _extract_repo_full_name(body)
+    installation_id = _extract_installation_id(body)
+    if not repo_full_name or installation_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="invalid webhook payload",
+        )
+
+    connection = await GitProviderConnectionRepository(
+        conn
+    ).get_active_by_installation_id(installation_id)
+    if connection is None or connection.auth_type != "app":
+        record_webhook_event("github", "ignored")
+        return JSONResponse(
+            status_code=202,
+            content={"detail": "no GitHub App connection for installation"},
+        )
+
+    repo_integration = await RepoIntegrationRepository(
+        conn
+    ).resolve_for_github_app_connection(
+        connection_id=connection.id,
+        repo_full_name=repo_full_name,
+    )
+    if repo_integration is None:
+        record_webhook_event("github", "ignored")
+        return JSONResponse(
+            status_code=202,
+            content={"detail": "repository not configured for review"},
+        )
+
+    return await _enqueue_webhook_review(
+        conn,
+        integration_id=repo_integration.id,
+        body=body,
+        repo_full_name=repo_full_name,
+        headers={
+            "X-GitHub-Event": x_github_event or "",
+            "X-GitHub-Delivery": x_github_delivery or "",
+        },
+        auth_header=x_hub_signature_256,
+        webhook_secret_resolver=lambda _integration: webhook_secret,
+        expected_git_provider="github",
+        skip_signature_verification=True,
+    )
 
 
 @router.post(

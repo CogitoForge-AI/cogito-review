@@ -26,11 +26,11 @@ async def test_validate_git_credentials_for_integration_success() -> None:
             new=AsyncMock(return_value=connection),
         ),
         patch(
-            "app.services.git_credential_validation.build_git_provider"
-        ) as build_git_provider,
+            "app.services.git_credential_validation.get_git_connection_provider"
+        ) as get_provider,
     ):
-        git = build_git_provider.return_value
-        git.validate_git_config = AsyncMock(
+        provider = get_provider.return_value
+        provider.validate_connection = AsyncMock(
             return_value=GitConfigValidationResult(ok=True, message="ok")
         )
         result = await validate_git_credentials_for_integration(
@@ -51,11 +51,11 @@ async def test_validate_git_credentials_for_integration_raises_on_failure() -> N
             new=AsyncMock(return_value=connection),
         ),
         patch(
-            "app.services.git_credential_validation.build_git_provider"
-        ) as build_git_provider,
+            "app.services.git_credential_validation.get_git_connection_provider"
+        ) as get_provider,
     ):
-        git = build_git_provider.return_value
-        git.validate_git_config = AsyncMock(
+        provider = get_provider.return_value
+        provider.validate_connection = AsyncMock(
             return_value=GitConfigValidationResult(
                 ok=False,
                 message="bad token",

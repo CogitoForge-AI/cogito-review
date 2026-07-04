@@ -37,9 +37,6 @@ async def test_update_repo_integration(client_with_db: AsyncClient) -> None:
                 "name": f"Test Repo {suffix}",
                 "git_provider": "github",
                 "repo_full_name": f"acme/test-repo-{suffix}",
-                "github_webhook_secret": "whsec-test",
-                "ado_webhook_username": "hook-user",
-                "ado_webhook_password": "hook-pass",
                 "system_prompt": "Review carefully.",
                 "enabled": True,
             },
@@ -96,7 +93,6 @@ async def test_create_repo_integration_rejects_invalid_credentials(
                 "name": f"Bad Repo {suffix}",
                 "git_provider": "github",
                 "repo_full_name": f"acme/bad-{suffix}",
-                "github_webhook_secret": "whsec-test",
             },
         )
     assert response.status_code == 400, response.text

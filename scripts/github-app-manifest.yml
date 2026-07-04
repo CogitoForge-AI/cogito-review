@@ -1,0 +1,17 @@
+name: Cogito Review Dev
+url: https://github.com/CogitoForge-AI/cogito-review
+description: GitHub App for Cogito Review
+hook_attributes:
+  url: https://httpbin.org/post
+redirect_url: https://httpbin.org/get
+setup_url: https://httpbin.org/get
+setup_on_update: true
+public: false
+default_permissions:
+  contents: read
+  pull_requests: write
+  checks: read
+  metadata: read
+default_events:
+  - pull_request
+  - pull_request_review_comment

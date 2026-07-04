@@ -125,8 +125,26 @@ This allows webhook routes to reuse a common review-enqueue flow after provider 
 
 ### GitHub
 
-- webhook signature: HMAC SHA-256 (`X-Hub-Signature-256`)
+GitHub.com supports **two team connection methods** (`auth_type=app` or `auth_type=pat`). A team may use both for different repositories.
+
+**GitHub App (`auth_type=app`)** — recommended for organizations:
+
+1. Platform operator creates the GitHub App and configures `COGITO_REVIEW_GITHUB_APP_*` on the server — see `website/content/deployment/github-app-setup.md`.
+2. Team admin installs the app under **Team → Git Connections → Connect GitHub → GitHub App**.
+3. Runtime mints installation access tokens from `installation_id`.
+4. Webhooks: `/api/v1/webhooks/github/app` (App webhook secret; no per-repo secret).
+5. Subscribe to `pull_request`, `pull_request_review_comment`, `installation`, `installation_repositories`.
+
+**Personal access token (`auth_type=pat`)**:
+
+1. Team admin connects under **Team → Git Connections → Connect GitHub → Personal access token**.
+2. Token stored encrypted on `git_provider_connections`.
+3. Webhooks: `/api/v1/webhooks/github/{integration_id}` with per-integration webhook secret on each GitHub repository.
+4. Enable `pull_request` and `pull_request_review_comment` on the repository webhook.
+
+- webhook signature: HMAC SHA-256 (`X-Hub-Signature-256`) with App webhook secret
 - handled actions: `opened`, `synchronize`, `reopened`
+- analytics feedback: threaded replies on AI inline comments via `pull_request_review_comment`
 - supports inline review comments and issue-style summary comments
 
 ### GitLab
@@ -161,7 +179,7 @@ does not auto-subscribe analytics events.
 
 | Provider | Events to enable | Notes |
 | --- | --- | --- |
-| GitHub | `pull_request`, `pull_request_review_comment` | Uses existing repository webhook |
+| GitHub | `pull_request`, `pull_request_review_comment` | GitHub App webhook (`/webhooks/github/app`) must subscribe to both events |
 | GitLab | Merge request events, Comments (`Note Hook`) | Same project webhook URL |
 | Bitbucket Cloud | `pullrequest:created`, `pullrequest:updated`, `pullrequest:fulfilled`, `pullrequest:comment_created` | Same workspace/repo webhook URL |
 | Bitbucket Data Center | `pr:opened`, `pr:reopened`, `pr:merged`, `pr:comment:added` (or `pr:comment_added`) | Same webhook URL |

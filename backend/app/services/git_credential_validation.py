@@ -12,8 +12,8 @@ from app.repositories.repo_integrations import (
     RepoIntegrationRow,
 )
 from app.schemas.repo_integration import RepoIntegrationValidate
+from app.services.git_connection_providers.registry import get_git_connection_provider
 from app.services.git_credentials import (
-    connection_to_runtime_config,
     get_active_connection_for_team,
     resolve_git_credentials,
 )
@@ -86,9 +86,11 @@ async def validate_git_credentials_for_integration(
         team_id=team_id,
         connection_id=connection_id,
     )
-    runtime = connection_to_runtime_config(connection)
-    git = build_git_provider(runtime)
-    result = await git.validate_git_config(repo_full_name.strip())
+    provider = get_git_connection_provider(connection.auth_type)
+    result = await provider.validate_connection(
+        connection,
+        repo_full_name=repo_full_name.strip(),
+    )
     if not result.ok:
         raise GitCredentialValidationError(result)
     return result

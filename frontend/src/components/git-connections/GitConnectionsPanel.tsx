@@ -143,7 +143,12 @@ export function GitConnectionsPanel({
                             <p className="text-sm font-medium">
                               {connectionLabel(connection)}
                             </p>
-                            {hint ? (
+                            {connection.auth_type === "app" &&
+                            connection.external_account_id.trim() ? (
+                              <p className="text-muted-foreground truncate text-xs">
+                                {connection.external_account_id}
+                              </p>
+                            ) : hint ? (
                               <p className="text-muted-foreground truncate text-xs">
                                 {hint}
                               </p>

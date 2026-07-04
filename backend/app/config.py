@@ -108,6 +108,10 @@ class CodeReviewSettings(BaseSettings):
     metrics_enabled: bool = True
     metrics_bind_host: str = "0.0.0.0"
     metrics_bind_port: int = 9090
+    github_app_id: str = ""
+    github_app_private_key: str = ""
+    github_app_webhook_secret: str = ""
+    github_app_slug: str = ""
 
 
 @lru_cache
@@ -118,3 +122,12 @@ def get_settings() -> Settings:
 @lru_cache
 def get_code_review_settings() -> CodeReviewSettings:
     return CodeReviewSettings()
+
+
+def github_app_configured(settings: CodeReviewSettings | None = None) -> bool:
+    cfg = settings or get_code_review_settings()
+    return bool(
+        cfg.github_app_id.strip()
+        and cfg.github_app_private_key.strip()
+        and cfg.github_app_slug.strip()
+    )

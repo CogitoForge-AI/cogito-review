@@ -75,7 +75,8 @@ This prevents arbitrary unauthenticated callback writes into review state.
 Sensitive operational values include:
 
 - LLM API tokens
-- Git provider tokens
+- Git provider tokens (PAT/OAuth for non-GitHub providers)
+- GitHub App private key (`COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY`) — server env only, never in Postgres
 - webhook secrets
 - OIDC client secrets
 - SAML private keys

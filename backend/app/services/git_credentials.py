@@ -9,6 +9,7 @@ from app.repositories.git_provider_connections import (
     GitProviderConnectionRow,
 )
 from app.repositories.repo_integrations import RepoIntegrationRow
+from app.services.github_app_tokens import get_cached_installation_token
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +53,15 @@ def map_connection_to_credentials(
     raise ValueError(msg)
 
 
+async def map_connection_to_credentials_async(
+    connection: GitProviderConnectionRow,
+) -> ResolvedGitCredentials:
+    if connection.git_provider == "github" and connection.auth_type == "app":
+        token = await get_cached_installation_token(connection.installation_id)
+        return ResolvedGitCredentials(github_token=token)
+    return map_connection_to_credentials(connection)
+
+
 def connection_to_runtime_config(
     connection: GitProviderConnectionRow,
 ) -> ReviewRuntimeConfig:
@@ -88,7 +98,7 @@ async def resolve_git_credentials(
     if connection.git_provider != integration.git_provider:
         msg = "Git connection provider does not match repository integration"
         raise ValueError(msg)
-    return map_connection_to_credentials(connection)
+    return await map_connection_to_credentials_async(connection)
 
 
 async def get_active_connection_for_team(

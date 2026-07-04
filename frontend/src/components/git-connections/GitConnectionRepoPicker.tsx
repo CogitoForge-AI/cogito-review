@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo } from "react"
 
 import type { GitConnection } from "@/api/settings-types"
 import { Field } from "@/components/forms/Field"
@@ -16,9 +16,21 @@ import {
   useGitConnections,
 } from "@/hooks/use-git-connections"
 
+function connectionLabel(connection: GitConnection): string {
+  const provider = connection.git_provider
+  if (connection.instance_url) {
+    return `${provider} (${connection.instance_url})`
+  }
+  if (provider === "github") {
+    return connection.auth_type === "app" ? "GitHub (App)" : "GitHub (PAT)"
+  }
+  return provider
+}
+
 type GitConnectionRepoPickerProps = {
   teamId: string
   gitProvider: string
+  authTypeFilter?: "app" | "pat"
   connectionId: string
   onConnectionChange: (connectionId: string) => void
   repoFullName: string
@@ -29,6 +41,7 @@ type GitConnectionRepoPickerProps = {
 export function GitConnectionRepoPicker({
   teamId,
   gitProvider,
+  authTypeFilter,
   connectionId,
   onConnectionChange,
   repoFullName,
@@ -36,16 +49,26 @@ export function GitConnectionRepoPicker({
   onRepoChange,
 }: GitConnectionRepoPickerProps) {
   const connections = useGitConnections(teamId)
-  const [search, setSearch] = useState(repoFullName)
   const filteredConnections = useMemo(
     () =>
       (connections.data?.items ?? []).filter(
         (connection: GitConnection) =>
-          connection.status === "connected" && connection.git_provider === gitProvider,
+          connection.status === "connected" &&
+          connection.git_provider === gitProvider &&
+          (authTypeFilter ? connection.auth_type === authTypeFilter : true),
       ),
-    [connections.data?.items, gitProvider],
+    [authTypeFilter, connections.data?.items, gitProvider],
   )
-  const repositories = useGitConnectionRepositories(teamId, connectionId || null, search)
+  const selectedConnection = filteredConnections.find(
+    (connection) => connection.id === connectionId,
+  )
+  const usesGithubPatTextInput =
+    gitProvider === "github" && selectedConnection?.auth_type === "pat"
+  const repositories = useGitConnectionRepositories(
+    teamId,
+    usesGithubPatTextInput ? null : connectionId || null,
+    "",
+  )
 
   useEffect(() => {
     if (connectionId || filteredConnections.length !== 1) return
@@ -63,9 +86,7 @@ export function GitConnectionRepoPicker({
             <SelectGroup>
               {filteredConnections.map((connection) => (
                 <SelectItem key={connection.id} value={connection.id}>
-                  {connection.instance_url
-                    ? `${connection.git_provider} (${connection.instance_url})`
-                    : connection.git_provider}
+                  {connectionLabel(connection)}
                 </SelectItem>
               ))}
             </SelectGroup>
@@ -75,49 +96,58 @@ export function GitConnectionRepoPicker({
 
       {!filteredConnections.length ? (
         <p className="text-muted-foreground text-sm">
-          No active Git connection for this provider. Connect one in the Git Connections
-          tab first.
+          {authTypeFilter === "app"
+            ? "No GitHub App connection found. Install one under Team → Git Connections, or use Personal access token."
+            : "No active Git connection for this provider. Connect one in the Git Connections tab first."}
         </p>
       ) : null}
 
-      <Field label="Repository">
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search repositories..."
-        />
-      </Field>
-
-      <Field label="Select repository">
-        <Select
-          value={externalRepoId || repoFullName || undefined}
-          onValueChange={(value) => {
-            const selected = repositories.data?.items.find(
-              (item) => item.id === value || item.full_name === value,
-            )
-            if (!selected) return
-            onRepoChange({
-              fullName: selected.full_name,
-              externalRepoId: selected.id,
-            })
-            setSearch(selected.full_name)
-          }}
-          disabled={!connectionId}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Pick a repository" />
-          </SelectTrigger>
-          <SelectContent position="popper">
-            <SelectGroup>
-              {(repositories.data?.items ?? []).map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  {item.full_name}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
+      {usesGithubPatTextInput ? (
+        <Field label="Repository (owner/repo)">
+          <Input
+            required
+            value={repoFullName}
+            onChange={(event) =>
+              onRepoChange({
+                fullName: event.target.value,
+                externalRepoId: "",
+              })
+            }
+            placeholder="acme-corp/backend-api"
+            disabled={!connectionId}
+          />
+        </Field>
+      ) : (
+        <Field label="Repository">
+          <Select
+            value={externalRepoId || repoFullName || undefined}
+            onValueChange={(value) => {
+              const selected = repositories.data?.items.find(
+                (item) => item.id === value || item.full_name === value,
+              )
+              if (!selected) return
+              onRepoChange({
+                fullName: selected.full_name,
+                externalRepoId: selected.id,
+              })
+            }}
+            disabled={!connectionId}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Pick a repository" />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              <SelectGroup>
+                {(repositories.data?.items ?? []).map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.full_name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
     </div>
   )
 }
