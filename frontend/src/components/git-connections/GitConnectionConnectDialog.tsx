@@ -7,6 +7,7 @@ import { Field } from "@/components/forms/Field"
 import { ProviderPicker } from "@/components/settings/repo-integration/ProviderPicker"
 import {
   getGitProvider,
+  GITLAB_CLOUD_BASE_URL,
   type GitProviderDefinition,
   type GitProviderPickerId,
 } from "@/components/settings/repo-integration/providers"
@@ -22,9 +23,12 @@ import {
 import { Input } from "@/components/ui/input"
 import {
   githubAppInstallPendingKey,
+  gitlabOAuthPendingKey,
   useCreateGitConnection,
   useGithubAppInstallUrl,
   useGithubAppStatus,
+  useGitlabOAuthAuthorizeUrl,
+  useGitlabOAuthRedirectUri,
 } from "@/hooks/use-git-connections"
 
 type GitConnectionConnectDialogProps = {
@@ -32,6 +36,116 @@ type GitConnectionConnectDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   sessionKey: number
+}
+
+function GitLabOAuthConnectForm({
+  preset,
+  teamId,
+  onBack,
+}: {
+  preset: GitProviderDefinition
+  teamId: string
+  onBack: () => void
+}) {
+  const gitlabOAuthAuthorize = useGitlabOAuthAuthorizeUrl(teamId)
+  const gitlabOAuthRedirectUri = useGitlabOAuthRedirectUri()
+  const [instanceUrl, setInstanceUrl] = useState(
+    preset.requireGitlabBaseUrl ? "" : GITLAB_CLOUD_BASE_URL,
+  )
+  const [clientId, setClientId] = useState("")
+  const [clientSecret, setClientSecret] = useState("")
+
+  const redirectUri =
+    gitlabOAuthRedirectUri.data?.redirect_uri ??
+    "http://localhost:8000/api/v1/gitlab/oauth/callback"
+  const isSelfHosted = preset.requireGitlabBaseUrl === true
+
+  async function handleOAuthConnect() {
+    if (!clientId.trim() || !clientSecret.trim()) {
+      toast.error("Enter Application ID and Secret")
+      return
+    }
+    if (isSelfHosted && !instanceUrl.trim()) {
+      toast.error("Enter GitLab instance URL")
+      return
+    }
+    try {
+      const result = await gitlabOAuthAuthorize.mutateAsync({
+        instance_url: isSelfHosted ? instanceUrl.trim().replace(/\/$/, "") : "",
+        client_id: clientId.trim(),
+        client_secret: clientSecret.trim(),
+      })
+      sessionStorage.setItem(gitlabOAuthPendingKey(teamId), "1")
+      window.location.assign(result.url)
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Failed to start GitLab OAuth"))
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Connect {preset.label}</DialogTitle>
+        <DialogDescription>
+          Register a GitLab OAuth application and authorize Cogito Review for this
+          team. Repository access is granted through OAuth scopes; no personal access
+          token is stored on the connection.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-3 py-2">
+        {isSelfHosted ? (
+          <Field label="GitLab instance URL">
+            <Input
+              required
+              value={instanceUrl}
+              onChange={(event) => setInstanceUrl(event.target.value)}
+              placeholder="http://gitlab.internal or https://gitlab.example.com"
+            />
+          </Field>
+        ) : (
+          <Field label="GitLab instance">
+            <Input disabled value={GITLAB_CLOUD_BASE_URL} />
+          </Field>
+        )}
+        <Field label="Application ID">
+          <Input
+            required
+            value={clientId}
+            onChange={(event) => setClientId(event.target.value)}
+          />
+        </Field>
+        <Field label="Application Secret">
+          <Input
+            type="password"
+            required
+            value={clientSecret}
+            onChange={(event) => setClientSecret(event.target.value)}
+          />
+        </Field>
+        <p className="text-muted-foreground text-xs">
+          Create an OAuth application on your GitLab instance (User Settings →
+          Applications). Enable <strong>Confidential</strong>, set the redirect URI
+          to{" "}
+          <code className="text-[11px] break-all">{redirectUri}</code>, and scopes{" "}
+          <code className="text-[11px]">api</code>,{" "}
+          <code className="text-[11px]">read_repository</code>,{" "}
+          <code className="text-[11px]">read_user</code>.
+        </p>
+        <DialogFooter className="px-0 pt-2">
+          <Button type="button" variant="outline" onClick={onBack}>
+            Back
+          </Button>
+          <Button
+            type="button"
+            onClick={handleOAuthConnect}
+            disabled={gitlabOAuthAuthorize.isPending}
+          >
+            Connect with GitLab
+          </Button>
+        </DialogFooter>
+      </div>
+    </>
+  )
 }
 
 function GitConnectionConnectDialogContent({
@@ -75,7 +189,7 @@ function GitConnectionConnectDialogContent({
       auth_type: "pat",
       token,
     }
-    if (preset.requireGitlabBaseUrl || preset.requireBitbucketDcBaseUrl) {
+    if (preset.requireBitbucketDcBaseUrl) {
       payload.instance_url = instanceUrl.trim().replace(/\/$/, "")
     }
     try {
@@ -93,8 +207,8 @@ function GitConnectionConnectDialogContent({
         <DialogHeader>
           <DialogTitle>Connect Git provider</DialogTitle>
           <DialogDescription>
-            Choose a provider to connect once for this team. GitHub uses the
-            Cogito Review GitHub App; other providers use personal access tokens.
+            Choose a provider to connect once for this team. GitHub uses the Cogito
+            Review GitHub App; GitLab uses OAuth.
           </DialogDescription>
         </DialogHeader>
         <ProviderPicker onSelect={handleProviderSelect} />
@@ -132,8 +246,8 @@ function GitConnectionConnectDialogContent({
               {githubAppStatus.data?.slug
                 ? `"${githubAppStatus.data.slug}"`
                 : "Cogito Review"}{" "}
-              app and select repositories. After installation, return to this
-              tab — the connection will sync automatically.
+              app and select repositories. After installation, return to this tab —
+              the connection will sync automatically.
             </p>
           )}
         </div>
@@ -158,6 +272,16 @@ function GitConnectionConnectDialogContent({
     )
   }
 
+  if (preset.gitProvider === "gitlab") {
+    return (
+      <GitLabOAuthConnectForm
+        preset={preset}
+        teamId={teamId}
+        onBack={() => setStep("pick")}
+      />
+    )
+  }
+
   return (
     <form onSubmit={handleSubmit}>
       <DialogHeader>
@@ -168,16 +292,6 @@ function GitConnectionConnectDialogContent({
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-3 py-4">
-        {preset.requireGitlabBaseUrl ? (
-          <Field label="GitLab instance URL">
-            <Input
-              required
-              value={instanceUrl}
-              onChange={(event) => setInstanceUrl(event.target.value)}
-              placeholder="https://gitlab.example.com"
-            />
-          </Field>
-        ) : null}
         {preset.requireBitbucketDcBaseUrl ? (
           <Field label="Bitbucket Data Center URL">
             <Input

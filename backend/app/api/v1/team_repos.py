@@ -20,6 +20,7 @@ from app.services.git_credential_validation import (
     GitCredentialValidationError,
     validate_repo_integration_payload,
 )
+from app.services.gitlab_webhook_provisioning import GitLabWebhookProvisionError
 from app.services.repo_integrations import (
     create_repo_integration,
     delete_repo_integration,
@@ -55,6 +56,8 @@ async def validate_repo_credentials(
             payload=payload,
         )
     except GitCredentialValidationError:
+        raise
+    except GitLabWebhookProvisionError:
         raise
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
@@ -103,6 +106,8 @@ async def post_repo(
         return await create_repo_integration(conn, team_id, payload)
     except GitCredentialValidationError:
         raise
+    except GitLabWebhookProvisionError:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
@@ -140,6 +145,8 @@ async def put_repo(
     try:
         return await update_repo_integration(conn, integration_id, payload)
     except GitCredentialValidationError:
+        raise
+    except GitLabWebhookProvisionError:
         raise
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))

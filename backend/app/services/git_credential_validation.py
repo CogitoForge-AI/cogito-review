@@ -86,7 +86,7 @@ async def validate_git_credentials_for_integration(
         team_id=team_id,
         connection_id=connection_id,
     )
-    provider = get_git_connection_provider(connection.auth_type)
+    provider = get_git_connection_provider(connection)
     result = await provider.validate_connection(
         connection,
         repo_full_name=repo_full_name.strip(),

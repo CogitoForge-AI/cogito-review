@@ -27,6 +27,28 @@ async def test_gitlab_ci_summary_from_statuses() -> None:
 
     assert "- build: success" in summary
     assert "- test: failed" in summary
+    headers = mock_client.get.await_args.kwargs["headers"]
+    assert headers["Authorization"] == "Bearer token"
+
+
+@pytest.mark.asyncio
+async def test_gitlab_ci_summary_uses_private_token_for_pat() -> None:
+    provider = GitLabCIProvider(token="glpat-example")
+    not_found = MagicMock()
+    not_found.status_code = 404
+
+    with patch("httpx.AsyncClient") as mock_client_cls:
+        mock_client = AsyncMock()
+        mock_client.__aenter__.return_value = mock_client
+        mock_client.__aexit__.return_value = None
+        mock_client.get.return_value = not_found
+        mock_client_cls.return_value = mock_client
+
+        await provider.get_ci_summary("acme/backend", "abc123")
+
+    headers = mock_client.get.await_args.kwargs["headers"]
+    assert headers["PRIVATE-TOKEN"] == "glpat-example"
+    assert "Authorization" not in headers
 
 
 @pytest.mark.asyncio

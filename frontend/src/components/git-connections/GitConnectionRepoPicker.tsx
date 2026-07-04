@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react"
 
+import { apiErrorMessage } from "@/api/client"
 import type { GitConnection } from "@/api/settings-types"
 import { Field } from "@/components/forms/Field"
 import { Input } from "@/components/ui/input"
@@ -24,13 +25,16 @@ function connectionLabel(connection: GitConnection): string {
   if (provider === "github") {
     return connection.auth_type === "app" ? "GitHub (App)" : "GitHub (PAT)"
   }
+  if (provider === "gitlab") {
+    return connection.auth_type === "oauth" ? "GitLab (OAuth)" : "GitLab (PAT)"
+  }
   return provider
 }
 
 type GitConnectionRepoPickerProps = {
   teamId: string
   gitProvider: string
-  authTypeFilter?: "app" | "pat"
+  authTypeFilter?: "app" | "pat" | "oauth"
   connectionId: string
   onConnectionChange: (connectionId: string) => void
   repoFullName: string
@@ -97,8 +101,10 @@ export function GitConnectionRepoPicker({
       {!filteredConnections.length ? (
         <p className="text-muted-foreground text-sm">
           {authTypeFilter === "app"
-            ? "No GitHub App connection found. Install one under Team → Git Connections, or use Personal access token."
-            : "No active Git connection for this provider. Connect one in the Git Connections tab first."}
+            ? "No GitHub App connection found. Install one under Team → Git Connections, or use Personal access token when adding a repository."
+            : authTypeFilter === "oauth"
+              ? "No GitLab OAuth connection found. Connect one under Team → Git Connections, or use Personal access token when adding a repository."
+              : "No active Git connection for this provider. Connect one in the Git Connections tab first."}
         </p>
       ) : null}
 
@@ -119,6 +125,14 @@ export function GitConnectionRepoPicker({
         </Field>
       ) : (
         <Field label="Repository">
+          {repositories.isError ? (
+            <p className="text-destructive text-sm">
+              {apiErrorMessage(
+                repositories.error,
+                "Failed to load repositories for this Git connection.",
+              )}
+            </p>
+          ) : null}
           <Select
             value={externalRepoId || repoFullName || undefined}
             onValueChange={(value) => {

@@ -31,4 +31,5 @@ class GitConnectionProvider(Protocol):
         search: str = "",
         limit: int = 50,
         offset: int = 0,
+        conn=None,
     ) -> tuple[list[RemoteRepository], int]: ...

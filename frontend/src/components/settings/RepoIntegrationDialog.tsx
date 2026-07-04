@@ -41,7 +41,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { useGitConnections, useCreateGitConnection } from "@/hooks/use-git-connections"
+import {
+  useCreateGitConnection,
+  useGitConnections,
+} from "@/hooks/use-git-connections"
 import {
   useCreateRepoIntegration,
   useDeleteRepoIntegration,
@@ -141,6 +144,13 @@ function RepoIntegrationForm({
   const [systemPrompt, setSystemPrompt] = useState(() => repo?.system_prompt ?? "")
   const [githubConnectMethod, setGithubConnectMethod] = useState<"app" | "pat">("pat")
   const [githubPat, setGithubPat] = useState("")
+  const [gitlabConnectMethod, setGitlabConnectMethod] = useState<"oauth" | "pat">(
+    "oauth",
+  )
+  const [gitlabPat, setGitlabPat] = useState("")
+  const [gitlabPatInstanceUrl, setGitlabPatInstanceUrl] = useState(
+    () => preset?.gitlabBaseUrlDefault ?? GITLAB_CLOUD_BASE_URL,
+  )
 
   const editPreset =
     isEdit && repo
@@ -166,12 +176,33 @@ function RepoIntegrationForm({
       connection.auth_type === "pat" &&
       connection.status === "connected",
   )
+  const normalizedGitlabPatInstanceUrl = isGitLabSelfHosted
+    ? gitlabPatInstanceUrl.trim().replace(/\/$/, "")
+    : ""
+  const existingGitlabPatConnection = (gitConnections.data?.items ?? []).find(
+    (connection) => {
+      if (
+        connection.git_provider !== "gitlab" ||
+        connection.auth_type !== "pat" ||
+        connection.status !== "connected"
+      ) {
+        return false
+      }
+      if (isGitLabSelfHosted) {
+        return connection.instance_url === normalizedGitlabPatInstanceUrl
+      }
+      return isGitLabCloudUrl(connection.instance_url)
+    },
+  )
   const usesGithubPatCreate = !isEdit && isGitHub && githubConnectMethod === "pat"
+  const usesGitlabPatCreate = !isEdit && isGitLab && gitlabConnectMethod === "pat"
   const usesGithubAppWebhook =
     isGitHub &&
     !usesGithubPatCreate &&
     (currentConnection?.auth_type === "app" ||
       (!currentConnection && githubConnectMethod === "app"))
+  const usesGitlabOAuthAutoWebhook =
+    isGitLab && !isEdit && !usesGitlabPatCreate && gitlabConnectMethod === "oauth"
 
   const isPending =
     createRepo.isPending ||
@@ -214,13 +245,59 @@ function RepoIntegrationForm({
             return
           }
         }
+      } else if (usesGitlabPatCreate) {
+        if (!repoFullName) {
+          toast.error("Enter a repository")
+          return
+        }
+        if (!gitlabWebhookSecret.trim()) {
+          toast.error("Enter a webhook signing token")
+          return
+        }
+        if (isGitLabSelfHosted && !normalizedGitlabPatInstanceUrl) {
+          toast.error("Enter a GitLab instance URL")
+          return
+        }
+        if (existingGitlabPatConnection) {
+          connectionId = existingGitlabPatConnection.id
+        } else {
+          if (!gitlabPat.trim()) {
+            toast.error("Enter a personal access token")
+            return
+          }
+          try {
+            const connection = await createGitConnection.mutateAsync({
+              git_provider: "gitlab",
+              auth_type: "pat",
+              token: gitlabPat.trim(),
+              instance_url: normalizedGitlabPatInstanceUrl,
+            })
+            connectionId = connection.id
+          } catch (error) {
+            toast.error(apiErrorMessage(error, "Failed to connect GitLab PAT"))
+            return
+          }
+        }
       } else if (!connectionId) {
         toast.error("Select a Git connection first")
         return
       }
 
       if (!repoFullName) {
-        toast.error(usesGithubPatCreate ? "Enter a repository" : "Select a repository")
+        toast.error(
+          usesGithubPatCreate || usesGitlabPatCreate
+            ? "Enter a repository"
+            : "Select a repository",
+        )
+        return
+      }
+      if (
+        isGitLab &&
+        !usesGitlabPatCreate &&
+        currentConnection?.auth_type === "pat" &&
+        !gitlabWebhookSecret.trim()
+      ) {
+        toast.error("Enter a webhook signing token")
         return
       }
     }
@@ -276,7 +353,7 @@ function RepoIntegrationForm({
         if (isAzureDevOps) {
           payload.ado_webhook_username = adoWebhookUsername
           payload.ado_webhook_password = adoWebhookPassword
-        } else if (isGitLab) {
+        } else if (isGitLab && !usesGitlabOAuthAutoWebhook) {
           payload.gitlab_webhook_secret = gitlabWebhookSecret
         } else if (isBitbucket) {
           payload.bitbucket_webhook_secret = bitbucketWebhookSecret
@@ -472,6 +549,27 @@ function RepoIntegrationForm({
                 </div>
               ) : null}
 
+              {!isEdit && isGitLab ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={gitlabConnectMethod === "oauth" ? "default" : "outline"}
+                    onClick={() => setGitlabConnectMethod("oauth")}
+                  >
+                    GitLab OAuth
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={gitlabConnectMethod === "pat" ? "default" : "outline"}
+                    onClick={() => setGitlabConnectMethod("pat")}
+                  >
+                    Personal access token
+                  </Button>
+                </div>
+              ) : null}
+
               {usesGithubPatCreate ? (
                 <>
                   <Field label={repoLabel}>
@@ -500,6 +598,52 @@ function RepoIntegrationForm({
                     ) : null}
                   </Field>
                 </>
+              ) : usesGitlabPatCreate ? (
+                <>
+                  {isGitLabSelfHosted ? (
+                    <Field label="GitLab instance URL">
+                      <Input
+                        required
+                        value={gitlabPatInstanceUrl}
+                        onChange={(e) => setGitlabPatInstanceUrl(e.target.value)}
+                        placeholder="http://gitlab.internal or https://gitlab.example.com"
+                      />
+                    </Field>
+                  ) : (
+                    <Field label="GitLab instance">
+                      <Input readOnly value={GITLAB_CLOUD_BASE_URL} className="bg-muted" />
+                    </Field>
+                  )}
+                  <Field label={repoLabel}>
+                    <Input
+                      required
+                      value={form.repo_full_name ?? ""}
+                      onChange={(e) =>
+                        setForm({ ...form, repo_full_name: e.target.value })
+                      }
+                      placeholder={repoPlaceholder}
+                    />
+                  </Field>
+                  <Field label="Personal access token">
+                    <Input
+                      type="password"
+                      required={!existingGitlabPatConnection}
+                      autoComplete="off"
+                      value={gitlabPat}
+                      onChange={(e) => setGitlabPat(e.target.value)}
+                      placeholder="glpat-..."
+                    />
+                    {existingGitlabPatConnection ? (
+                      <p className="text-muted-foreground text-xs">
+                        Leave blank to use the existing GitLab PAT team connection
+                        {isGitLabSelfHosted && existingGitlabPatConnection.instance_url
+                          ? ` for ${existingGitlabPatConnection.instance_url}`
+                          : ""}
+                        .
+                      </p>
+                    ) : null}
+                  </Field>
+                </>
               ) : (
                 <GitConnectionRepoPicker
                   teamId={teamId}
@@ -507,7 +651,9 @@ function RepoIntegrationForm({
                   authTypeFilter={
                     !isEdit && isGitHub && githubConnectMethod === "app"
                       ? "app"
-                      : undefined
+                      : !isEdit && isGitLab && gitlabConnectMethod === "oauth"
+                        ? "oauth"
+                        : undefined
                   }
                   connectionId={form.connection_id ?? ""}
                   onConnectionChange={(nextConnectionId) =>
@@ -604,27 +750,34 @@ function RepoIntegrationForm({
               </Field>
             </>
           ) : isGitLab ? (
-            <Field
-              label={
-                isEdit
-                  ? "Webhook signing token (leave blank to keep)"
-                  : "Webhook signing token"
-              }
-            >
-              <Input
-                type="password"
-                required={!isEdit}
-                value={gitlabWebhookSecret}
-                onChange={(e) => setGitlabWebhookSecret(e.target.value)}
-                placeholder={
+            usesGitlabOAuthAutoWebhook ? (
+              <p className="text-sm text-muted-foreground">
+                Merge request webhooks will be configured automatically on the GitLab
+                project when you create this repository.
+              </p>
+            ) : (
+              <Field
+                label={
                   isEdit
-                    ? repo?.gitlab_webhook_secret_configured
-                      ? "Configured"
-                      : "Not set"
-                    : "Signing token (whsec_...) from GitLab project webhook"
+                    ? "Webhook signing token (leave blank to keep)"
+                    : "Webhook signing token"
                 }
-              />
-            </Field>
+              >
+                <Input
+                  type="password"
+                  required={!isEdit && (usesGitlabPatCreate || currentConnection?.auth_type === "pat")}
+                  value={gitlabWebhookSecret}
+                  onChange={(e) => setGitlabWebhookSecret(e.target.value)}
+                  placeholder={
+                    isEdit
+                      ? repo?.gitlab_webhook_secret_configured
+                        ? "Configured"
+                        : "Not set"
+                      : "Signing token (whsec_...) from GitLab project webhook"
+                  }
+                />
+              </Field>
+            )
           ) : isBitbucket ? (
             <Field
               label={

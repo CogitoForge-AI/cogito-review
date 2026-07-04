@@ -2,6 +2,13 @@ import logging
 from uuid import UUID
 
 from coreview_shared.git.github_app import get_installation, list_app_installations
+from coreview_shared.git.gitlab_oauth import (
+    build_authorize_url,
+    exchange_authorization_code,
+    get_current_user,
+    normalize_gitlab_instance_url,
+    validate_gitlab_instance,
+)
 
 from app.config import get_code_review_settings, github_app_configured
 from app.repositories.git_provider_connections import (
@@ -16,9 +23,11 @@ from app.schemas.git_connection import (
     GitConnectionRevokeResponse,
     GitHubAppInstallUrlResponse,
     GitHubAppStatusResponse,
+    GitLabOAuthAuthorizeUrlResponse,
     RemoteRepositoryItem,
     RemoteRepositoryListResponse,
 )
+from app.services.git_connection_providers.gitlab_oauth import gitlab_oauth_redirect_uri
 from app.services.git_connection_providers.registry import get_git_connection_provider
 from app.services.git_credentials import get_active_connection_for_team
 from app.services.github_app_pending import (
@@ -27,6 +36,19 @@ from app.services.github_app_pending import (
 )
 from app.services.github_app_state import create_github_app_install_state
 from app.services.github_app_tokens import clear_installation_token_cache
+from app.services.gitlab_oauth_pending import (
+    consume_pending_gitlab_oauth,
+    new_pending_key,
+    store_pending_gitlab_oauth,
+)
+from app.services.gitlab_oauth_state import (
+    create_gitlab_oauth_state,
+    verify_gitlab_oauth_state,
+)
+from app.services.gitlab_oauth_tokens import (
+    clear_gitlab_oauth_token_cache,
+    prime_gitlab_oauth_token_cache,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +60,8 @@ def connection_status(connection: GitProviderConnectionRow) -> str:
 def _instance_url_for_provider(git_provider: str, instance_url: str) -> str:
     if git_provider in {"github", "azure-devops", "bitbucket"}:
         return ""
+    if git_provider == "gitlab":
+        return normalize_gitlab_instance_url(instance_url)
     return instance_url.strip().rstrip("/")
 
 
@@ -128,7 +152,7 @@ async def create_git_connection(
         external_account_id=payload.external_account_id.strip(),
         connected_by_user_id=connected_by_user_id,
     )
-    provider = get_git_connection_provider(row.auth_type)
+    provider = get_git_connection_provider(row)
     result = await provider.validate_connection(
         row,
         repo_full_name=payload.repo_full_name.strip(),
@@ -167,6 +191,8 @@ async def revoke_git_connection(
     if row is None or row.revoked_at is None:
         msg = "git connection not found"
         raise ValueError(msg)
+    if row.git_provider == "gitlab" and row.auth_type == "oauth":
+        clear_gitlab_oauth_token_cache(row.id)
     logger.info("Revoked git connection %s for team %s", connection_id, team_id)
     return GitConnectionRevokeResponse(
         id=row.id,
@@ -189,12 +215,13 @@ async def list_connection_repositories(
         team_id=team_id,
         connection_id=connection_id,
     )
-    provider = get_git_connection_provider(connection.auth_type)
+    provider = get_git_connection_provider(connection)
     items, total = await provider.list_repositories(
         connection,
         search=search,
         limit=limit,
         offset=offset,
+        conn=conn,
     )
     return RemoteRepositoryListResponse(
         items=[
@@ -273,7 +300,7 @@ async def complete_github_app_install(
         installation_id=installation.installation_id,
         connected_by_user_id=connected_by_user_id,
     )
-    provider = get_git_connection_provider("app")
+    provider = get_git_connection_provider(row)
     result = await provider.validate_connection(row)
     if not result.ok:
         await conn.execute(
@@ -406,3 +433,120 @@ async def revoke_connection_by_installation_id(
         connection.id,
         installation_id,
     )
+
+
+async def build_gitlab_oauth_authorize_url(
+    conn,
+    team_id: UUID,
+    *,
+    user_id: UUID,
+    instance_url: str,
+    client_id: str,
+    client_secret: str,
+) -> GitLabOAuthAuthorizeUrlResponse:
+    team = await TeamRepository(conn).get(team_id)
+    if team is None:
+        msg = "team not found"
+        raise ValueError(msg)
+
+    normalized_instance = _instance_url_for_provider("gitlab", instance_url)
+    trimmed_client_id = client_id.strip()
+    trimmed_client_secret = client_secret.strip()
+    if not trimmed_client_id or not trimmed_client_secret:
+        msg = "client_id and client_secret are required"
+        raise ValueError(msg)
+
+    await validate_gitlab_instance(normalized_instance)
+    pending_key = new_pending_key()
+    await store_pending_gitlab_oauth(
+        pending_key=pending_key,
+        instance_url=normalized_instance,
+        client_id=trimmed_client_id,
+        client_secret=trimmed_client_secret,
+    )
+    state = create_gitlab_oauth_state(
+        team_id=team_id,
+        user_id=user_id,
+        pending_key=pending_key,
+    )
+    redirect_uri = gitlab_oauth_redirect_uri()
+    url = build_authorize_url(
+        instance_url=normalized_instance,
+        client_id=trimmed_client_id,
+        redirect_uri=redirect_uri,
+        state=state,
+    )
+    return GitLabOAuthAuthorizeUrlResponse(url=url)
+
+
+async def complete_gitlab_oauth_connection(
+    conn,
+    *,
+    code: str,
+    state: str,
+) -> GitConnectionResponse:
+    team_id, user_id, pending_key = verify_gitlab_oauth_state(state)
+    pending = await consume_pending_gitlab_oauth(pending_key)
+    if pending is None:
+        msg = "GitLab OAuth session expired or not found"
+        raise ValueError(msg)
+
+    redirect_uri = gitlab_oauth_redirect_uri()
+    tokens = await exchange_authorization_code(
+        instance_url=pending["instance_url"],
+        client_id=pending["client_id"],
+        client_secret=pending["client_secret"],
+        code=code,
+        redirect_uri=redirect_uri,
+    )
+    user = await get_current_user(
+        tokens.access_token,
+        instance_url=pending["instance_url"],
+    )
+
+    repo = GitProviderConnectionRepository(conn)
+    await repo.revoke_active_for_team_provider(
+        team_id=team_id,
+        git_provider="gitlab",
+        instance_url=pending["instance_url"],
+        auth_type="oauth",
+    )
+    row = await repo.create(
+        team_id=team_id,
+        git_provider="gitlab",
+        instance_url=pending["instance_url"],
+        auth_type="oauth",
+        secrets={
+            "client_id": pending["client_id"],
+            "client_secret": pending["client_secret"],
+            "access_token": tokens.access_token,
+            "refresh_token": tokens.refresh_token,
+            "expires_at": str(tokens.expires_at),
+        },
+        external_account_id=user.username,
+        connected_by_user_id=user_id,
+    )
+    prime_gitlab_oauth_token_cache(
+        row.id,
+        access_token=tokens.access_token,
+        expires_at=tokens.expires_at,
+    )
+    provider = get_git_connection_provider(row)
+    result = await provider.validate_connection(row)
+    if not result.ok:
+        await conn.execute(
+            "DELETE FROM git_provider_connections WHERE id = $1",
+            row.id,
+        )
+        clear_gitlab_oauth_token_cache(row.id)
+        from app.services.git_credential_validation import GitCredentialValidationError
+
+        raise GitCredentialValidationError(result)
+
+    logger.info(
+        "Created GitLab OAuth connection %s for team %s instance %s",
+        row.id,
+        team_id,
+        pending["instance_url"] or "gitlab.com",
+    )
+    return await to_git_connection_response(conn, row)

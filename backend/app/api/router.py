@@ -6,6 +6,7 @@ from app.api.v1 import (
     dashboard,
     git_connections,
     github_app,
+    gitlab_oauth,
     health,
     identity_provider,
     install,
@@ -49,6 +50,11 @@ v1_router.include_router(
     github_app.router,
     prefix="/github/app",
     tags=["github-app"],
+)
+v1_router.include_router(
+    gitlab_oauth.router,
+    prefix="/gitlab/oauth",
+    tags=["gitlab-oauth"],
 )
 v1_router.include_router(
     identity_provider.router,

@@ -7,6 +7,10 @@ import type {
   GitConnectionRevokeResponse,
   GitHubAppInstallUrl,
   GitHubAppStatus,
+  GitLabOAuthAuthorizeRequest,
+  GitLabOAuthAuthorizeUrl,
+  GitLabOAuthRedirectUri,
+  GitLabWebhookProvisionStatus,
   RemoteRepositoryItem,
 } from "@/api/settings-types"
 import { usePaginatedList } from "@/hooks/use-paginated-list"
@@ -109,3 +113,34 @@ export function useGithubAppFinishInstall(teamId: string) {
 
 export const githubAppInstallPendingKey = (teamId: string) =>
   `github-app-install-pending:${teamId}`
+
+export const gitlabOAuthPendingKey = (teamId: string) =>
+  `gitlab-oauth-pending:${teamId}`
+
+export function useGitlabOAuthRedirectUri() {
+  return useQuery({
+    queryKey: ["gitlab-oauth", "redirect-uri"],
+    queryFn: () => api<GitLabOAuthRedirectUri>("/gitlab/oauth/redirect-uri"),
+  })
+}
+
+export function useGitlabWebhookProvisionStatus() {
+  return useQuery({
+    queryKey: ["gitlab-oauth", "webhook-provision-status"],
+    queryFn: () =>
+      api<GitLabWebhookProvisionStatus>("/gitlab/oauth/webhook-provision-status"),
+  })
+}
+
+export function useGitlabOAuthAuthorizeUrl(teamId: string) {
+  return useMutation({
+    mutationFn: (payload: GitLabOAuthAuthorizeRequest) =>
+      api<GitLabOAuthAuthorizeUrl>(
+        `/teams/${teamId}/git-connections/gitlab/oauth/authorize-url`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      ),
+  })
+}

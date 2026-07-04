@@ -12,7 +12,7 @@ This page summarizes what the current repository explicitly supports and what sh
 | Area | Status |
 | --- | --- |
 | GitHub | Implemented |
-| GitLab | Implemented |
+| GitLab | Implemented (OAuth team connection; OAuth or PAT when adding repositories) |
 | Azure DevOps | Implemented |
 | Bitbucket Cloud | Implemented |
 | Bitbucket Data Center | Implemented |

@@ -9,6 +9,7 @@ from app.services.git_connection_providers.base import (
     GitConnectionProvider,
     RemoteRepository,
 )
+from app.services.git_connection_providers.gitlab_repos import list_gitlab_repos
 from app.services.git_credentials import connection_to_runtime_config
 
 
@@ -30,6 +31,7 @@ class PatGitConnectionProvider(GitConnectionProvider):
         search: str = "",
         limit: int = 50,
         offset: int = 0,
+        conn=None,
     ) -> tuple[list[RemoteRepository], int]:
         secrets = connection.decrypted_secrets()
         token = secrets.get("token", "")
@@ -38,7 +40,7 @@ class PatGitConnectionProvider(GitConnectionProvider):
 
         query = search.strip().lower()
         if connection.git_provider == "gitlab":
-            return await _list_gitlab_repos(
+            return await list_gitlab_repos(
                 token,
                 base_url=connection.instance_url,
                 query=query,
@@ -101,51 +103,6 @@ async def _list_github_repos(
         ]
         if query:
             items = [repo for repo in items if query in repo.full_name.lower()]
-        return items[:limit], len(items)
-
-
-async def _list_gitlab_repos(
-    token: str,
-    *,
-    base_url: str,
-    query: str,
-    limit: int,
-    offset: int,
-) -> tuple[list[RemoteRepository], int]:
-    api_base = (base_url.strip() or "https://gitlab.com").rstrip("/") + "/api/v4"
-    headers = {"PRIVATE-TOKEN": token}
-    page = offset // limit + 1 if limit else 1
-    params: dict[str, str | int] = {
-        "membership": "true",
-        "simple": "true",
-        "order_by": "updated_at",
-        "sort": "desc",
-        "per_page": min(limit, 100),
-        "page": page,
-    }
-    if query:
-        params["search"] = query
-    async with httpx.AsyncClient(timeout=20.0) as client:
-        response = await client.get(
-            f"{api_base}/projects",
-            headers=headers,
-            params=params,
-        )
-        if response.status_code >= 400:
-            return [], 0
-        data = response.json()
-        if not isinstance(data, list):
-            return [], 0
-        items = [
-            RemoteRepository(
-                id=str(project.get("id", "")),
-                full_name=str(project.get("path_with_namespace", "")),
-                name=str(project.get("name", "")),
-                url=project.get("web_url"),
-            )
-            for project in data
-            if isinstance(project, dict) and project.get("path_with_namespace")
-        ]
         return items[:limit], len(items)
 
 

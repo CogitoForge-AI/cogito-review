@@ -55,10 +55,20 @@ def map_connection_to_credentials(
 
 async def map_connection_to_credentials_async(
     connection: GitProviderConnectionRow,
+    *,
+    conn=None,
 ) -> ResolvedGitCredentials:
     if connection.git_provider == "github" and connection.auth_type == "app":
         token = await get_cached_installation_token(connection.installation_id)
         return ResolvedGitCredentials(github_token=token)
+    if connection.git_provider == "gitlab" and connection.auth_type == "oauth":
+        from app.services.gitlab_oauth_tokens import get_gitlab_oauth_access_token
+
+        token = await get_gitlab_oauth_access_token(conn, connection)
+        return ResolvedGitCredentials(
+            gitlab_token=token,
+            gitlab_base_url=connection.instance_url,
+        )
     return map_connection_to_credentials(connection)
 
 
@@ -98,7 +108,7 @@ async def resolve_git_credentials(
     if connection.git_provider != integration.git_provider:
         msg = "Git connection provider does not match repository integration"
         raise ValueError(msg)
-    return await map_connection_to_credentials_async(connection)
+    return await map_connection_to_credentials_async(connection, conn=conn)
 
 
 async def get_active_connection_for_team(

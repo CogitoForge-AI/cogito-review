@@ -54,7 +54,8 @@ export const GIT_PROVIDERS: GitProviderDefinition[] = [
     id: "gitlab-cloud",
     gitProvider: "gitlab",
     label: "GitLab",
-    description: "",
+    description:
+      "Connect a GitLab repository using OAuth or a personal access token.",
     repoLabel: "Repository (group/project)",
     repoPlaceholder: "acme-corp/backend-api",
     gitlabBaseUrlDefault: "",
