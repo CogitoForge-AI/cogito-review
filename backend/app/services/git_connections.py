@@ -107,11 +107,15 @@ async def create_git_connection(
         payload.git_provider,
         payload.instance_url,
     )
-    if payload.git_provider == "github" and payload.auth_type == "pat":
-        msg = "GitHub.com requires GitHub App connection"
-        raise ValueError(msg)
     if payload.auth_type == "pat" and not payload.token.strip():
         msg = "token is required for PAT connections"
+        raise ValueError(msg)
+    if (
+        payload.git_provider == "github"
+        and payload.auth_type == "pat"
+        and not payload.repo_full_name.strip()
+    ):
+        msg = "repo_full_name is required for GitHub PAT connections"
         raise ValueError(msg)
 
     repo = GitProviderConnectionRepository(conn)
@@ -125,7 +129,10 @@ async def create_git_connection(
         connected_by_user_id=connected_by_user_id,
     )
     provider = get_git_connection_provider(row.auth_type)
-    result = await provider.validate_connection(row)
+    result = await provider.validate_connection(
+        row,
+        repo_full_name=payload.repo_full_name.strip(),
+    )
     if not result.ok:
         await conn.execute(
             "DELETE FROM git_provider_connections WHERE id = $1",
@@ -254,6 +261,7 @@ async def complete_github_app_install(
         team_id=team_id,
         git_provider="github",
         instance_url="",
+        auth_type="app",
     )
     row = await repo.create(
         team_id=team_id,
@@ -285,13 +293,13 @@ async def complete_github_app_install(
     return await to_git_connection_response(conn, row)
 
 
-async def _active_github_connection(
+async def _active_github_app_connection(
     conn,
     team_id: UUID,
 ) -> GitProviderConnectionRow | None:
     rows = await GitProviderConnectionRepository(conn).list_for_team(team_id)
     for row in rows:
-        if row.git_provider == "github":
+        if row.git_provider == "github" and row.auth_type == "app":
             return row
     return None
 
@@ -325,7 +333,7 @@ async def finish_github_app_install(
         msg = "GitHub App is not configured on the server"
         raise ValueError(msg)
 
-    existing = await _active_github_connection(conn, team_id)
+    existing = await _active_github_app_connection(conn, team_id)
     if existing is not None:
         return await to_git_connection_response(conn, existing)
 

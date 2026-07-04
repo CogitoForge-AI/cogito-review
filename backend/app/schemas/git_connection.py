@@ -33,6 +33,7 @@ class GitConnectionCreate(BaseModel):
     auth_type: str = Field(default="pat", min_length=1, max_length=32)
     token: str = Field(default="", max_length=512)
     external_account_id: str = Field(default="", max_length=256)
+    repo_full_name: str = Field(default="", max_length=512)
 
 
 class GitConnectionRevokeResponse(BaseModel):

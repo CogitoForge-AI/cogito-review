@@ -5,7 +5,14 @@ order: 3
 
 # GitHub App setup
 
-Cogito Review is **self-hosted**. Each deployment connects to GitHub.com through a **GitHub App that you create and own** in your GitHub organization or personal account. There is no shared SaaS GitHub App — your platform operator registers the App once per deployment; team admins then install that App on the orgs/repos they choose.
+Cogito Review is **self-hosted**. Each deployment can connect to GitHub.com through either:
+
+- **GitHub App** — you create and own an App in your GitHub org or account (recommended for organizations)
+- **Personal access token (PAT)** — team admin enters a PAT; no GitHub App server configuration required
+
+This guide covers **GitHub App** setup. For PAT, connect under **Team → Git Connections → Connect GitHub → Personal access token** and configure a webhook on each repository.
+
+GitHub App and PAT connections can coexist on the same team (one active connection per method).
 
 This guide covers App creation, server configuration, team installation, repository setup, analytics feedback, and common pitfalls.
 
@@ -36,7 +43,7 @@ This guide covers App creation, server configuration, team installation, reposit
 | **Team admin** | **Team → Git Connections → Connect GitHub → Install GitHub App**, then add repo integrations | No |
 | **Developer** | Reply `Helpful` / `Not Helpful` on AI comment threads for analytics | No |
 
-GitHub.com **does not use PAT** team connections. Legacy PAT connections are revoked by migration `024`.
+Migration `024` revoked legacy GitHub PAT connections created before GitHub App support. Teams that relied on PAT must reconnect via **Team → Git Connections**.
 
 ---
 

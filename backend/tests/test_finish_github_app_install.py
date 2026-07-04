@@ -22,7 +22,7 @@ async def test_finish_github_app_install_links_unlinked_installation() -> None:
         return_value=True,
     ):
         with patch(
-            "app.services.git_connections._active_github_connection",
+            "app.services.git_connections._active_github_app_connection",
             new=AsyncMock(return_value=None),
         ):
             with patch(

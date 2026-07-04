@@ -135,11 +135,16 @@ Kubernetes-only:
 - `COGITO_REVIEW_SECRETS_ENCRYPTION_KEY`
 - `COGITO_REVIEW_FRONTEND_URL`
 
-### GitHub App (GitHub.com)
+### GitHub.com (two options)
 
-Each **self-hosted deployment** uses a **GitHub App you create** in your GitHub org or account. There is no shared Cogito Review GitHub App in production — register your own App once per deployment.
+GitHub.com supports **two team connection methods** — a team may use one or both:
 
-Required for team-level GitHub connections (`auth_type=app`). GitHub.com no longer accepts PAT connections.
+| Method | `auth_type` | When to use |
+| --- | --- | --- |
+| **GitHub App** | `app` | Recommended for orgs; requires server `COGITO_REVIEW_GITHUB_APP_*` env vars |
+| **Personal access token** | `pat` | Simple setup; no GitHub App required; webhook secret per repository |
+
+**GitHub App** env vars (App method only):
 
 - `COGITO_REVIEW_GITHUB_APP_ID` — numeric App ID from GitHub App settings
 - `COGITO_REVIEW_GITHUB_APP_PRIVATE_KEY` — PEM private key generated when the App is created (see [GitHub App credentials](#github-app-credentials))

@@ -57,6 +57,7 @@ async def test_member_cannot_create_github_pat_connection(
             "git_provider": "github",
             "auth_type": "pat",
             "token": "ghp_test",
+            "repo_full_name": "acme-corp/backend-api",
         },
     )
     assert response.status_code == 403

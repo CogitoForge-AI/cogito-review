@@ -41,7 +41,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { useGitConnections } from "@/hooks/use-git-connections"
+import { useGitConnections, useCreateGitConnection } from "@/hooks/use-git-connections"
 import {
   useCreateRepoIntegration,
   useDeleteRepoIntegration,
@@ -116,6 +116,7 @@ function RepoIntegrationForm({
   const hideDisplayName = hideProviderSelect
   const llmProviders = useLlmProviders()
   const gitConnections = useGitConnections(teamId)
+  const createGitConnection = useCreateGitConnection(teamId)
   const createRepo = useCreateRepoIntegration(teamId)
   const updateRepo = useUpdateRepoIntegration(teamId)
   const deleteRepo = useDeleteRepoIntegration(teamId)
@@ -138,6 +139,8 @@ function RepoIntegrationForm({
   const [bitbucketDcWebhookUsername, setBitbucketDcWebhookUsername] = useState("")
   const [bitbucketDcWebhookPassword, setBitbucketDcWebhookPassword] = useState("")
   const [systemPrompt, setSystemPrompt] = useState(() => repo?.system_prompt ?? "")
+  const [githubConnectMethod, setGithubConnectMethod] = useState<"app" | "pat">("pat")
+  const [githubPat, setGithubPat] = useState("")
 
   const editPreset =
     isEdit && repo
@@ -157,22 +160,67 @@ function RepoIntegrationForm({
   const currentConnection = (gitConnections.data?.items ?? []).find(
     (connection) => connection.id === (repo?.connection_id ?? form.connection_id),
   )
+  const existingGithubPatConnection = (gitConnections.data?.items ?? []).find(
+    (connection) =>
+      connection.git_provider === "github" &&
+      connection.auth_type === "pat" &&
+      connection.status === "connected",
+  )
+  const usesGithubPatCreate = !isEdit && isGitHub && githubConnectMethod === "pat"
   const usesGithubAppWebhook =
-    isGitHub && currentConnection?.auth_type === "app"
+    isGitHub &&
+    !usesGithubPatCreate &&
+    (currentConnection?.auth_type === "app" ||
+      (!currentConnection && githubConnectMethod === "app"))
 
   const isPending =
-    createRepo.isPending || updateRepo.isPending || deleteRepo.isPending
+    createRepo.isPending ||
+    updateRepo.isPending ||
+    deleteRepo.isPending ||
+    createGitConnection.isPending
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     const repoFullName = form.repo_full_name?.trim() ?? ""
+    let connectionId = form.connection_id
+
     if (!isEdit) {
-      if (!form.connection_id) {
+      if (usesGithubPatCreate) {
+        if (!repoFullName) {
+          toast.error("Enter a repository")
+          return
+        }
+        if (!webhookSecret.trim()) {
+          toast.error("Enter a webhook secret")
+          return
+        }
+        if (existingGithubPatConnection) {
+          connectionId = existingGithubPatConnection.id
+        } else {
+          if (!githubPat.trim()) {
+            toast.error("Enter a personal access token")
+            return
+          }
+          try {
+            const connection = await createGitConnection.mutateAsync({
+              git_provider: "github",
+              auth_type: "pat",
+              token: githubPat.trim(),
+              repo_full_name: repoFullName,
+            })
+            connectionId = connection.id
+          } catch (error) {
+            toast.error(apiErrorMessage(error, "Failed to connect GitHub PAT"))
+            return
+          }
+        }
+      } else if (!connectionId) {
         toast.error("Select a Git connection first")
         return
       }
+
       if (!repoFullName) {
-        toast.error("Select a repository")
+        toast.error(usesGithubPatCreate ? "Enter a repository" : "Select a repository")
         return
       }
     }
@@ -215,7 +263,7 @@ function RepoIntegrationForm({
         toast.success("Repository updated")
       } else {
         const payload: RepoIntegrationCreate = {
-          connection_id: form.connection_id,
+          connection_id: connectionId,
           external_repo_id: form.external_repo_id,
           name: form.name?.trim() || deriveRepoName(repoFullName),
           git_provider: form.git_provider,
@@ -402,23 +450,81 @@ function RepoIntegrationForm({
               </Field>
             </>
           ) : (
-            <GitConnectionRepoPicker
-              teamId={teamId}
-              gitProvider={form.git_provider ?? "github"}
-              connectionId={form.connection_id ?? ""}
-              onConnectionChange={(connectionId) =>
-                setForm({ ...form, connection_id: connectionId })
-              }
-              repoFullName={form.repo_full_name ?? ""}
-              externalRepoId={form.external_repo_id ?? ""}
-              onRepoChange={({ fullName, externalRepoId }) =>
-                setForm({
-                  ...form,
-                  repo_full_name: fullName,
-                  external_repo_id: externalRepoId,
-                })
-              }
-            />
+            <>
+              {!isEdit && isGitHub ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={githubConnectMethod === "pat" ? "default" : "outline"}
+                    onClick={() => setGithubConnectMethod("pat")}
+                  >
+                    Personal access token
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={githubConnectMethod === "app" ? "default" : "outline"}
+                    onClick={() => setGithubConnectMethod("app")}
+                  >
+                    GitHub App
+                  </Button>
+                </div>
+              ) : null}
+
+              {usesGithubPatCreate ? (
+                <>
+                  <Field label={repoLabel}>
+                    <Input
+                      required
+                      value={form.repo_full_name ?? ""}
+                      onChange={(e) =>
+                        setForm({ ...form, repo_full_name: e.target.value })
+                      }
+                      placeholder={repoPlaceholder}
+                    />
+                  </Field>
+                  <Field label="Access token">
+                    <Input
+                      type="password"
+                      required={!existingGithubPatConnection}
+                      autoComplete="off"
+                      value={githubPat}
+                      onChange={(e) => setGithubPat(e.target.value)}
+                      placeholder="ghp_..."
+                    />
+                    {existingGithubPatConnection ? (
+                      <p className="text-muted-foreground text-xs">
+                        Leave blank to use the existing GitHub PAT team connection.
+                      </p>
+                    ) : null}
+                  </Field>
+                </>
+              ) : (
+                <GitConnectionRepoPicker
+                  teamId={teamId}
+                  gitProvider={form.git_provider ?? "github"}
+                  authTypeFilter={
+                    !isEdit && isGitHub && githubConnectMethod === "app"
+                      ? "app"
+                      : undefined
+                  }
+                  connectionId={form.connection_id ?? ""}
+                  onConnectionChange={(nextConnectionId) =>
+                    setForm({ ...form, connection_id: nextConnectionId })
+                  }
+                  repoFullName={form.repo_full_name ?? ""}
+                  externalRepoId={form.external_repo_id ?? ""}
+                  onRepoChange={({ fullName, externalRepoId }) =>
+                    setForm({
+                      ...form,
+                      repo_full_name: fullName,
+                      external_repo_id: externalRepoId,
+                    })
+                  }
+                />
+              )}
+            </>
           )}
 
           <Field label="LLM provider">

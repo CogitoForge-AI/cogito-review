@@ -58,6 +58,7 @@ export interface GitConnectionCreate {
   auth_type?: string
   token?: string
   external_account_id?: string
+  repo_full_name?: string
 }
 
 export interface GitConnectionRevokeResponse {

@@ -1,6 +1,7 @@
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
+from coreview_shared.git.models import GitConfigValidationResult
 from httpx import AsyncClient
 
 from app.repositories.teams import DEFAULT_TEAM_ID
@@ -8,19 +9,42 @@ from app.repositories.teams import DEFAULT_TEAM_ID
 
 @pytest.mark.integration
 @pytest.mark.asyncio
-async def test_reject_github_pat_connection(
+async def test_create_github_pat_connection(
     admin_client_with_db: AsyncClient,
 ) -> None:
-    response = await admin_client_with_db.post(
+    listing = await admin_client_with_db.get(
         f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections",
-        json={
-            "git_provider": "github",
-            "auth_type": "pat",
-            "token": "ghp_test",
-        },
     )
-    assert response.status_code == 400, response.text
-    assert "GitHub App" in response.json()["detail"]
+    assert listing.status_code == 200, listing.text
+    for item in listing.json().get("items", []):
+        if (
+            item["git_provider"] == "github"
+            and item["status"] == "connected"
+            and item["auth_type"] == "pat"
+        ):
+            revoke = await admin_client_with_db.post(
+                f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections/{item['id']}/revoke",
+            )
+            assert revoke.status_code == 200, revoke.text
+
+    with patch(
+        "app.services.git_connections.get_git_connection_provider"
+    ) as get_provider:
+        provider = get_provider.return_value
+        provider.validate_connection = AsyncMock(
+            return_value=GitConfigValidationResult(ok=True, message="ok")
+        )
+        response = await admin_client_with_db.post(
+            f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections",
+            json={
+                "git_provider": "github",
+                "auth_type": "pat",
+                "token": "ghp_test",
+                "repo_full_name": "acme-corp/backend-api",
+            },
+        )
+    assert response.status_code == 201, response.text
+    assert response.json()["auth_type"] == "pat"
 
 
 @pytest.mark.integration

@@ -41,7 +41,7 @@ The backend uses this record to validate webhooks and prepare review jobs. The a
 
 Before adding repositories, connect each Git provider once per team under **Team → Git Connections**:
 
-- **GitHub.com:** each deployment uses **your own GitHub App** (self-hosted — not a shared SaaS app). Platform operator creates the App and configures server env vars; team admins install it from the UI. See **[GitHub App setup](../deployment/github-app-setup.md)** for the full guide (create App, webhook/Setup URL, permissions, events, env vars, troubleshooting).
+- **GitHub.com:** choose **GitHub App** (recommended) or **personal access token** under **Team → Git Connections**. App requires server configuration — see [GitHub App setup](../deployment/github-app-setup.md). PAT requires a webhook secret per repository.
 - **Other providers:** personal access token stored encrypted on the team connection.
 
 ## Common configuration flow
@@ -75,13 +75,16 @@ Webhook secrets are not live-tested during credential validation; only API token
 
 ### GitHub
 
-- **Self-hosted:** create and own a GitHub App per deployment (see [GitHub App setup](../deployment/github-app-setup.md)).
-- Team connection: **Install GitHub App** from **Team → Git Connections** (no PAT).
-- Webhook endpoint: `/api/v1/webhooks/github/app` (configured on your GitHub App, not per repository).
-- Verification: App webhook secret (`COGITO_REVIEW_GITHUB_APP_WEBHOOK_SECRET`).
+Two connection options under **Team → Git Connections → Connect GitHub**:
+
+| Method | Setup | Webhook |
+| --- | --- | --- |
+| **GitHub App** | Install your deployment's App ([setup guide](../deployment/github-app-setup.md)) | `/api/v1/webhooks/github/app` on the GitHub App |
+| **Personal access token** | Enter PAT with `repo` scope | `/api/v1/webhooks/github/{integration_id}` per repository + webhook secret |
+
 - Review events: `pull_request` (open, reopen, synchronize).
 - Analytics: `pull_request_review_comment` (thread replies `Helpful` / `Not Helpful`).
-- Per-repo webhook secret: not required for GitHub App connections.
+- Per-repo webhook secret: required for PAT; not required for GitHub App.
 
 ### GitLab
 

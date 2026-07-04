@@ -82,6 +82,7 @@ async def get_or_create_github_connection(client, suffix: str) -> str:
                 team_id=DEFAULT_TEAM_ID,
                 git_provider="github",
                 instance_url="",
+                auth_type="app",
             )
             row = await repo.create(
                 team_id=DEFAULT_TEAM_ID,

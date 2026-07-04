@@ -125,13 +125,22 @@ This allows webhook routes to reuse a common review-enqueue flow after provider 
 
 ### GitHub
 
-GitHub.com uses a **GitHub App** team connection (`auth_type=app`), not PAT. **Each self-hosted deployment registers its own GitHub App** on github.com (org or user account).
+GitHub.com supports **two team connection methods** (`auth_type=app` or `auth_type=pat`). A team may use both for different repositories.
+
+**GitHub App (`auth_type=app`)** — recommended for organizations:
 
 1. Platform operator creates the GitHub App and configures `COGITO_REVIEW_GITHUB_APP_*` on the server — see `website/content/deployment/github-app-setup.md`.
-2. Team admin installs the app under **Team → Git Connections → Connect GitHub**.
-3. Runtime mints installation access tokens from `installation_id` stored on `git_provider_connections`.
-4. Pull request webhooks are delivered to `/api/v1/webhooks/github/app` using the App webhook secret; per-repo webhook secrets are not required for App connections.
-5. The GitHub App must subscribe to `pull_request_review_comment` so replies such as `Helpful` on AI inline comments update review finding feedback.
+2. Team admin installs the app under **Team → Git Connections → Connect GitHub → GitHub App**.
+3. Runtime mints installation access tokens from `installation_id`.
+4. Webhooks: `/api/v1/webhooks/github/app` (App webhook secret; no per-repo secret).
+5. Subscribe to `pull_request`, `pull_request_review_comment`, `installation`, `installation_repositories`.
+
+**Personal access token (`auth_type=pat`)**:
+
+1. Team admin connects under **Team → Git Connections → Connect GitHub → Personal access token**.
+2. Token stored encrypted on `git_provider_connections`.
+3. Webhooks: `/api/v1/webhooks/github/{integration_id}` with per-integration webhook secret on each GitHub repository.
+4. Enable `pull_request` and `pull_request_review_comment` on the repository webhook.
 
 - webhook signature: HMAC SHA-256 (`X-Hub-Signature-256`) with App webhook secret
 - handled actions: `opened`, `synchronize`, `reopened`

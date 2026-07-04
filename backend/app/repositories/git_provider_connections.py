@@ -172,19 +172,25 @@ class GitProviderConnectionRepository:
         team_id: UUID,
         git_provider: str,
         instance_url: str = "",
+        auth_type: str | None = None,
     ) -> None:
+        clauses = [
+            "team_id = $1",
+            "git_provider = $2",
+            "instance_url = $3",
+            "revoked_at IS NULL",
+        ]
+        args: list[object] = [team_id, git_provider, instance_url]
+        if auth_type is not None:
+            clauses.append(f"auth_type = ${len(args) + 1}")
+            args.append(auth_type)
         await self._conn.execute(
-            """
+            f"""
             UPDATE git_provider_connections
             SET revoked_at = now(), updated_at = now()
-            WHERE team_id = $1
-              AND git_provider = $2
-              AND instance_url = $3
-              AND revoked_at IS NULL
+            WHERE {" AND ".join(clauses)}
             """,
-            team_id,
-            git_provider,
-            instance_url,
+            *args,
         )
 
     async def revoke(self, connection_id: UUID) -> GitProviderConnectionRow | None:
