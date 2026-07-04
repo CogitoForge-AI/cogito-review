@@ -91,6 +91,9 @@ class CodeReviewSettings(BaseSettings):
     k8s_scaling_policy_ref: str = "default"
     agent_callback_url: str = "http://localhost:8000/api/v1/agent/review-events"
     agent_callback_secret: str = ""
+    # Browser-reachable API origin (OAuth callbacks).
+    # Empty = derive from agent_callback_url.
+    public_api_url: str = ""
     auth_enabled: bool = False
     secrets_encryption_key: str = ""
     session_secret: str = "change-me-in-production"

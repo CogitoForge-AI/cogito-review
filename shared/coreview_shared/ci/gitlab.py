@@ -7,6 +7,7 @@ from coreview_shared.git.gitlab import (
     normalize_gitlab_base_url,
     parse_repo_full_name,
 )
+from coreview_shared.git.gitlab_oauth import gitlab_api_headers
 
 
 class GitLabCIProvider:
@@ -23,10 +24,7 @@ class GitLabCIProvider:
         return f"{self._base_url}/api/v4"
 
     def _headers(self) -> dict[str, str]:
-        headers = {"Accept": "application/json"}
-        if self._token:
-            headers["PRIVATE-TOKEN"] = self._token
-        return headers
+        return gitlab_api_headers(self._token)
 
     def _encode_project(self, path_with_namespace: str) -> str:
         return quote(parse_repo_full_name(path_with_namespace), safe="")

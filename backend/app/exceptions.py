@@ -3,6 +3,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.services.git_credential_validation import GitCredentialValidationError
+from app.services.gitlab_webhook_provisioning import GitLabWebhookProvisionError
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -18,6 +19,21 @@ def register_exception_handlers(app: FastAPI) -> None:
                     "error_code": result.error_code,
                     "message": result.message,
                     "details": result.details or {},
+                }
+            },
+        )
+
+    @app.exception_handler(GitLabWebhookProvisionError)
+    async def gitlab_webhook_provision_handler(
+        _request: Request, exc: GitLabWebhookProvisionError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "detail": {
+                    "error_code": exc.error_code,
+                    "message": exc.message,
+                    "details": exc.details,
                 }
             },
         )

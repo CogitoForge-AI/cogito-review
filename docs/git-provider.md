@@ -149,6 +149,25 @@ GitHub.com supports **two team connection methods** (`auth_type=app` or `auth_ty
 
 ### GitLab
 
+GitLab supports **OAuth** (recommended) and **personal access token** (`auth_type=pat`) team connections. Cloud (`instance_url=""`) and self-hosted instances (including `http://` internal URLs) use the same flow; OAuth application credentials are entered in the UI and stored encrypted on the connection record.
+
+**OAuth (`auth_type=oauth`)**:
+
+1. Team admin → **Team → Git Connections → Connect GitLab → OAuth**.
+2. Enter GitLab instance URL (cloud uses `https://gitlab.com`; self-hosted may use `http://` or `https://`).
+3. Create a **Confidential** OAuth application on GitLab (User Settings → Applications).
+4. Enter Application ID and Secret from that application.
+5. Redirect URI to register on GitLab: `{BACKEND_URL}/api/v1/gitlab/oauth/callback` (must match exactly).
+6. Required scopes: `api`, `read_repository`, `read_user`
+7. Runtime resolves OAuth access tokens from the connection (refresh token stored encrypted).
+
+Note: Cogito Review uses the confidential authorization-code flow (not PKCE-with-secret). The GitLab app must be marked **Confidential**.
+
+**Personal access token (`auth_type=pat`)**:
+
+1. Team admin connects under **Team → Git Connections → Connect GitLab → Personal access token**.
+2. Token stored encrypted on `git_provider_connections`.
+
 - supports both token-style and signed webhook verification
 - handles MR open, reopen, and update cases that represent code changes
 - skips draft or work-in-progress merge requests

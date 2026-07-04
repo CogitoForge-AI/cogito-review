@@ -100,6 +100,7 @@ class GithubAppGitConnectionProvider(GitConnectionProvider):
         search: str = "",
         limit: int = 50,
         offset: int = 0,
+        conn=None,
     ) -> tuple[list[RemoteRepository], int]:
         if connection.installation_id is None:
             return [], 0

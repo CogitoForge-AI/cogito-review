@@ -205,10 +205,40 @@ class GitProviderConnectionRepository:
         )
         return _row_to_connection(row) if row else None
 
+    async def update_secrets(
+        self,
+        connection_id: UUID,
+        secrets: dict[str, str],
+    ) -> GitProviderConnectionRow | None:
+        row = await self._conn.fetchrow(
+            f"""
+            UPDATE git_provider_connections
+            SET encrypted_secrets = $2::jsonb, updated_at = now()
+            WHERE id = $1 AND revoked_at IS NULL
+            RETURNING {_SELECT_COLUMNS}
+            """,
+            connection_id,
+            json.dumps(encrypt_secrets_dict(secrets)),
+        )
+        return _row_to_connection(row) if row else None
+
+
+def _parse_encrypted_secrets(raw: object) -> dict[str, str]:
+    if isinstance(raw, dict):
+        secrets = raw
+    elif isinstance(raw, str) and raw.strip():
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            parsed = {}
+        secrets = parsed if isinstance(parsed, dict) else {}
+    else:
+        secrets = {}
+    return {str(key): str(value) for key, value in secrets.items()}
+
 
 def _row_to_connection(row: asyncpg.Record) -> GitProviderConnectionRow:
-    raw_secrets = row["encrypted_secrets"]
-    secrets = dict(raw_secrets) if isinstance(raw_secrets, dict) else {}
+    secrets = _parse_encrypted_secrets(row["encrypted_secrets"])
     return GitProviderConnectionRow(
         id=row["id"],
         team_id=row["team_id"],
@@ -217,7 +247,7 @@ def _row_to_connection(row: asyncpg.Record) -> GitProviderConnectionRow:
         auth_type=row["auth_type"],
         external_account_id=row["external_account_id"],
         installation_id=row["installation_id"],
-        encrypted_secrets={str(k): str(v) for k, v in secrets.items()},
+        encrypted_secrets=secrets,
         connected_by_user_id=row["connected_by_user_id"],
         connected_at=row["connected_at"],
         revoked_at=row["revoked_at"],

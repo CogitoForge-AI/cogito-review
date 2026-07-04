@@ -13,9 +13,12 @@ from app.schemas.git_connection import (
     GitConnectionListResponse,
     GitConnectionResponse,
     GitConnectionRevokeResponse,
+    GitLabOAuthAuthorizeRequest,
+    GitLabOAuthAuthorizeUrlResponse,
     RemoteRepositoryListResponse,
 )
 from app.services.git_connections import (
+    build_gitlab_oauth_authorize_url,
     create_git_connection,
     get_git_connection,
     list_connection_repositories,
@@ -25,6 +28,29 @@ from app.services.git_connections import (
 from app.services.git_credential_validation import GitCredentialValidationError
 
 router = APIRouter()
+
+
+def _connection_repositories_http_error(exc: ValueError) -> HTTPException:
+    message = str(exc)
+    if (
+        message
+        in {
+            "Git connection not found or revoked",
+        }
+        or "does not belong to this team" in message
+    ):
+        return HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=message,
+        )
+    return HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail={
+            "error_code": "git_connection_repository_list_failed",
+            "message": message,
+            "details": {},
+        },
+    )
 
 
 @router.get("", response_model=GitConnectionListResponse)
@@ -37,6 +63,33 @@ async def get_git_connections(
         return await list_git_connections_for_team(conn, team_id)
     except ValueError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+
+@router.post(
+    "/gitlab/oauth/authorize-url",
+    response_model=GitLabOAuthAuthorizeUrlResponse,
+)
+async def post_gitlab_oauth_authorize_url(
+    team_id: UUID,
+    payload: GitLabOAuthAuthorizeRequest,
+    conn: asyncpg.Connection = Depends(get_conn),
+    user: UserRow = Depends(get_current_user),
+    _user=Depends(require_team_action_dep(ActionKey.GIT_CONNECTION_MANAGE)),
+) -> GitLabOAuthAuthorizeUrlResponse:
+    try:
+        return await build_gitlab_oauth_authorize_url(
+            conn,
+            team_id,
+            user_id=user.id,
+            instance_url=payload.instance_url,
+            client_id=payload.client_id,
+            client_secret=payload.client_secret,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
 
 
 @router.get("/{connection_id}", response_model=GitConnectionResponse)
@@ -112,4 +165,4 @@ async def get_connection_repositories(
             offset=pagination.offset,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+        raise _connection_repositories_http_error(exc) from exc

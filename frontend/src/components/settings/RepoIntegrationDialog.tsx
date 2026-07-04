@@ -41,7 +41,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { useGitConnections, useCreateGitConnection } from "@/hooks/use-git-connections"
+import {
+  useCreateGitConnection,
+  useGitConnections,
+} from "@/hooks/use-git-connections"
 import {
   useCreateRepoIntegration,
   useDeleteRepoIntegration,
@@ -172,6 +175,8 @@ function RepoIntegrationForm({
     !usesGithubPatCreate &&
     (currentConnection?.auth_type === "app" ||
       (!currentConnection && githubConnectMethod === "app"))
+  const usesGitlabOAuthAutoWebhook =
+    isGitLab && !isEdit && currentConnection?.auth_type === "oauth"
 
   const isPending =
     createRepo.isPending ||
@@ -221,6 +226,14 @@ function RepoIntegrationForm({
 
       if (!repoFullName) {
         toast.error(usesGithubPatCreate ? "Enter a repository" : "Select a repository")
+        return
+      }
+      if (
+        isGitLab &&
+        currentConnection?.auth_type === "pat" &&
+        !gitlabWebhookSecret.trim()
+      ) {
+        toast.error("Enter a webhook signing token")
         return
       }
     }
@@ -276,7 +289,7 @@ function RepoIntegrationForm({
         if (isAzureDevOps) {
           payload.ado_webhook_username = adoWebhookUsername
           payload.ado_webhook_password = adoWebhookPassword
-        } else if (isGitLab) {
+        } else if (isGitLab && !usesGitlabOAuthAutoWebhook) {
           payload.gitlab_webhook_secret = gitlabWebhookSecret
         } else if (isBitbucket) {
           payload.bitbucket_webhook_secret = bitbucketWebhookSecret
@@ -604,27 +617,34 @@ function RepoIntegrationForm({
               </Field>
             </>
           ) : isGitLab ? (
-            <Field
-              label={
-                isEdit
-                  ? "Webhook signing token (leave blank to keep)"
-                  : "Webhook signing token"
-              }
-            >
-              <Input
-                type="password"
-                required={!isEdit}
-                value={gitlabWebhookSecret}
-                onChange={(e) => setGitlabWebhookSecret(e.target.value)}
-                placeholder={
+            usesGitlabOAuthAutoWebhook ? (
+              <p className="text-sm text-muted-foreground">
+                Merge request webhooks will be configured automatically on the GitLab
+                project when you create this repository.
+              </p>
+            ) : (
+              <Field
+                label={
                   isEdit
-                    ? repo?.gitlab_webhook_secret_configured
-                      ? "Configured"
-                      : "Not set"
-                    : "Signing token (whsec_...) from GitLab project webhook"
+                    ? "Webhook signing token (leave blank to keep)"
+                    : "Webhook signing token"
                 }
-              />
-            </Field>
+              >
+                <Input
+                  type="password"
+                  required={!isEdit && currentConnection?.auth_type === "pat"}
+                  value={gitlabWebhookSecret}
+                  onChange={(e) => setGitlabWebhookSecret(e.target.value)}
+                  placeholder={
+                    isEdit
+                      ? repo?.gitlab_webhook_secret_configured
+                        ? "Configured"
+                        : "Not set"
+                      : "Signing token (whsec_...) from GitLab project webhook"
+                  }
+                />
+              </Field>
+            )
           ) : isBitbucket ? (
             <Field
               label={

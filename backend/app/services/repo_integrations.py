@@ -22,6 +22,11 @@ from app.services.git_credential_validation import (
     validate_git_credentials_for_integration,
 )
 from app.services.git_credentials import get_active_connection_for_team
+from app.services.gitlab_webhook_provisioning import (
+    GitLabWebhookProvisionError,
+    gitlab_oauth_webhook_auto_provision_enabled,
+    provision_gitlab_project_webhook,
+)
 from app.services.llm_validation import llm_provider_name, validate_llm_provider_for_org
 
 logger = logging.getLogger(__name__)
@@ -211,6 +216,35 @@ async def _validate_connection_for_repo(
     )
 
 
+def _validate_gitlab_webhook_on_create(
+    connection,
+    *,
+    git_provider: str,
+    repo_full_name: str,
+    gitlab_webhook_secret: str,
+) -> bool:
+    if git_provider != "gitlab":
+        return False
+
+    auto_provision = gitlab_oauth_webhook_auto_provision_enabled(connection)
+    trimmed_secret = gitlab_webhook_secret.strip()
+
+    if connection.auth_type == "oauth":
+        if auto_provision:
+            if not repo_full_name.strip():
+                msg = (
+                    "Repository path is required to configure a GitLab project webhook."
+                )
+                raise ValueError(msg)
+            return True
+        return False
+
+    if not trimmed_secret:
+        msg = "Webhook signing token is required for GitLab PAT connections."
+        raise ValueError(msg)
+    return False
+
+
 async def create_repo_integration(
     conn,
     team_id: UUID,
@@ -244,6 +278,18 @@ async def create_repo_integration(
     bitbucket_dc_base_url = payload.bitbucket_dc_base_url.strip()
     if not bitbucket_dc_base_url and connection.git_provider == "bitbucket-dc":
         bitbucket_dc_base_url = connection.instance_url
+
+    auto_provision_gitlab_webhook = _validate_gitlab_webhook_on_create(
+        connection,
+        git_provider=payload.git_provider,
+        repo_full_name=payload.repo_full_name,
+        gitlab_webhook_secret=payload.gitlab_webhook_secret,
+    )
+
+    gitlab_webhook_secret = (
+        "" if auto_provision_gitlab_webhook else payload.gitlab_webhook_secret.strip()
+    )
+
     row = await repo.create(
         team_id=team_id,
         connection_id=payload.connection_id,
@@ -259,13 +305,41 @@ async def create_repo_integration(
         ado_webhook_username=payload.ado_webhook_username,
         ado_webhook_password=payload.ado_webhook_password,
         gitlab_base_url=gitlab_base_url,
-        gitlab_webhook_secret=payload.gitlab_webhook_secret,
+        gitlab_webhook_secret=gitlab_webhook_secret,
         bitbucket_webhook_secret=payload.bitbucket_webhook_secret,
         bitbucket_dc_base_url=bitbucket_dc_base_url,
         bitbucket_dc_webhook_username=payload.bitbucket_dc_webhook_username,
         bitbucket_dc_webhook_password=payload.bitbucket_dc_webhook_password,
         llm_provider_id=payload.llm_provider_id,
     )
+    if auto_provision_gitlab_webhook:
+        try:
+            signing_token = await provision_gitlab_project_webhook(
+                conn,
+                connection=connection,
+                instance_url=gitlab_base_url,
+                repo_full_name=payload.repo_full_name,
+                integration_id=row.id,
+            )
+        except GitLabWebhookProvisionError:
+            await delete_repo_integration(conn, row.id)
+            raise
+        except Exception as exc:
+            await delete_repo_integration(conn, row.id)
+            msg = "Unexpected error while configuring the GitLab project webhook."
+            raise GitLabWebhookProvisionError(
+                msg,
+                error_code="gitlab_webhook_provision_failed",
+                details={"provider": "gitlab", "reason": str(exc)},
+            ) from exc
+        row = await repo.update(
+            row.id,
+            gitlab_webhook_secret=signing_token,
+        )
+        if row is None:
+            msg = "failed to persist GitLab webhook secret"
+            raise RuntimeError(msg)
+
     logger.info("Created repo integration %s", row.repo_full_name or "*")
     return await to_repo_integration_response(conn, row)
 

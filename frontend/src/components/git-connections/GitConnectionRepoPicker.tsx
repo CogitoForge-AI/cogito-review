@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react"
 
+import { apiErrorMessage } from "@/api/client"
 import type { GitConnection } from "@/api/settings-types"
 import { Field } from "@/components/forms/Field"
 import { Input } from "@/components/ui/input"
@@ -23,6 +24,9 @@ function connectionLabel(connection: GitConnection): string {
   }
   if (provider === "github") {
     return connection.auth_type === "app" ? "GitHub (App)" : "GitHub (PAT)"
+  }
+  if (provider === "gitlab") {
+    return connection.auth_type === "oauth" ? "GitLab (OAuth)" : "GitLab (PAT)"
   }
   return provider
 }
@@ -119,6 +123,14 @@ export function GitConnectionRepoPicker({
         </Field>
       ) : (
         <Field label="Repository">
+          {repositories.isError ? (
+            <p className="text-destructive text-sm">
+              {apiErrorMessage(
+                repositories.error,
+                "Failed to load repositories for this Git connection.",
+              )}
+            </p>
+          ) : null}
           <Select
             value={externalRepoId || repoFullName || undefined}
             onValueChange={(value) => {

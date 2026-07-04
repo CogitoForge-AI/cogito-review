@@ -38,6 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { usePermission } from "@/hooks/use-permission"
 import {
   githubAppInstallPendingKey,
+  gitlabOAuthPendingKey,
   useGithubAppFinishInstall,
 } from "@/hooks/use-git-connections"
 import {
@@ -59,11 +60,16 @@ function resolveInitialTab(teamId: string): string {
   }
   const connected = params.get("connected")
   const githubError = params.get("github_error")
+  const gitlabError = params.get("gitlab_error")
   const pendingKey = githubAppInstallPendingKey(teamId)
+  const gitlabPendingKey = gitlabOAuthPendingKey(teamId)
   if (
     connected === "github" ||
+    connected === "gitlab" ||
     githubError ||
-    sessionStorage.getItem(pendingKey) === "1"
+    gitlabError ||
+    sessionStorage.getItem(pendingKey) === "1" ||
+    sessionStorage.getItem(gitlabPendingKey) === "1"
   ) {
     return "git-connections"
   }
@@ -100,7 +106,9 @@ function TeamDetailPage() {
     const params = new URLSearchParams(window.location.search)
     const connected = params.get("connected")
     const githubError = params.get("github_error")
+    const gitlabError = params.get("gitlab_error")
     const pendingKey = githubAppInstallPendingKey(teamId)
+    const gitlabPendingKey = gitlabOAuthPendingKey(teamId)
     const hasPendingInstall = sessionStorage.getItem(pendingKey) === "1"
 
     async function syncGithubInstall(showSuccessToast: boolean) {
@@ -125,14 +133,25 @@ function TeamDetailPage() {
 
     if (connected === "github") {
       void syncGithubInstall(true)
+    } else if (connected === "gitlab") {
+      sessionStorage.removeItem(gitlabPendingKey)
+      toast.success("GitLab connected")
     } else if (githubError) {
       toast.error(githubError)
       sessionStorage.removeItem(pendingKey)
+    } else if (gitlabError) {
+      toast.error(decodeURIComponent(gitlabError))
+      sessionStorage.removeItem(gitlabPendingKey)
     } else if (hasPendingInstall) {
       void syncGithubInstall(true)
     }
 
-    if (connected === "github" || githubError) {
+    if (
+      connected === "github" ||
+      connected === "gitlab" ||
+      githubError ||
+      gitlabError
+    ) {
       const nextUrl = `${window.location.pathname}?tab=git-connections`
       window.history.replaceState({}, "", nextUrl)
     }

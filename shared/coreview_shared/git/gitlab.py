@@ -114,7 +114,10 @@ class GitLabProvider:
     def _headers(self) -> dict[str, str]:
         headers = {"Accept": "application/json"}
         if self._token:
-            headers["PRIVATE-TOKEN"] = self._token
+            if self._token.startswith(("glpat-", "glptt-", "gldt-")):
+                headers["PRIVATE-TOKEN"] = self._token
+            else:
+                headers["Authorization"] = f"Bearer {self._token}"
         return headers
 
     def _clone_url(self, path_with_namespace: str) -> str:

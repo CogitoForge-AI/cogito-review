@@ -60,3 +60,22 @@ class GitHubAppInstallUrlResponse(BaseModel):
 class GitHubAppStatusResponse(BaseModel):
     configured: bool
     slug: str = ""
+
+
+class GitLabOAuthAuthorizeRequest(BaseModel):
+    instance_url: str = Field(default="", max_length=512)
+    client_id: str = Field(min_length=1, max_length=256)
+    client_secret: str = Field(min_length=1, max_length=512)
+
+
+class GitLabOAuthAuthorizeUrlResponse(BaseModel):
+    url: str
+
+
+class GitLabOAuthRedirectUriResponse(BaseModel):
+    redirect_uri: str
+
+
+class GitLabWebhookProvisionStatusResponse(BaseModel):
+    auto_provision_available: bool
+    public_api_base_url: str = ""
