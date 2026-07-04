@@ -40,6 +40,7 @@ import {
   githubAppInstallPendingKey,
   gitlabOAuthPendingKey,
   adoOAuthPendingKey,
+  bitbucketOAuthPendingKey,
   useGithubAppFinishInstall,
 } from "@/hooks/use-git-connections"
 import {
@@ -63,19 +64,24 @@ function resolveInitialTab(teamId: string): string {
   const githubError = params.get("github_error")
   const gitlabError = params.get("gitlab_error")
   const adoError = params.get("ado_error")
+  const bitbucketError = params.get("bitbucket_error")
   const pendingKey = githubAppInstallPendingKey(teamId)
   const gitlabPendingKey = gitlabOAuthPendingKey(teamId)
   const adoPendingKey = adoOAuthPendingKey(teamId)
+  const bitbucketPendingKey = bitbucketOAuthPendingKey(teamId)
   if (
     connected === "github" ||
     connected === "gitlab" ||
     connected === "ado" ||
+    connected === "bitbucket" ||
     githubError ||
     gitlabError ||
     adoError ||
+    bitbucketError ||
     sessionStorage.getItem(pendingKey) === "1" ||
     sessionStorage.getItem(gitlabPendingKey) === "1" ||
-    sessionStorage.getItem(adoPendingKey) === "1"
+    sessionStorage.getItem(adoPendingKey) === "1" ||
+    sessionStorage.getItem(bitbucketPendingKey) === "1"
   ) {
     return "git-connections"
   }
@@ -114,9 +120,11 @@ function TeamDetailPage() {
     const githubError = params.get("github_error")
     const gitlabError = params.get("gitlab_error")
     const adoError = params.get("ado_error")
+    const bitbucketError = params.get("bitbucket_error")
     const pendingKey = githubAppInstallPendingKey(teamId)
     const gitlabPendingKey = gitlabOAuthPendingKey(teamId)
     const adoPendingKey = adoOAuthPendingKey(teamId)
+    const bitbucketPendingKey = bitbucketOAuthPendingKey(teamId)
     const hasPendingInstall = sessionStorage.getItem(pendingKey) === "1"
 
     async function syncGithubInstall(showSuccessToast: boolean) {
@@ -147,6 +155,9 @@ function TeamDetailPage() {
     } else if (connected === "ado") {
       sessionStorage.removeItem(adoPendingKey)
       toast.success("Azure DevOps connected")
+    } else if (connected === "bitbucket") {
+      sessionStorage.removeItem(bitbucketPendingKey)
+      toast.success("Bitbucket connected")
     } else if (githubError) {
       toast.error(githubError)
       sessionStorage.removeItem(pendingKey)
@@ -156,6 +167,9 @@ function TeamDetailPage() {
     } else if (adoError) {
       toast.error(decodeURIComponent(adoError))
       sessionStorage.removeItem(adoPendingKey)
+    } else if (bitbucketError) {
+      toast.error(decodeURIComponent(bitbucketError))
+      sessionStorage.removeItem(bitbucketPendingKey)
     } else if (hasPendingInstall) {
       void syncGithubInstall(true)
     }
@@ -164,9 +178,11 @@ function TeamDetailPage() {
       connected === "github" ||
       connected === "gitlab" ||
       connected === "ado" ||
+      connected === "bitbucket" ||
       githubError ||
       gitlabError ||
-      adoError
+      adoError ||
+      bitbucketError
     ) {
       const nextUrl = `${window.location.pathname}?tab=git-connections`
       window.history.replaceState({}, "", nextUrl)

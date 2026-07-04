@@ -33,6 +33,11 @@ function connectionLabel(connection: GitConnection): string {
       ? "Azure DevOps (OAuth)"
       : "Azure DevOps (PAT)"
   }
+  if (provider === "bitbucket") {
+    return connection.auth_type === "oauth"
+      ? `Bitbucket (OAuth${connection.instance_url ? ` · ${connection.instance_url}` : ""})`
+      : "Bitbucket (App Password)"
+  }
   return provider
 }
 

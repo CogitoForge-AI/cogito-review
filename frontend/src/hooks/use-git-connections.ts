@@ -15,6 +15,10 @@ import type {
   AdoOAuthAuthorizeUrl,
   AdoOAuthRedirectUri,
   AdoWebhookProvisionStatus,
+  BitbucketOAuthAuthorizeRequest,
+  BitbucketOAuthAuthorizeUrl,
+  BitbucketOAuthRedirectUri,
+  BitbucketWebhookProvisionStatus,
   RemoteRepositoryItem,
 } from "@/api/settings-types"
 import { usePaginatedList } from "@/hooks/use-paginated-list"
@@ -124,6 +128,9 @@ export const gitlabOAuthPendingKey = (teamId: string) =>
 export const adoOAuthPendingKey = (teamId: string) =>
   `ado-oauth-pending:${teamId}`
 
+export const bitbucketOAuthPendingKey = (teamId: string) =>
+  `bitbucket-oauth-pending:${teamId}`
+
 export function useGitlabOAuthRedirectUri() {
   return useQuery({
     queryKey: ["gitlab-oauth", "redirect-uri"],
@@ -172,6 +179,36 @@ export function useAdoOAuthAuthorizeUrl(teamId: string) {
     mutationFn: (payload: AdoOAuthAuthorizeRequest) =>
       api<AdoOAuthAuthorizeUrl>(
         `/teams/${teamId}/git-connections/ado/oauth/authorize-url`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      ),
+  })
+}
+
+export function useBitbucketOAuthRedirectUri() {
+  return useQuery({
+    queryKey: ["bitbucket-oauth", "redirect-uri"],
+    queryFn: () => api<BitbucketOAuthRedirectUri>("/bitbucket/oauth/redirect-uri"),
+  })
+}
+
+export function useBitbucketWebhookProvisionStatus() {
+  return useQuery({
+    queryKey: ["bitbucket-oauth", "webhook-provision-status"],
+    queryFn: () =>
+      api<BitbucketWebhookProvisionStatus>(
+        "/bitbucket/oauth/webhook-provision-status",
+      ),
+  })
+}
+
+export function useBitbucketOAuthAuthorizeUrl(teamId: string) {
+  return useMutation({
+    mutationFn: (payload: BitbucketOAuthAuthorizeRequest) =>
+      api<BitbucketOAuthAuthorizeUrl>(
+        `/teams/${teamId}/git-connections/bitbucket/oauth/authorize-url`,
         {
           method: "POST",
           body: JSON.stringify(payload),

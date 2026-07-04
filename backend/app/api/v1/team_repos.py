@@ -16,6 +16,7 @@ from app.schemas.repo_integration import (
     RepoIntegrationUpdate,
     RepoIntegrationValidate,
 )
+from app.services.bitbucket_webhook_provisioning import BitbucketWebhookProvisionError
 from app.services.git_credential_validation import (
     GitCredentialValidationError,
     validate_repo_integration_payload,
@@ -58,6 +59,8 @@ async def validate_repo_credentials(
     except GitCredentialValidationError:
         raise
     except GitLabWebhookProvisionError:
+        raise
+    except BitbucketWebhookProvisionError:
         raise
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
@@ -108,6 +111,8 @@ async def post_repo(
         raise
     except GitLabWebhookProvisionError:
         raise
+    except BitbucketWebhookProvisionError:
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
@@ -147,6 +152,8 @@ async def put_repo(
     except GitCredentialValidationError:
         raise
     except GitLabWebhookProvisionError:
+        raise
+    except BitbucketWebhookProvisionError:
         raise
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))

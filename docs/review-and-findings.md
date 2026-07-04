@@ -146,10 +146,26 @@ Shows:
 Shows:
 
 - review metadata
-- findings with severity filters
+- findings with severity filters and per-finding **feedback state** (`unrated`, `helpful`, `not_helpful`)
 - findings grouped by file or shown as a flat list
 - previous runs for the same PR
 - delivery stats for summary and inline comments
+
+### Finding feedback (Helpful / Not Helpful)
+
+Developers rate AI inline comments by replying on the **same comment thread** on
+the Git provider with an exact keyword: `Helpful` or `Not Helpful`
+(case-insensitive). The review detail API exposes `feedback_state` on each
+finding when a classified feedback event exists.
+
+Provider notes:
+
+- **GitHub:** reply on the inline review comment thread (`pull_request_review_comment` webhook).
+- **GitLab:** reply on the MR note thread (note hook on the project webhook).
+- **Bitbucket Cloud:** reply on the inline PR comment thread (`pullrequest:comment_created` webhook). Bitbucket may wrap the keyword in markdown backticks; the backend normalizes this before classification.
+- **Bitbucket Data Center:** reply on the PR comment thread (`pr:comment:added`).
+
+Feedback is not inferred from code changes, reactions, or non-threaded comments.
 
 ## Review deduplication
 

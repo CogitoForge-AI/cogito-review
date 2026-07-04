@@ -23,6 +23,11 @@ from app.services.ado_webhook_provisioning import (
     cleanup_ado_service_hooks,
     provision_ado_service_hooks,
 )
+from app.services.bitbucket_webhook_provisioning import (
+    BitbucketWebhookProvisionError,
+    bitbucket_oauth_webhook_auto_provision_enabled,
+    provision_bitbucket_repo_webhook,
+)
 from app.services.git_connections import connection_status
 from app.services.git_credential_validation import (
     validate_git_credentials_for_integration,
@@ -283,6 +288,36 @@ def _validate_ado_webhook_on_create(
     return False
 
 
+def _validate_bitbucket_webhook_on_create(
+    connection,
+    *,
+    git_provider: str,
+    repo_full_name: str,
+    bitbucket_webhook_secret: str,
+) -> bool:
+    if git_provider != "bitbucket":
+        return False
+
+    auto_provision = bitbucket_oauth_webhook_auto_provision_enabled(connection)
+    trimmed_secret = bitbucket_webhook_secret.strip()
+
+    if connection.auth_type == "oauth":
+        if auto_provision:
+            if not repo_full_name.strip():
+                msg = (
+                    "Repository path is required to configure a Bitbucket "
+                    "repository webhook."
+                )
+                raise ValueError(msg)
+            return True
+        return False
+
+    if not trimmed_secret:
+        msg = "Webhook secret is required for Bitbucket App Password connections."
+        raise ValueError(msg)
+    return False
+
+
 async def create_repo_integration(
     conn,
     team_id: UUID,
@@ -342,6 +377,18 @@ async def create_repo_integration(
         "" if auto_provision_ado_webhook else payload.ado_webhook_password.strip()
     )
 
+    auto_provision_bitbucket_webhook = _validate_bitbucket_webhook_on_create(
+        connection,
+        git_provider=payload.git_provider,
+        repo_full_name=payload.repo_full_name,
+        bitbucket_webhook_secret=payload.bitbucket_webhook_secret,
+    )
+    bitbucket_webhook_secret = (
+        ""
+        if auto_provision_bitbucket_webhook
+        else payload.bitbucket_webhook_secret.strip()
+    )
+
     row = await repo.create(
         team_id=team_id,
         connection_id=payload.connection_id,
@@ -358,7 +405,7 @@ async def create_repo_integration(
         ado_webhook_password=ado_webhook_password,
         gitlab_base_url=gitlab_base_url,
         gitlab_webhook_secret=gitlab_webhook_secret,
-        bitbucket_webhook_secret=payload.bitbucket_webhook_secret,
+        bitbucket_webhook_secret=bitbucket_webhook_secret,
         bitbucket_dc_base_url=bitbucket_dc_base_url,
         bitbucket_dc_webhook_username=payload.bitbucket_dc_webhook_username,
         bitbucket_dc_webhook_password=payload.bitbucket_dc_webhook_password,
@@ -419,6 +466,33 @@ async def create_repo_integration(
         )
         if row is None:
             msg = "failed to persist Azure DevOps webhook credentials"
+            raise RuntimeError(msg)
+
+    if auto_provision_bitbucket_webhook:
+        try:
+            webhook_secret = await provision_bitbucket_repo_webhook(
+                conn,
+                connection=connection,
+                repo_full_name=payload.repo_full_name,
+                integration_id=row.id,
+            )
+        except BitbucketWebhookProvisionError:
+            await delete_repo_integration(conn, row.id, skip_hook_cleanup=True)
+            raise
+        except Exception as exc:
+            await delete_repo_integration(conn, row.id, skip_hook_cleanup=True)
+            msg = "Unexpected error while configuring the Bitbucket repository webhook."
+            raise BitbucketWebhookProvisionError(
+                msg,
+                error_code="bitbucket_webhook_provision_failed",
+                details={"provider": "bitbucket", "reason": str(exc)},
+            ) from exc
+        row = await repo.update(
+            row.id,
+            bitbucket_webhook_secret=webhook_secret,
+        )
+        if row is None:
+            msg = "failed to persist Bitbucket webhook secret"
             raise RuntimeError(msg)
 
     logger.info("Created repo integration %s", row.repo_full_name or "*")

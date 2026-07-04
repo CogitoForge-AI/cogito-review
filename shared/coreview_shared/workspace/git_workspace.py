@@ -89,6 +89,7 @@ class GitWorkspace:
             access.clone_url,
             spec.pr_number,
             spec.head_sha,
+            head_ref=spec.head_ref,
             auth_args=list(access.auth_args),
         )
         workspace = Workspace(path=worktree_path, spec=spec)

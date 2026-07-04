@@ -4,6 +4,7 @@ from app.api.v1 import (
     ado_oauth,
     agent_callbacks,
     auth,
+    bitbucket_oauth,
     dashboard,
     git_connections,
     github_app,
@@ -61,6 +62,11 @@ v1_router.include_router(
     ado_oauth.router,
     prefix="/ado/oauth",
     tags=["ado-oauth"],
+)
+v1_router.include_router(
+    bitbucket_oauth.router,
+    prefix="/bitbucket/oauth",
+    tags=["bitbucket-oauth"],
 )
 v1_router.include_router(
     identity_provider.router,

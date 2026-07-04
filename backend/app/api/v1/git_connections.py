@@ -11,6 +11,8 @@ from app.repositories.users import UserRow
 from app.schemas.git_connection import (
     AdoOAuthAuthorizeRequest,
     AdoOAuthAuthorizeUrlResponse,
+    BitbucketOAuthAuthorizeRequest,
+    BitbucketOAuthAuthorizeUrlResponse,
     GitConnectionCreate,
     GitConnectionListResponse,
     GitConnectionResponse,
@@ -21,6 +23,7 @@ from app.schemas.git_connection import (
 )
 from app.services.git_connections import (
     build_ado_oauth_authorize_url,
+    build_bitbucket_oauth_authorize_url,
     build_gitlab_oauth_authorize_url,
     create_git_connection,
     get_git_connection,
@@ -113,6 +116,33 @@ async def post_ado_oauth_authorize_url(
             user_id=user.id,
             organization=payload.organization,
             tenant_id=payload.tenant_id,
+            client_id=payload.client_id,
+            client_secret=payload.client_secret,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/bitbucket/oauth/authorize-url",
+    response_model=BitbucketOAuthAuthorizeUrlResponse,
+)
+async def post_bitbucket_oauth_authorize_url(
+    team_id: UUID,
+    payload: BitbucketOAuthAuthorizeRequest,
+    conn: asyncpg.Connection = Depends(get_conn),
+    user: UserRow = Depends(get_current_user),
+    _user=Depends(require_team_action_dep(ActionKey.GIT_CONNECTION_MANAGE)),
+) -> BitbucketOAuthAuthorizeUrlResponse:
+    try:
+        return await build_bitbucket_oauth_authorize_url(
+            conn,
+            team_id,
+            user_id=user.id,
+            workspace=payload.workspace,
             client_id=payload.client_id,
             client_secret=payload.client_secret,
         )

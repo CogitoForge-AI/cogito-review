@@ -6,6 +6,9 @@ from uuid import uuid4
 import pytest
 
 from app.repositories.git_provider_connections import GitProviderConnectionRow
+from app.services.git_connection_providers.bitbucket_oauth import (
+    BitbucketOAuthGitConnectionProvider,
+)
 from app.services.git_connection_providers.github_app import (
     GithubAppGitConnectionProvider,
 )
@@ -51,6 +54,22 @@ def test_registry_routes_gitlab_pat() -> None:
     assert isinstance(provider, PatGitConnectionProvider)
 
 
+def test_registry_routes_bitbucket_oauth() -> None:
+    provider = get_git_connection_provider(
+        _row(git_provider="bitbucket", auth_type="oauth")
+    )
+    assert isinstance(provider, BitbucketOAuthGitConnectionProvider)
+
+
+def test_registry_routes_bitbucket_pat() -> None:
+    provider = get_git_connection_provider(
+        _row(git_provider="bitbucket", auth_type="pat")
+    )
+    assert isinstance(provider, PatGitConnectionProvider)
+
+
 def test_registry_rejects_unknown_pair() -> None:
     with pytest.raises(ValueError, match="Unsupported git connection"):
-        get_git_connection_provider(_row(git_provider="bitbucket", auth_type="oauth"))
+        get_git_connection_provider(
+            _row(git_provider="bitbucket-dc", auth_type="oauth")
+        )

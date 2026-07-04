@@ -75,6 +75,11 @@ async def map_connection_to_credentials_async(
 
         token = await get_ado_oauth_access_token(conn, connection)
         return ResolvedGitCredentials(ado_pat=token, ado_use_bearer=True)
+    if connection.git_provider == "bitbucket" and connection.auth_type == "oauth":
+        from app.services.bitbucket_oauth_tokens import get_bitbucket_oauth_access_token
+
+        token = await get_bitbucket_oauth_access_token(conn, connection)
+        return ResolvedGitCredentials(bitbucket_token=token)
     return map_connection_to_credentials(connection)
 
 

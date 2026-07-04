@@ -312,11 +312,15 @@ following data:
 Review analytics currently captures developer feedback only through **direct
 replies on AI comment threads** in the Git provider UI.
 
-Supported keywords (exact match after case normalization and trailing punctuation
-removal):
+Supported keywords (exact match after case normalization, optional surrounding
+markdown backticks, and trailing punctuation removal):
 
 - `Helpful`
 - `Not Helpful`
+
+Bitbucket Cloud may deliver short replies as markdown inline code (for example
+`` `Helpful` `` in `content.raw`). The analytics classifier strips a single pair
+of surrounding backticks before keyword matching.
 
 The system does **not** infer helpfulness from:
 
