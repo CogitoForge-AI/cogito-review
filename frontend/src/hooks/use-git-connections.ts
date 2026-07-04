@@ -11,6 +11,10 @@ import type {
   GitLabOAuthAuthorizeUrl,
   GitLabOAuthRedirectUri,
   GitLabWebhookProvisionStatus,
+  AdoOAuthAuthorizeRequest,
+  AdoOAuthAuthorizeUrl,
+  AdoOAuthRedirectUri,
+  AdoWebhookProvisionStatus,
   RemoteRepositoryItem,
 } from "@/api/settings-types"
 import { usePaginatedList } from "@/hooks/use-paginated-list"
@@ -117,6 +121,9 @@ export const githubAppInstallPendingKey = (teamId: string) =>
 export const gitlabOAuthPendingKey = (teamId: string) =>
   `gitlab-oauth-pending:${teamId}`
 
+export const adoOAuthPendingKey = (teamId: string) =>
+  `ado-oauth-pending:${teamId}`
+
 export function useGitlabOAuthRedirectUri() {
   return useQuery({
     queryKey: ["gitlab-oauth", "redirect-uri"],
@@ -137,6 +144,34 @@ export function useGitlabOAuthAuthorizeUrl(teamId: string) {
     mutationFn: (payload: GitLabOAuthAuthorizeRequest) =>
       api<GitLabOAuthAuthorizeUrl>(
         `/teams/${teamId}/git-connections/gitlab/oauth/authorize-url`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      ),
+  })
+}
+
+export function useAdoOAuthRedirectUri() {
+  return useQuery({
+    queryKey: ["ado-oauth", "redirect-uri"],
+    queryFn: () => api<AdoOAuthRedirectUri>("/ado/oauth/redirect-uri"),
+  })
+}
+
+export function useAdoWebhookProvisionStatus() {
+  return useQuery({
+    queryKey: ["ado-oauth", "webhook-provision-status"],
+    queryFn: () =>
+      api<AdoWebhookProvisionStatus>("/ado/oauth/webhook-provision-status"),
+  })
+}
+
+export function useAdoOAuthAuthorizeUrl(teamId: string) {
+  return useMutation({
+    mutationFn: (payload: AdoOAuthAuthorizeRequest) =>
+      api<AdoOAuthAuthorizeUrl>(
+        `/teams/${teamId}/git-connections/ado/oauth/authorize-url`,
         {
           method: "POST",
           body: JSON.stringify(payload),

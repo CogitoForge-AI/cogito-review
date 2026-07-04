@@ -22,8 +22,11 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
+  adoOAuthPendingKey,
   githubAppInstallPendingKey,
   gitlabOAuthPendingKey,
+  useAdoOAuthAuthorizeUrl,
+  useAdoOAuthRedirectUri,
   useCreateGitConnection,
   useGithubAppInstallUrl,
   useGithubAppStatus,
@@ -148,6 +151,118 @@ function GitLabOAuthConnectForm({
   )
 }
 
+function AdoOAuthConnectForm({
+  preset,
+  teamId,
+  onBack,
+}: {
+  preset: GitProviderDefinition
+  teamId: string
+  onBack: () => void
+}) {
+  const adoOAuthAuthorize = useAdoOAuthAuthorizeUrl(teamId)
+  const adoOAuthRedirectUri = useAdoOAuthRedirectUri()
+  const [organization, setOrganization] = useState("")
+  const [tenantId, setTenantId] = useState("")
+  const [clientId, setClientId] = useState("")
+  const [clientSecret, setClientSecret] = useState("")
+
+  const redirectUri =
+    adoOAuthRedirectUri.data?.redirect_uri ??
+    "http://localhost:8000/api/v1/ado/oauth/callback"
+
+  async function handleOAuthConnect() {
+    if (!organization.trim()) {
+      toast.error("Enter Azure DevOps organization name")
+      return
+    }
+    if (!tenantId.trim() || !clientId.trim() || !clientSecret.trim()) {
+      toast.error("Enter Tenant ID, Application ID, and Client secret")
+      return
+    }
+    try {
+      const result = await adoOAuthAuthorize.mutateAsync({
+        organization: organization.trim(),
+        tenant_id: tenantId.trim(),
+        client_id: clientId.trim(),
+        client_secret: clientSecret.trim(),
+      })
+      sessionStorage.setItem(adoOAuthPendingKey(teamId), "1")
+      window.location.assign(result.url)
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Failed to start Azure DevOps OAuth"))
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Connect {preset.label}</DialogTitle>
+        <DialogDescription>
+          Register a Microsoft Entra application and authorize Cogito Review for
+          this team. Repository access is granted through OAuth scopes; no personal
+          access token is stored on the connection.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-3 py-2">
+        <Field label="Azure DevOps organization">
+          <Input
+            required
+            value={organization}
+            onChange={(event) => setOrganization(event.target.value)}
+            placeholder="contoso"
+          />
+        </Field>
+        <Field label="Entra tenant ID">
+          <Input
+            required
+            value={tenantId}
+            onChange={(event) => setTenantId(event.target.value)}
+            placeholder="00000000-0000-0000-0000-000000000000"
+          />
+        </Field>
+        <Field label="Application (client) ID">
+          <Input
+            required
+            value={clientId}
+            onChange={(event) => setClientId(event.target.value)}
+          />
+        </Field>
+        <Field label="Client secret">
+          <Input
+            type="password"
+            required
+            value={clientSecret}
+            onChange={(event) => setClientSecret(event.target.value)}
+          />
+        </Field>
+        <p className="text-muted-foreground text-xs">
+          Create an app registration in Microsoft Entra ID and grant Azure DevOps
+          API permissions (Code read/write, Project read). Set the redirect URI to{" "}
+          <code className="text-[11px] break-all">{redirectUri}</code> and add
+          delegated scope{" "}
+          <code className="text-[11px]">
+            499b84ac-1321-427f-aa17-267ca6975798/.default
+          </code>
+          .
+        </p>
+        <DialogFooter className="px-0 pt-2">
+          <Button type="button" variant="outline" onClick={onBack}>
+            Back
+          </Button>
+          <Button
+            type="button"
+            onClick={handleOAuthConnect}
+            disabled={adoOAuthAuthorize.isPending}
+          >
+            Connect with Microsoft
+          </Button>
+        </DialogFooter>
+      </div>
+    </>
+  )
+}
+
 function GitConnectionConnectDialogContent({
   teamId,
   onOpenChange,
@@ -208,7 +323,7 @@ function GitConnectionConnectDialogContent({
           <DialogTitle>Connect Git provider</DialogTitle>
           <DialogDescription>
             Choose a provider to connect once for this team. GitHub uses the Cogito
-            Review GitHub App; GitLab uses OAuth.
+            Review GitHub App; GitLab and Azure DevOps use OAuth.
           </DialogDescription>
         </DialogHeader>
         <ProviderPicker onSelect={handleProviderSelect} />
@@ -275,6 +390,16 @@ function GitConnectionConnectDialogContent({
   if (preset.gitProvider === "gitlab") {
     return (
       <GitLabOAuthConnectForm
+        preset={preset}
+        teamId={teamId}
+        onBack={() => setStep("pick")}
+      />
+    )
+  }
+
+  if (preset.gitProvider === "azure-devops") {
+    return (
+      <AdoOAuthConnectForm
         preset={preset}
         teamId={teamId}
         onBack={() => setStep("pick")}

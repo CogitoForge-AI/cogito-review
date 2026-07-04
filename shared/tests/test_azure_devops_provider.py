@@ -35,6 +35,18 @@ def test_parse_repo_full_name_with_defaults() -> None:
     ) == ("fabrikam", "MyProject", "Repo")
 
 
+def test_ado_auth_headers_bearer() -> None:
+    provider = AzureDevOpsProvider(pat="oauth-token", use_bearer=True)
+    headers = provider._auth_headers()
+    assert headers["Authorization"] == "Bearer oauth-token"
+
+
+def test_ado_git_auth_args_bearer() -> None:
+    provider = AzureDevOpsProvider(pat="oauth-token", use_bearer=True)
+    args = provider._git_auth_args()
+    assert args == ["-c", "http.extraheader=Authorization: Bearer oauth-token"]
+
+
 def test_ado_webhook_basic_auth_valid() -> None:
     secret = "hook-user:hook-pass"
     token = base64.b64encode(b"hook-user:hook-pass").decode()

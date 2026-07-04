@@ -62,6 +62,7 @@ def _runtime_from_credentials(
         ado_organization=ado_organization,
         ado_project=ado_project,
         ado_pat=credentials.ado_pat,
+        ado_use_bearer=credentials.ado_use_bearer,
         gitlab_base_url=gitlab_base_url,
         gitlab_token=credentials.gitlab_token,
         bitbucket_token=credentials.bitbucket_token,

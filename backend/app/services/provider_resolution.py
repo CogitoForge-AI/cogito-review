@@ -76,6 +76,7 @@ def build_review_runtime_config(
         ado_organization=repo_integration.ado_organization,
         ado_project=repo_integration.ado_project,
         ado_pat=git_credentials.ado_pat,
+        ado_use_bearer=git_credentials.ado_use_bearer,
         ado_webhook_username=repo_integration.ado_webhook_username,
         ado_webhook_password=repo_integration.ado_webhook_password,
         gitlab_base_url=gitlab_base_url,

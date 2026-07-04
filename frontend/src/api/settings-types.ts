@@ -95,6 +95,26 @@ export interface GitLabWebhookProvisionStatus {
   public_api_base_url: string
 }
 
+export interface AdoOAuthAuthorizeRequest {
+  organization: string
+  tenant_id: string
+  client_id: string
+  client_secret: string
+}
+
+export interface AdoOAuthAuthorizeUrl {
+  url: string
+}
+
+export interface AdoOAuthRedirectUri {
+  redirect_uri: string
+}
+
+export interface AdoWebhookProvisionStatus {
+  auto_provision_available: boolean
+  public_api_base_url: string
+}
+
 export interface RemoteRepositoryItem {
   id: string
   full_name: string

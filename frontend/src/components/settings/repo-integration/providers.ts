@@ -46,7 +46,7 @@ export const GIT_PROVIDERS: GitProviderDefinition[] = [
     id: "azure-devops",
     gitProvider: "azure-devops",
     label: "Azure DevOps",
-    description: "Connect an Azure DevOps repository for pull request reviews.",
+    description: "Connect using OAuth or a personal access token.",
     repoLabel: "Repository (org/project/repo)",
     repoPlaceholder: "contoso/engineering/web-app",
   },

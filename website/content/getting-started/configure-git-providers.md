@@ -45,16 +45,18 @@ Before adding repositories, connect Git providers at the team level under **Team
 | --- | --- | --- |
 | **GitHub.com** | GitHub App install only | PAT when **adding a repository** (see below) |
 | **GitLab** | OAuth only | PAT when **adding a repository** (see below) |
-| **Azure DevOps, Bitbucket** | Personal access token | Same token model at connection level |
+| **Azure DevOps** | Microsoft Entra OAuth only | PAT when **adding a repository** (see below) |
+| **Bitbucket** | Personal access token | Same token model at connection level |
 
 - **GitHub App** requires server configuration — see [GitHub App setup](../deployment/github-app-setup.md).
 - **GitLab OAuth** requires each team to register an OAuth application on their GitLab instance — see [GitLab integration](../deployment/gitlab-integration.md).
+- **Azure DevOps OAuth** requires each team to register a Microsoft Entra application — see [Azure DevOps integration](../deployment/azure-devops-integration.md).
 
 ## Common configuration flow
 
 1. Create or choose the team that owns the repository integration.
-2. Connect the Git provider under **Team → Git Connections** (GitHub App or GitLab OAuth).
-3. Add the repository integration in **Settings → Repositories** — choose **GitHub App** / **GitLab OAuth** or **Personal access token** where applicable.
+2. Connect the Git provider under **Team → Git Connections** (GitHub App, GitLab OAuth, or Azure DevOps OAuth).
+3. Add the repository integration in **Settings → Repositories** — choose **GitHub App** / **GitLab OAuth** / **Azure DevOps OAuth** or **Personal access token** where applicable.
 4. Use **Test connection** to verify API access to the selected repository.
 5. Configure webhook credentials when prompted (automatic for GitHub App and GitLab OAuth; manual secret for PAT flows).
 6. Open or update a PR or MR to verify review ingestion.
@@ -73,7 +75,8 @@ Minimum API permissions expected by provider:
 | GitHub | PAT (add repository tab) | `repo` scope for the target repository; webhook secret per repo |
 | GitLab | OAuth (team connection + repo picker) | Scopes `api`, `read_repository`, `read_user`; Maintainer/Owner to auto-create project webhook |
 | GitLab | PAT (add repository tab) | `api` or `read_api`; read project/MR metadata and pipeline/commit status; create MR notes |
-| Azure DevOps | PAT | Code (read); Pull Request (read); access to the configured org/project/repo |
+| Azure DevOps | Entra OAuth (team connection + repo picker) | Azure DevOps API delegated permissions (Code read/write, Project read); permission to create Service Hooks |
+| Azure DevOps | PAT (add repository tab) | Code (read & write); Project (read); manual Service Hook Basic auth |
 | Bitbucket Cloud | App password or token | Read repositories and pull requests; read build/status data; write PR comments |
 | Bitbucket Data Center | HTTP access token | Read repositories and pull requests; read build status; write PR comments |
 
@@ -115,10 +118,19 @@ See [GitLab integration](../deployment/gitlab-integration.md) for OAuth app regi
 
 ### Azure DevOps
 
-- Webhook endpoint: `/api/v1/webhooks/azure-devops`
-- Verification: shared Basic-auth-style credential pair
-- Credential note: provider API access uses a PAT
-- Current caveat: CI support falls back to no-op in this codebase
+**Team → Git Connections** supports **Microsoft Entra OAuth only**. When adding a repository, choose a tab:
+
+| Tab | Setup | Webhook |
+| --- | --- | --- |
+| **Azure DevOps OAuth** | Pick OAuth connection and repository | Service Hooks auto-provisioned at `/api/v1/webhooks/azure-devops/{integration_id}` |
+| **Personal access token** | Enter org, `org/project/repo`, PAT, webhook username/password | Manual Service Hooks at `/api/v1/webhooks/azure-devops/{integration_id}` |
+
+- Verification: Basic authentication on Service Hook POST (username/password pair)
+- Review events: `git.pullrequest.created`, `git.pullrequest.updated`
+- Analytics: `git.pullrequest.commented.on` (included in OAuth auto-provision)
+- CI integration in the agent falls back to no-op for Azure DevOps
+
+See [Azure DevOps integration](../deployment/azure-devops-integration.md) for Entra app registration, env vars, and troubleshooting.
 
 ### Bitbucket Cloud
 

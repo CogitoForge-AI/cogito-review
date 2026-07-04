@@ -79,3 +79,23 @@ class GitLabOAuthRedirectUriResponse(BaseModel):
 class GitLabWebhookProvisionStatusResponse(BaseModel):
     auto_provision_available: bool
     public_api_base_url: str = ""
+
+
+class AdoOAuthAuthorizeRequest(BaseModel):
+    organization: str = Field(min_length=1, max_length=128)
+    tenant_id: str = Field(min_length=1, max_length=128)
+    client_id: str = Field(min_length=1, max_length=256)
+    client_secret: str = Field(min_length=1, max_length=512)
+
+
+class AdoOAuthAuthorizeUrlResponse(BaseModel):
+    url: str
+
+
+class AdoOAuthRedirectUriResponse(BaseModel):
+    redirect_uri: str
+
+
+class AdoWebhookProvisionStatusResponse(BaseModel):
+    auto_provision_available: bool
+    public_api_base_url: str = ""

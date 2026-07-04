@@ -39,6 +39,7 @@ import { usePermission } from "@/hooks/use-permission"
 import {
   githubAppInstallPendingKey,
   gitlabOAuthPendingKey,
+  adoOAuthPendingKey,
   useGithubAppFinishInstall,
 } from "@/hooks/use-git-connections"
 import {
@@ -61,15 +62,20 @@ function resolveInitialTab(teamId: string): string {
   const connected = params.get("connected")
   const githubError = params.get("github_error")
   const gitlabError = params.get("gitlab_error")
+  const adoError = params.get("ado_error")
   const pendingKey = githubAppInstallPendingKey(teamId)
   const gitlabPendingKey = gitlabOAuthPendingKey(teamId)
+  const adoPendingKey = adoOAuthPendingKey(teamId)
   if (
     connected === "github" ||
     connected === "gitlab" ||
+    connected === "ado" ||
     githubError ||
     gitlabError ||
+    adoError ||
     sessionStorage.getItem(pendingKey) === "1" ||
-    sessionStorage.getItem(gitlabPendingKey) === "1"
+    sessionStorage.getItem(gitlabPendingKey) === "1" ||
+    sessionStorage.getItem(adoPendingKey) === "1"
   ) {
     return "git-connections"
   }
@@ -107,8 +113,10 @@ function TeamDetailPage() {
     const connected = params.get("connected")
     const githubError = params.get("github_error")
     const gitlabError = params.get("gitlab_error")
+    const adoError = params.get("ado_error")
     const pendingKey = githubAppInstallPendingKey(teamId)
     const gitlabPendingKey = gitlabOAuthPendingKey(teamId)
+    const adoPendingKey = adoOAuthPendingKey(teamId)
     const hasPendingInstall = sessionStorage.getItem(pendingKey) === "1"
 
     async function syncGithubInstall(showSuccessToast: boolean) {
@@ -136,12 +144,18 @@ function TeamDetailPage() {
     } else if (connected === "gitlab") {
       sessionStorage.removeItem(gitlabPendingKey)
       toast.success("GitLab connected")
+    } else if (connected === "ado") {
+      sessionStorage.removeItem(adoPendingKey)
+      toast.success("Azure DevOps connected")
     } else if (githubError) {
       toast.error(githubError)
       sessionStorage.removeItem(pendingKey)
     } else if (gitlabError) {
       toast.error(decodeURIComponent(gitlabError))
       sessionStorage.removeItem(gitlabPendingKey)
+    } else if (adoError) {
+      toast.error(decodeURIComponent(adoError))
+      sessionStorage.removeItem(adoPendingKey)
     } else if (hasPendingInstall) {
       void syncGithubInstall(true)
     }
@@ -149,8 +163,10 @@ function TeamDetailPage() {
     if (
       connected === "github" ||
       connected === "gitlab" ||
+      connected === "ado" ||
       githubError ||
-      gitlabError
+      gitlabError ||
+      adoError
     ) {
       const nextUrl = `${window.location.pathname}?tab=git-connections`
       window.history.replaceState({}, "", nextUrl)

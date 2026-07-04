@@ -17,6 +17,12 @@ from app.schemas.repo_integration import (
     RepoIntegrationResponse,
     RepoIntegrationUpdate,
 )
+from app.services.ado_webhook_provisioning import (
+    AdoWebhookProvisionError,
+    ado_oauth_webhook_auto_provision_enabled,
+    cleanup_ado_service_hooks,
+    provision_ado_service_hooks,
+)
 from app.services.git_connections import connection_status
 from app.services.git_credential_validation import (
     validate_git_credentials_for_integration,
@@ -245,6 +251,38 @@ def _validate_gitlab_webhook_on_create(
     return False
 
 
+def _validate_ado_webhook_on_create(
+    connection,
+    *,
+    git_provider: str,
+    repo_full_name: str,
+    ado_webhook_username: str,
+    ado_webhook_password: str,
+) -> bool:
+    if git_provider != "azure-devops":
+        return False
+
+    auto_provision = ado_oauth_webhook_auto_provision_enabled(connection)
+    if connection.auth_type == "oauth":
+        if auto_provision:
+            if not repo_full_name.strip():
+                msg = (
+                    "Repository path is required to configure Azure DevOps "
+                    "service hooks."
+                )
+                raise ValueError(msg)
+            return True
+        return False
+
+    if not ado_webhook_username.strip() or not ado_webhook_password.strip():
+        msg = (
+            "Webhook username and password are required for Azure DevOps PAT "
+            "connections."
+        )
+        raise ValueError(msg)
+    return False
+
+
 async def create_repo_integration(
     conn,
     team_id: UUID,
@@ -290,6 +328,20 @@ async def create_repo_integration(
         "" if auto_provision_gitlab_webhook else payload.gitlab_webhook_secret.strip()
     )
 
+    auto_provision_ado_webhook = _validate_ado_webhook_on_create(
+        connection,
+        git_provider=payload.git_provider,
+        repo_full_name=payload.repo_full_name,
+        ado_webhook_username=payload.ado_webhook_username,
+        ado_webhook_password=payload.ado_webhook_password,
+    )
+    ado_webhook_username = (
+        "" if auto_provision_ado_webhook else payload.ado_webhook_username.strip()
+    )
+    ado_webhook_password = (
+        "" if auto_provision_ado_webhook else payload.ado_webhook_password.strip()
+    )
+
     row = await repo.create(
         team_id=team_id,
         connection_id=payload.connection_id,
@@ -302,8 +354,8 @@ async def create_repo_integration(
         enabled=payload.enabled,
         ado_organization=ado_organization,
         ado_project=ado_project,
-        ado_webhook_username=payload.ado_webhook_username,
-        ado_webhook_password=payload.ado_webhook_password,
+        ado_webhook_username=ado_webhook_username,
+        ado_webhook_password=ado_webhook_password,
         gitlab_base_url=gitlab_base_url,
         gitlab_webhook_secret=gitlab_webhook_secret,
         bitbucket_webhook_secret=payload.bitbucket_webhook_secret,
@@ -322,10 +374,10 @@ async def create_repo_integration(
                 integration_id=row.id,
             )
         except GitLabWebhookProvisionError:
-            await delete_repo_integration(conn, row.id)
+            await delete_repo_integration(conn, row.id, skip_hook_cleanup=True)
             raise
         except Exception as exc:
-            await delete_repo_integration(conn, row.id)
+            await delete_repo_integration(conn, row.id, skip_hook_cleanup=True)
             msg = "Unexpected error while configuring the GitLab project webhook."
             raise GitLabWebhookProvisionError(
                 msg,
@@ -338,6 +390,35 @@ async def create_repo_integration(
         )
         if row is None:
             msg = "failed to persist GitLab webhook secret"
+            raise RuntimeError(msg)
+
+    if auto_provision_ado_webhook:
+        try:
+            username, password, subscription_ids = await provision_ado_service_hooks(
+                conn,
+                connection=connection,
+                repo_full_name=payload.repo_full_name,
+                integration_id=row.id,
+            )
+        except AdoWebhookProvisionError:
+            await delete_repo_integration(conn, row.id, skip_hook_cleanup=True)
+            raise
+        except Exception as exc:
+            await delete_repo_integration(conn, row.id, skip_hook_cleanup=True)
+            msg = "Unexpected error while configuring Azure DevOps service hooks."
+            raise AdoWebhookProvisionError(
+                msg,
+                error_code="ado_webhook_provision_failed",
+                details={"provider": "azure-devops", "reason": str(exc)},
+            ) from exc
+        row = await repo.update(
+            row.id,
+            ado_webhook_username=username,
+            ado_webhook_password=password,
+            ado_service_hook_ids=subscription_ids,
+        )
+        if row is None:
+            msg = "failed to persist Azure DevOps webhook credentials"
             raise RuntimeError(msg)
 
     logger.info("Created repo integration %s", row.repo_full_name or "*")
@@ -426,8 +507,27 @@ async def update_repo_integration(
     return await to_repo_integration_response(conn, row)
 
 
-async def delete_repo_integration(conn, integration_id: UUID) -> None:
-    await RepoIntegrationRepository(conn).delete(integration_id)
+async def delete_repo_integration(
+    conn,
+    integration_id: UUID,
+    *,
+    skip_hook_cleanup: bool = False,
+) -> None:
+    repo = RepoIntegrationRepository(conn)
+    current = await repo.get(integration_id)
+    if current is None:
+        return
+    if not skip_hook_cleanup and current.ado_service_hook_ids:
+        connection = await GitProviderConnectionRepository(conn).get(
+            current.connection_id
+        )
+        if connection is not None:
+            await cleanup_ado_service_hooks(
+                conn,
+                connection=connection,
+                subscription_ids=current.ado_service_hook_ids,
+            )
+    await repo.delete(integration_id)
     logger.info("Deleted repo integration %s", integration_id)
 
 

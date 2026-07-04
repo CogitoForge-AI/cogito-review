@@ -28,6 +28,7 @@ def build_providers(
     ado_pat: str = "",
     ado_organization: str = "",
     ado_project: str = "",
+    ado_use_bearer: bool = False,
     gitlab_token: str = "",
     gitlab_base_url: str = "",
     bitbucket_token: str = "",
@@ -62,6 +63,7 @@ def build_providers(
             pat=ado_pat,
             organization=ado_organization,
             project=ado_project,
+            use_bearer=ado_use_bearer,
         )
         ci = NoOpCIProvider()
     return ProviderBundle(git=git, ci=ci)
@@ -77,6 +79,7 @@ def build_providers_from_env(
         ado_pat=cfg.ado_pat,
         ado_organization=cfg.ado_organization,
         ado_project=cfg.ado_project,
+        ado_use_bearer=cfg.ado_use_bearer,
         gitlab_token=cfg.gitlab_token,
         gitlab_base_url=cfg.gitlab_base_url,
         bitbucket_token=cfg.bitbucket_token,

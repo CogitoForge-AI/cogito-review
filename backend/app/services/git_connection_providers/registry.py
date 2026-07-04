@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 from app.repositories.git_provider_connections import GitProviderConnectionRow
+from app.services.git_connection_providers.ado_oauth import (
+    AdoOAuthGitConnectionProvider,
+)
 from app.services.git_connection_providers.base import GitConnectionProvider
 from app.services.git_connection_providers.github_app import (
     GithubAppGitConnectionProvider,
@@ -17,6 +20,8 @@ _PROVIDERS: dict[tuple[str, str], GitConnectionProvider] = {
     ("github", "pat"): _PAT_PROVIDER,
     ("gitlab", "pat"): _PAT_PROVIDER,
     ("gitlab", "oauth"): GitLabOAuthGitConnectionProvider(),
+    ("azure-devops", "pat"): _PAT_PROVIDER,
+    ("azure-devops", "oauth"): AdoOAuthGitConnectionProvider(),
 }
 
 

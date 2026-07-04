@@ -151,6 +151,9 @@ function RepoIntegrationForm({
   const [gitlabPatInstanceUrl, setGitlabPatInstanceUrl] = useState(
     () => preset?.gitlabBaseUrlDefault ?? GITLAB_CLOUD_BASE_URL,
   )
+  const [adoConnectMethod, setAdoConnectMethod] = useState<"oauth" | "pat">("oauth")
+  const [adoPat, setAdoPat] = useState("")
+  const [adoPatOrganization, setAdoPatOrganization] = useState("")
 
   const editPreset =
     isEdit && repo
@@ -194,8 +197,25 @@ function RepoIntegrationForm({
       return isGitLabCloudUrl(connection.instance_url)
     },
   )
+  const normalizedAdoPatOrganization = adoPatOrganization.trim().toLowerCase()
+  const existingAdoPatConnection = (gitConnections.data?.items ?? []).find(
+    (connection) => {
+      if (
+        connection.git_provider !== "azure-devops" ||
+        connection.auth_type !== "pat" ||
+        connection.status !== "connected"
+      ) {
+        return false
+      }
+      if (!normalizedAdoPatOrganization) {
+        return !connection.instance_url
+      }
+      return connection.instance_url === normalizedAdoPatOrganization
+    },
+  )
   const usesGithubPatCreate = !isEdit && isGitHub && githubConnectMethod === "pat"
   const usesGitlabPatCreate = !isEdit && isGitLab && gitlabConnectMethod === "pat"
+  const usesAdoPatCreate = !isEdit && isAzureDevOps && adoConnectMethod === "pat"
   const usesGithubAppWebhook =
     isGitHub &&
     !usesGithubPatCreate &&
@@ -203,6 +223,8 @@ function RepoIntegrationForm({
       (!currentConnection && githubConnectMethod === "app"))
   const usesGitlabOAuthAutoWebhook =
     isGitLab && !isEdit && !usesGitlabPatCreate && gitlabConnectMethod === "oauth"
+  const usesAdoOAuthAutoWebhook =
+    isAzureDevOps && !isEdit && !usesAdoPatCreate && adoConnectMethod === "oauth"
 
   const isPending =
     createRepo.isPending ||
@@ -278,6 +300,39 @@ function RepoIntegrationForm({
             return
           }
         }
+      } else if (usesAdoPatCreate) {
+        if (!repoFullName) {
+          toast.error("Enter a repository")
+          return
+        }
+        if (!normalizedAdoPatOrganization) {
+          toast.error("Enter an Azure DevOps organization")
+          return
+        }
+        if (!adoWebhookUsername.trim() || !adoWebhookPassword.trim()) {
+          toast.error("Enter webhook username and password")
+          return
+        }
+        if (existingAdoPatConnection) {
+          connectionId = existingAdoPatConnection.id
+        } else {
+          if (!adoPat.trim()) {
+            toast.error("Enter a personal access token")
+            return
+          }
+          try {
+            const connection = await createGitConnection.mutateAsync({
+              git_provider: "azure-devops",
+              auth_type: "pat",
+              token: adoPat.trim(),
+              instance_url: normalizedAdoPatOrganization,
+            })
+            connectionId = connection.id
+          } catch (error) {
+            toast.error(apiErrorMessage(error, "Failed to connect Azure DevOps PAT"))
+            return
+          }
+        }
       } else if (!connectionId) {
         toast.error("Select a Git connection first")
         return
@@ -285,7 +340,7 @@ function RepoIntegrationForm({
 
       if (!repoFullName) {
         toast.error(
-          usesGithubPatCreate || usesGitlabPatCreate
+          usesGithubPatCreate || usesGitlabPatCreate || usesAdoPatCreate
             ? "Enter a repository"
             : "Select a repository",
         )
@@ -350,7 +405,7 @@ function RepoIntegrationForm({
           llm_provider_id:
             llmProviderId === "__default__" ? null : llmProviderId,
         }
-        if (isAzureDevOps) {
+        if (isAzureDevOps && !usesAdoOAuthAutoWebhook) {
           payload.ado_webhook_username = adoWebhookUsername
           payload.ado_webhook_password = adoWebhookPassword
         } else if (isGitLab && !usesGitlabOAuthAutoWebhook) {
@@ -570,6 +625,27 @@ function RepoIntegrationForm({
                 </div>
               ) : null}
 
+              {!isEdit && isAzureDevOps ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={adoConnectMethod === "oauth" ? "default" : "outline"}
+                    onClick={() => setAdoConnectMethod("oauth")}
+                  >
+                    Azure DevOps OAuth
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={adoConnectMethod === "pat" ? "default" : "outline"}
+                    onClick={() => setAdoConnectMethod("pat")}
+                  >
+                    Personal access token
+                  </Button>
+                </div>
+              ) : null}
+
               {usesGithubPatCreate ? (
                 <>
                   <Field label={repoLabel}>
@@ -644,6 +720,46 @@ function RepoIntegrationForm({
                     ) : null}
                   </Field>
                 </>
+              ) : usesAdoPatCreate ? (
+                <>
+                  <Field label="Azure DevOps organization">
+                    <Input
+                      required
+                      value={adoPatOrganization}
+                      onChange={(e) => setAdoPatOrganization(e.target.value)}
+                      placeholder="contoso"
+                    />
+                  </Field>
+                  <Field label={repoLabel}>
+                    <Input
+                      required
+                      value={form.repo_full_name ?? ""}
+                      onChange={(e) =>
+                        setForm({ ...form, repo_full_name: e.target.value })
+                      }
+                      placeholder={repoPlaceholder}
+                    />
+                  </Field>
+                  <Field label="Personal access token">
+                    <Input
+                      type="password"
+                      required={!existingAdoPatConnection}
+                      autoComplete="off"
+                      value={adoPat}
+                      onChange={(e) => setAdoPat(e.target.value)}
+                    />
+                    {existingAdoPatConnection ? (
+                      <p className="text-muted-foreground text-xs">
+                        Leave blank to use the existing Azure DevOps PAT team
+                        connection
+                        {existingAdoPatConnection.instance_url
+                          ? ` for ${existingAdoPatConnection.instance_url}`
+                          : ""}
+                        .
+                      </p>
+                    ) : null}
+                  </Field>
+                </>
               ) : (
                 <GitConnectionRepoPicker
                   teamId={teamId}
@@ -653,7 +769,9 @@ function RepoIntegrationForm({
                       ? "app"
                       : !isEdit && isGitLab && gitlabConnectMethod === "oauth"
                         ? "oauth"
-                        : undefined
+                        : !isEdit && isAzureDevOps && adoConnectMethod === "oauth"
+                          ? "oauth"
+                          : undefined
                   }
                   connectionId={form.connection_id ?? ""}
                   onConnectionChange={(nextConnectionId) =>
@@ -714,6 +832,12 @@ function RepoIntegrationForm({
           ) : null}
 
           {isAzureDevOps ? (
+            usesAdoOAuthAutoWebhook ? (
+              <p className="text-sm text-muted-foreground">
+                Pull request service hooks will be configured automatically on the
+                Azure DevOps project when you create this repository.
+              </p>
+            ) : (
             <>
               <Field label="Webhook username">
                 <Input
@@ -749,6 +873,7 @@ function RepoIntegrationForm({
                 />
               </Field>
             </>
+            )
           ) : isGitLab ? (
             usesGitlabOAuthAutoWebhook ? (
               <p className="text-sm text-muted-foreground">
