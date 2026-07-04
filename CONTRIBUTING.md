@@ -27,7 +27,7 @@ Full stack with Vite HMR, Uvicorn `--reload`, and Docker Compose Watch. Migratio
 ```bash
 cp .env.example .env
 make dev
-make pre-commit-install   # optional: lint/format on git commit
+make install            # optional: sync deps + install git pre-commit hooks
 ```
 
 | URL | Service |
@@ -181,7 +181,7 @@ Implementations live behind protocols in `backend/app/providers/`:
 5. Add TanStack Query hook in `frontend/src/hooks/`
 6. Add page under `frontend/src/routes/`
 7. Run `make openapi` to refresh TypeScript types
-8. Run `make lint` and `make test-unit` (or `make test` if DB code changed)
+8. Run `make lint` and `make test`
 
 ## Code style
 
@@ -204,9 +204,8 @@ Implementations live behind protocols in `backend/app/providers/`:
 ## Testing and linting
 
 ```bash
-make lint          # Ruff + ESLint + typecheck
-make test-unit     # pytest, integration tests skipped
-make test          # unit + integration (requires Postgres)
+make lint          # auto-fix lint, format Python, ESLint --fix, typecheck
+make test          # unit tests (shared, backend, agent, frontend)
 make openapi       # export OpenAPI + regenerate TS types
 ```
 
@@ -215,17 +214,19 @@ make openapi       # export OpenAPI + regenerate TS types
 Install once after cloning (requires `uv` and Node.js 22+):
 
 ```bash
-make pre-commit-install
+make install
 ```
 
-On every `git commit`, hooks run Ruff (shared/backend/agent), ESLint + TypeScript check (frontend), and basic file hygiene checks. Run the full suite manually with `make pre-commit`.
-
-Focused backend tests:
+On every `git commit`, hooks run basic file hygiene checks, then `make lint` and `make test`. Run the same suite manually with:
 
 ```bash
-cd backend && uv run pytest
+uv run pre-commit run --all-files
+```
+
+Backend integration tests (not in `make test`):
+
+```bash
 cd backend && uv run pytest -m integration
-cd backend && uv run pytest tests/api/test_reviews.py -k webhook
 ```
 
 ## Common commands
@@ -238,8 +239,10 @@ cd backend && uv run pytest tests/api/test_reviews.py -k webhook
 | `make migrate` / `make migrate-down` | dbmate up / down via Compose |
 | `make render-opencode-config` | Regenerate `opencode.generated.json` on host (optional debug) |
 | `make build-agent` | Build agent image locally (`docker build`) |
-| `make pre-commit-install` | Install git pre-commit hooks |
-| `make pre-commit` | Run pre-commit on all files |
+| `make lint` | Auto-fix lint, format Python, ESLint --fix, typecheck |
+| `make test` | Unit tests (shared, backend, agent, frontend) |
+| `make install` | Sync workspace deps and install git pre-commit hooks |
+| `make pre-commit-install` | Alias for `make install` |
 
 ## Pull requests
 
@@ -248,9 +251,10 @@ CI runs on every pull request ([`.github/workflows/ci.yml`](.github/workflows/ci
 Before opening a PR:
 
 1. `make lint` passes
-2. `make test-unit` passes; run `make test` if you changed repositories or migrations
-3. `make openapi` if API contracts changed
-4. Migrations apply cleanly with `make migrate`
+2. `make test` passes
+3. For DB or migration changes, also run `cd backend && uv run pytest -m integration` locally or rely on the CI integration job
+4. `make openapi` if API contracts changed
+5. Migrations apply cleanly with `make migrate`
 
 Commit messages: concise, imperative, explain *why*.
 

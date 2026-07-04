@@ -4,6 +4,7 @@ from uuid import UUID
 
 import asyncpg
 from coreview_shared.git.azure_devops import _organization_from_base_url
+from coreview_shared.git.comment_events import CommentEventKind
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
@@ -16,6 +17,7 @@ from app.repositories.git_provider_connections import GitProviderConnectionRepos
 from app.repositories.repo_integrations import RepoIntegrationRepository
 from app.repositories.reviews import ReviewRepository
 from app.schemas.review import ReviewResponse
+from app.services.comment_events.coordinator import handle_webhook_comment
 from app.services.git_connections import (
     complete_github_app_install_from_webhook,
     revoke_connection_by_installation_id,
@@ -169,6 +171,35 @@ async def _enqueue_webhook_review(
         )
     except NotImplementedError:
         analytics_events_ingested = 0
+
+    coord_result = await handle_webhook_comment(
+        conn,
+        repo_integration=repo_integration,
+        body=body,
+        headers=headers,
+    )
+    if coord_result.kind is CommentEventKind.AGENT_FOLLOWUP:
+        record_webhook_event(expected_git_provider, "followup_enqueued")
+        if coord_result.followup_review_id is not None:
+            followup = await ReviewRepository(conn).get(coord_result.followup_review_id)
+            if followup is not None:
+                return _to_review_response(followup)
+        return JSONResponse(
+            status_code=202,
+            content={"detail": coord_result.detail or "followup enqueued"},
+        )
+    if coord_result.kind is CommentEventKind.ANALYTICS_FEEDBACK:
+        record_webhook_event(expected_git_provider, "analytics_only")
+        return JSONResponse(
+            status_code=202,
+            content={"detail": coord_result.detail or "analytics event recorded"},
+        )
+    if coord_result.kind is not CommentEventKind.IGNORED:
+        record_webhook_event(expected_git_provider, "comment_handled")
+        return JSONResponse(
+            status_code=202,
+            content={"detail": coord_result.detail},
+        )
 
     if llm_provider is None:
         event = providers.git.parse_webhook(headers, body)
@@ -341,7 +372,12 @@ async def github_app_webhook(
             content={"detail": "installation repository event acknowledged"},
         )
 
-    if event_type not in {"pull_request", "pull_request_review_comment"}:
+    github_comment_events = {
+        "pull_request",
+        "pull_request_review_comment",
+        "issue_comment",
+    }
+    if event_type not in github_comment_events:
         record_webhook_event("github", "ignored")
         return JSONResponse(status_code=202, content={"detail": "event ignored"})
 

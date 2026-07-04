@@ -1,18 +1,16 @@
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 import {
   flexRender,
   getCoreRowModel,
   useReactTable,
-  type ColumnDef,
 } from "@tanstack/react-table"
 import { useEffect, useMemo, useState } from "react"
 
-import type { Review } from "@/api/types"
 import { AppShell } from "@/components/layout/AppShell"
 import { EmptyState } from "@/components/patterns/empty-state"
 import { MultiSelectFilter } from "@/components/patterns/multi-select-filter"
 import { PaginatedListPanel } from "@/components/patterns/paginated-list-panel"
-import { StatusBadge } from "@/components/patterns/status-badge"
+import { reviewListColumns } from "@/components/reviews/review-table-columns"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -41,16 +39,24 @@ const STATUS_OPTIONS = [
   { value: "failed", label: "Failed" },
 ] as const
 
+const REVIEW_TYPE_OPTIONS = [
+  { value: "full_review", label: "Full review" },
+  { value: "followup", label: "Follow-up" },
+] as const
+
 type ReviewsSearch = {
   page: number
   q: string
   status: string
+  review_type: string
   repo: string[]
 }
 
 function parseReviewsSearch(search: Record<string, unknown>): ReviewsSearch {
   const base = parsePageSearch(search)
   const status = typeof search.status === "string" ? search.status : "all"
+  const review_type =
+    typeof search.review_type === "string" ? search.review_type : "all"
   const repoRaw = search.repo
   const repo =
     typeof repoRaw === "string"
@@ -58,19 +64,13 @@ function parseReviewsSearch(search: Record<string, unknown>): ReviewsSearch {
       : Array.isArray(repoRaw)
         ? repoRaw.filter((value): value is string => typeof value === "string")
         : []
-  return { ...base, status, repo }
+  return { ...base, status, review_type, repo }
 }
 
 export const Route = createFileRoute("/reviews/")({
   validateSearch: parseReviewsSearch,
   component: ReviewsPage,
 })
-
-function lastRunAt(review: Review): string {
-  const ts = review.completed_at ?? review.started_at
-  if (!ts) return "—"
-  return new Date(ts).toLocaleString()
-}
 
 function ReviewSearchInput({
   q,
@@ -104,9 +104,9 @@ function ReviewSearchInput({
 
 function ReviewsPage() {
   const navigate = Route.useNavigate()
-  const { page, q, status, repo } = Route.useSearch()
+  const { page, q, status, review_type, repo } = Route.useSearch()
   const orgRepos = useOrgRepositoriesOptions()
-  const reviews = useReviewsPage({ page, q, status, repo })
+  const reviews = useReviewsPage({ page, q, status, review_type, repo })
 
   const repoOptions = useMemo(() => {
     const names = new Set<string>()
@@ -120,73 +120,16 @@ function ReviewsPage() {
 
   const total = reviews.data?.total ?? 0
   const hasFilters =
-    q.trim() !== "" || status !== "all" || repo.length > 0
+    q.trim() !== "" ||
+    status !== "all" ||
+    review_type !== "all" ||
+    repo.length > 0
 
   const description = hasFilters
-    ? `${total} pull request review${total === 1 ? "" : "s"} matching filters`
-    : `${total} pull request review${total === 1 ? "" : "s"}`
+    ? `${total} review${total === 1 ? "" : "s"} matching filters`
+    : `${total} review${total === 1 ? "" : "s"}`
 
-  const columns = useMemo<ColumnDef<Review>[]>(
-    () => [
-      {
-        accessorKey: "pr_number",
-        header: "PR #",
-        cell: ({ row }) => (
-          <Link
-            to="/reviews/$reviewId"
-            params={{ reviewId: row.original.id }}
-            className="font-medium hover:underline"
-          >
-            #{row.original.pr_number}
-          </Link>
-        ),
-      },
-      {
-        accessorKey: "pr_title",
-        header: "PR name",
-        cell: ({ row }) => {
-          const title = row.original.pr_title.trim()
-          if (!title) {
-            return <span className="text-muted-foreground">—</span>
-          }
-          return (
-            <Link
-              to="/reviews/$reviewId"
-              params={{ reviewId: row.original.id }}
-              className="hover:underline"
-              title={title}
-            >
-              <span className="line-clamp-1">{title}</span>
-            </Link>
-          )
-        },
-      },
-      {
-        accessorKey: "repo_full_name",
-        header: "Repository",
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">
-            {row.original.repo_full_name}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "status",
-        header: "Status",
-        cell: ({ row }) => <StatusBadge status={row.original.status} />,
-      },
-      {
-        id: "last_run",
-        header: "Last run",
-        cell: ({ row }) => (
-          <span className="text-muted-foreground whitespace-nowrap text-xs">
-            {lastRunAt(row.original)}
-          </span>
-        ),
-      },
-    ],
-    [],
-  )
+  const columns = useMemo(() => reviewListColumns({ includeRepo: true }), [])
 
   const table = useReactTable({
     data: reviews.data?.items ?? [],
@@ -195,17 +138,18 @@ function ReviewsPage() {
   })
 
   function goToPage(nextPage: number) {
-    void navigate({ search: { page: nextPage, q, status, repo } })
+    void navigate({ search: { page: nextPage, q, status, review_type, repo } })
   }
 
   function updateFilters(
-    patch: Partial<Pick<ReviewsSearch, "status" | "repo">>,
+    patch: Partial<Pick<ReviewsSearch, "status" | "review_type" | "repo">>,
   ) {
     void navigate({
       search: {
         page: 1,
         q,
         status: patch.status ?? status,
+        review_type: patch.review_type ?? review_type,
         repo: patch.repo ?? repo,
       },
     })
@@ -219,7 +163,7 @@ function ReviewsPage() {
           q={q}
           onQueryChange={(trimmed) => {
             void navigate({
-              search: { page: 1, q: trimmed, status, repo },
+              search: { page: 1, q: trimmed, status, review_type, repo },
               replace: true,
             })
           }}
@@ -236,6 +180,25 @@ function ReviewsPage() {
               <SelectGroup>
                 <SelectItem value="all">All status</SelectItem>
                 {STATUS_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={review_type}
+            onValueChange={(value) => updateFilters({ review_type: value })}
+          >
+            <SelectTrigger className="w-40">
+              <SelectValue placeholder="Type" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">All types</SelectItem>
+                {REVIEW_TYPE_OPTIONS.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
                   </SelectItem>

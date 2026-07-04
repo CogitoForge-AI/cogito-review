@@ -9,6 +9,7 @@ export function useReviewsPage(params: {
   page: number
   q?: string
   status?: string
+  review_type?: string
   repo?: string[]
   pr?: number
 }) {
@@ -16,6 +17,9 @@ export function useReviewsPage(params: {
   const filters: Record<string, string | string[] | undefined> = {}
   if (query) filters.q = query
   if (params.status && params.status !== "all") filters.status = params.status
+  if (params.review_type && params.review_type !== "all") {
+    filters.review_type = params.review_type
+  }
   if (params.repo?.length) filters.repo = params.repo
   if (params.pr != null) filters.pr = String(params.pr)
 
@@ -37,12 +41,14 @@ export function useReviewsPage(params: {
 
 export function useReviews(params?: {
   status?: string
+  review_type?: string
   repo?: string[]
   pr?: number
 }) {
   return useReviewsPage({
     page: 1,
     status: params?.status,
+    review_type: params?.review_type,
     repo: params?.repo,
     pr: params?.pr,
   })

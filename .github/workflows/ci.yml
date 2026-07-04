@@ -1,3 +1,8 @@
+# CI mirrors local developer targets:
+# - lint jobs: check-only equivalent of `make lint` (no auto-fix in CI)
+# - unit test jobs: same scope as `make test` (shared, backend, agent, frontend)
+# - integration job: backend pytest -m integration (Postgres; not part of make test)
+
 name: CI
 
 on:
@@ -91,7 +96,7 @@ jobs:
         run: uv run pytest
 
   frontend:
-    name: Frontend lint & typecheck
+    name: Frontend lint & test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -109,11 +114,8 @@ jobs:
       - name: Install dependencies
         run: corepack enable yarn && yarn install --frozen-lockfile
 
-      - name: ESLint
-        run: yarn lint
-
-      - name: Typecheck
-        run: yarn typecheck
+      - name: Lint and unit checks
+        run: yarn eslint . && yarn test
 
   integration:
     name: Backend integration tests

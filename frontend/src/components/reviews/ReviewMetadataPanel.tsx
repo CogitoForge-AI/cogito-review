@@ -16,13 +16,15 @@ import { toast } from "sonner"
 
 import type { RepoIntegration } from "@/api/settings-types"
 import type { Review } from "@/api/types"
-import { StatusBadge } from "@/components/patterns/status-badge"
+import { StatusBadge, ReviewTypeBadge } from "@/components/patterns/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   formatDuration,
   formatProviderLabel,
+  githubPullDiscussionUrl,
+  isFollowupReview,
 } from "@/lib/review-utils"
 import { cn } from "@/lib/utils"
 
@@ -146,11 +148,17 @@ export function ReviewMetadataPanel({
       ? `${review.base_ref} ← ${review.head_ref}`
       : review.head_ref || review.base_ref || null
   const duration = formatDuration(review.started_at, review.completed_at)
+  const followup = isFollowupReview(review)
   const showDelivery =
+    !followup &&
     review.status === "completed" &&
     (review.summary_comment_posted ||
       review.inline_comments_posted > 0 ||
       review.inline_comments_skipped > 0)
+  const responseUrl = githubPullDiscussionUrl(
+    review.pr_url,
+    review.response_remote_comment_id,
+  )
 
   return (
     <div className="flex flex-col gap-3">
@@ -173,6 +181,7 @@ export function ReviewMetadataPanel({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              <ReviewTypeBadge reviewType={review.review_type} />
               <StatusBadge status={review.status} />
               <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
                 {formatProviderLabel(review.provider)}
@@ -224,6 +233,39 @@ export function ReviewMetadataPanel({
               </MetadataRow>
             ) : null}
           </MetadataSection>
+
+          {followup ? (
+            <MetadataSection title="Follow-up">
+              {review.parent_review_id ? (
+                <MetadataRow icon={MessageSquare} label="Parent review">
+                  <Link
+                    to="/reviews/$reviewId"
+                    params={{ reviewId: review.parent_review_id }}
+                    className="text-primary hover:underline"
+                  >
+                    Open full review
+                  </Link>
+                </MetadataRow>
+              ) : null}
+              {review.trigger_actor_login ? (
+                <MetadataRow icon={User} label="Asked by">
+                  {review.trigger_actor_login}
+                </MetadataRow>
+              ) : null}
+              {responseUrl ? (
+                <MetadataRow icon={ExternalLink} label="Reply on PR">
+                  <a
+                    href={responseUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    View posted reply
+                  </a>
+                </MetadataRow>
+              ) : null}
+            </MetadataSection>
+          ) : null}
 
           {showDelivery ? (
             <MetadataSection title="Posted to PR">

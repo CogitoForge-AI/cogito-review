@@ -51,9 +51,13 @@ Use a short, descriptive branch prefix:
 
 ```bash
 make lint
-make test-unit
-# If you touched DB code or migrations:
 make test
+```
+
+For database migrations or repository integration behaviour, also verify integration tests locally or wait for CI:
+
+```bash
+cd backend && uv run pytest -m integration
 ```
 
 Run the stack when you need end-to-end validation:
@@ -80,7 +84,7 @@ gh pr create --base dev --title "Short summary" --body "$(cat <<'EOF'
 
 ## Test plan
 - [ ] `make lint`
-- [ ] `make test-unit`
+- [ ] `make test`
 - [ ] …
 EOF
 )"
@@ -91,8 +95,8 @@ EOF
 Before requesting review:
 
 1. `make lint` passes
-2. `make test-unit` passes
-3. `make test` if you changed repositories, migrations, or API integration behaviour
+2. `make test` passes
+3. For migrations or DB integration code, confirm the CI integration job passes (or run `cd backend && uv run pytest -m integration` locally)
 4. `make openapi` if HTTP contracts changed
 5. New migrations apply cleanly: `make migrate`
 6. PR description includes **Summary** and **Test plan**
@@ -103,11 +107,14 @@ Workflow: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 
 | Job | Scope |
 |-----|--------|
-| Backend lint & test | Ruff, pytest (unit) |
-| Agent lint & test | Ruff, pytest |
-| Frontend lint & typecheck | ESLint, `tsc` |
+| Shared lint & test | Ruff check + format check, pytest (same as `make test` / shared) |
+| Backend lint & test | Ruff check + format check, pytest `-m "not integration"` |
+| Agent lint & test | Ruff check + format check, pytest |
+| Frontend lint & test | ESLint + `yarn test` (typecheck) |
 | Integration tests | Postgres + dbmate migrate + pytest `-m integration` |
 | Docker build (verify) | Builds `cogito-review` and `cogito-review-agent` without pushing |
+
+Lint jobs are check-only (no auto-fix). Local `make lint` auto-fixes before the same checks run in pre-commit.
 
 All jobs must pass before merge.
 
@@ -262,7 +269,7 @@ git pull origin main
 git checkout -b fix/critical-issue
 
 # fix, test, commit
-make lint && make test-unit
+make lint && make test
 
 git push -u origin fix/critical-issue
 gh pr create --base main --title "fix: …" --body "…"
@@ -327,7 +334,7 @@ feature/* ──PR──► dev ──PR──► main ──push──► GHCR 
 
 | Action | Command / trigger |
 |--------|-------------------|
-| Local lint & test | `make lint`, `make test-unit`, `make test` |
+| Local lint & test | `make lint`, `make test` |
 | Open feature PR | base: `dev` |
 | Release to production | merge `dev` → `main` |
 | Semver release | `git tag -a vX.Y.Z && git push origin vX.Y.Z` |

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from coreview_shared.schemas.execution_contracts import (
     CallbackSpec_K8s,
     CogitoReviewRunExecution,
@@ -116,6 +118,21 @@ def _non_secret_environment(request: ReviewExecutionRequest) -> dict[str, str]:
     }
     if cfg.system_prompt.strip():
         env["COGITO_REVIEW_SYSTEM_PROMPT"] = cfg.system_prompt
+    if request.review_type == "followup":
+        env["COGITO_REVIEW_REVIEW_TYPE"] = "followup"
+        env["COGITO_REVIEW_OPENCODE_AGENT"] = "comment-responder"
+        if request.followup is not None:
+            followup = request.followup
+            env["COGITO_REVIEW_PARENT_REVIEW_ID"] = followup.parent_review_id
+            env["COGITO_REVIEW_COMMENT_ARTIFACT_ID"] = followup.comment_artifact_id
+            env["COGITO_REVIEW_THREAD_ROOT_REMOTE_COMMENT_ID"] = (
+                followup.thread_root_remote_comment_id
+            )
+            env["COGITO_REVIEW_TRIGGER_BODY"] = followup.trigger_body
+            env["COGITO_REVIEW_COMMENT_KIND"] = followup.comment_kind
+            env["COGITO_REVIEW_FOLLOWUP_CONTEXT"] = json.dumps(
+                followup.model_dump(mode="json")
+            )
     return env
 
 

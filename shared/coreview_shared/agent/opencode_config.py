@@ -213,11 +213,45 @@ def llm_provider_block(
     }
 
 
+DEFAULT_COMMENT_RESPONDER_PROMPT = (
+    "You are Cogito Review responding in a pull request comment thread. "
+    "Answer the developer's question about the original review finding. "
+    "Be concise, factual, and conversational. Acknowledge false positives when "
+    "appropriate and suggest concrete fixes when asked. Do not re-review the "
+    "entire pull request, modify files, or post comments via MCP. Return only "
+    "the reply text that should be posted in the thread."
+)
+
+
+def build_comment_responder_agent_config(
+    agent_name: str,
+    *,
+    prompt: str | None = None,
+) -> dict[str, Any]:
+    custom = prompt.strip() if prompt else ""
+    resolved_prompt = DEFAULT_COMMENT_RESPONDER_PROMPT
+    if custom:
+        resolved_prompt = f"{DEFAULT_COMMENT_RESPONDER_PROMPT}\n\n{custom}"
+    return {
+        "description": "Responds to developer questions on review comment threads",
+        "mode": "primary",
+        "tools": build_review_agent_tools(),
+        "permission": build_review_agent_permissions(),
+        "prompt": resolved_prompt,
+    }
+
+
 def build_opencode_config(config: OpenCodeRunConfig) -> dict[str, Any]:
-    agent_cfg = build_code_reviewer_agent_config(
-        config.agent,
-        prompt=config.system_prompt or None,
-    )
+    if config.agent == "comment-responder":
+        agent_cfg = build_comment_responder_agent_config(
+            config.agent,
+            prompt=config.system_prompt or None,
+        )
+    else:
+        agent_cfg = build_code_reviewer_agent_config(
+            config.agent,
+            prompt=config.system_prompt or None,
+        )
     agent_cfg["model"] = config.model
 
     return {

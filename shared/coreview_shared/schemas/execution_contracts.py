@@ -55,6 +55,21 @@ class RuntimeMetadata(BaseModel):
     namespace: str = ""
 
 
+class FollowupContext(BaseModel):
+    parent_review_id: str
+    comment_artifact_id: str
+    review_finding_id: str | None = None
+    thread_root_remote_comment_id: str
+    trigger_remote_comment_id: str
+    trigger_body: str
+    trigger_actor_login: str
+    comment_kind: Literal["inline", "summary"]
+    finding_title: str = ""
+    finding_body: str = ""
+    file_path: str | None = None
+    line_start: int | None = None
+
+
 class ReviewExecutionRequest(BaseModel):
     schema_version: Literal["1.0"] = "1.0"
     review_id: str
@@ -64,6 +79,8 @@ class ReviewExecutionRequest(BaseModel):
     credentials: CredentialRefs
     runtime_metadata: RuntimeMetadata = Field(default_factory=RuntimeMetadata)
     resolved_secret_env: dict[str, str] = Field(default_factory=dict, exclude=True)
+    review_type: Literal["full_review", "followup"] = "full_review"
+    followup: FollowupContext | None = None
 
 
 class WorkspaceSpec_K8s(BaseModel):

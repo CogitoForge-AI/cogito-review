@@ -52,6 +52,13 @@ class AgentSettings(BaseSettings):
     opencode_log_level: str = "INFO"
     review_timeout_seconds: int = 600
     workspace_root: str = "/workspaces"
+    review_type: str = "full_review"
+    parent_review_id: str = ""
+    comment_artifact_id: str = ""
+    thread_root_remote_comment_id: str = ""
+    trigger_body: str = ""
+    comment_kind: str = ""
+    followup_context: str = "{}"
 
     @property
     def resolved_opencode_model(self) -> str:

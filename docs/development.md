@@ -49,8 +49,8 @@ Common commands:
 - `make build-agent`
 - `make openapi`
 - `make lint`
-- `make test-unit`
 - `make test`
+- `make install` (or `make pre-commit-install`) — sync deps and install git hooks
 
 ## Package management
 
@@ -95,8 +95,15 @@ Current test layout:
 
 Commands:
 
-- `make test-unit` for unit-focused coverage
-- `make test` for unit plus integration test suites
+- `make test` — unit tests for `shared`, `backend` (excluding integration marker), `agent`, and frontend (`yarn test` / typecheck)
+
+Backend integration tests (Postgres required) are not part of `make test`. Run them locally with:
+
+```bash
+cd backend && uv run pytest -m integration
+```
+
+CI runs integration tests in a dedicated job (see [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)).
 
 Representative coverage areas in the current repository:
 
@@ -116,9 +123,10 @@ Commands:
 
 This runs:
 
-- Ruff for Python packages
-- ESLint for the frontend
-- TypeScript type checking
+- Ruff check with auto-fix and format for Python packages (`shared`, `backend`, `agent`)
+- ESLint with auto-fix and TypeScript typecheck for the frontend
+
+CI runs the same checks in verify-only mode (no auto-fix).
 
 ## Frontend development conventions
 

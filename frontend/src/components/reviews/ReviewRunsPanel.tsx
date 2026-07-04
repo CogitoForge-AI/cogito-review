@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router"
 
 import type { Review } from "@/api/types"
-import { StatusBadge } from "@/components/patterns/status-badge"
+import { ReviewTypeBadge, StatusBadge } from "@/components/patterns/status-badge"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Table,
@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useReviews } from "@/hooks/use-reviews"
-import { formatReviewTimestamp, shortSha } from "@/lib/review-utils"
+import { formatReviewTimestamp, isFollowupReview, shortSha } from "@/lib/review-utils"
 import { cn } from "@/lib/utils"
 
 function lastRunAt(review: Review): string {
@@ -44,6 +44,7 @@ export function ReviewRunsPanel({
             <TableHeader>
               <TableRow>
                 <TableHead>SHA</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Findings</TableHead>
                 <TableHead>Last run</TableHead>
@@ -74,10 +75,17 @@ export function ReviewRunsPanel({
                     ) : null}
                   </TableCell>
                   <TableCell>
+                    <ReviewTypeBadge reviewType={run.review_type} />
+                  </TableCell>
+                  <TableCell>
                     <StatusBadge status={run.status} />
                   </TableCell>
                   <TableCell className="tabular-nums">
-                    {run.findings_count}
+                    {isFollowupReview(run) ? (
+                      <span className="text-muted-foreground">—</span>
+                    ) : (
+                      run.findings_count
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
                     {lastRunAt(run)}

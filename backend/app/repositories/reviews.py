@@ -9,7 +9,10 @@ _REVIEW_SELECT = """
     pr_url, pr_author, head_sha, base_sha, base_ref, head_ref,
     status, delivery_id, repo_integration_id, team_id,
     error_message, started_at, completed_at, created_at,
-    summary_comment_posted, inline_comments_posted, inline_comments_skipped
+    summary_comment_posted, inline_comments_posted, inline_comments_skipped,
+    review_type, parent_review_id, comment_artifact_id, review_finding_id,
+    comment_kind, thread_root_remote_comment_id, trigger_remote_comment_id,
+    trigger_body, trigger_actor_login, response_remote_comment_id, response_body
 """
 
 
@@ -38,6 +41,17 @@ class ReviewRow:
     inline_comments_posted: int = 0
     inline_comments_skipped: int = 0
     findings_count: int = 0
+    review_type: str = "full_review"
+    parent_review_id: UUID | None = None
+    comment_artifact_id: UUID | None = None
+    review_finding_id: UUID | None = None
+    comment_kind: str | None = None
+    thread_root_remote_comment_id: str | None = None
+    trigger_remote_comment_id: str | None = None
+    trigger_body: str | None = None
+    trigger_actor_login: str | None = None
+    response_remote_comment_id: str | None = None
+    response_body: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +76,7 @@ class ReviewRepository:
         *,
         team_ids: list[UUID] | None = None,
         status: str | None = None,
+        review_type: str | None = None,
         repo_full_names: list[str] | None = None,
         pr_number: int | None = None,
         search: str | None = None,
@@ -76,6 +91,10 @@ class ReviewRepository:
         if status:
             clauses.append(f"status = ${idx}")
             args.append(status)
+            idx += 1
+        if review_type:
+            clauses.append(f"review_type = ${idx}")
+            args.append(review_type)
             idx += 1
         if repo_full_names:
             clauses.append(f"repo_full_name = ANY(${idx}::text[])")
@@ -101,6 +120,7 @@ class ReviewRepository:
         *,
         team_ids: list[UUID] | None = None,
         status: str | None = None,
+        review_type: str | None = None,
         repo_full_names: list[str] | None = None,
         pr_number: int | None = None,
         search: str | None = None,
@@ -110,6 +130,7 @@ class ReviewRepository:
         clauses, args = self._review_filter_clauses(
             team_ids=team_ids,
             status=status,
+            review_type=review_type,
             repo_full_names=repo_full_names,
             pr_number=pr_number,
             search=search,
@@ -123,6 +144,11 @@ class ReviewRepository:
                    r.team_id, r.error_message, r.started_at,
                    r.completed_at, r.created_at, r.summary_comment_posted,
                    r.inline_comments_posted, r.inline_comments_skipped,
+                   r.review_type, r.parent_review_id, r.comment_artifact_id,
+                   r.review_finding_id, r.comment_kind,
+                   r.thread_root_remote_comment_id, r.trigger_remote_comment_id,
+                   r.trigger_body, r.trigger_actor_login,
+                   r.response_remote_comment_id, r.response_body,
                    (
                        SELECT COUNT(*)::int
                        FROM review_findings rf
@@ -141,6 +167,7 @@ class ReviewRepository:
         *,
         team_ids: list[UUID] | None = None,
         status: str | None = None,
+        review_type: str | None = None,
         repo_full_names: list[str] | None = None,
         pr_number: int | None = None,
         search: str | None = None,
@@ -148,6 +175,7 @@ class ReviewRepository:
         clauses, args = self._review_filter_clauses(
             team_ids=team_ids,
             status=status,
+            review_type=review_type,
             repo_full_names=repo_full_names,
             pr_number=pr_number,
             search=search,
@@ -200,6 +228,7 @@ class ReviewRepository:
             SELECT {_REVIEW_SELECT}
             FROM reviews
             WHERE repo_full_name = $1 AND pr_number = $2 AND head_sha = $3
+              AND review_type = 'full_review'
             """,
             repo_full_name,
             pr_number,
@@ -452,6 +481,96 @@ class ReviewRepository:
                     inserted.append(_row_to_finding(row))
         return inserted
 
+    async def get_by_trigger_comment_id(
+        self,
+        trigger_remote_comment_id: str,
+    ) -> ReviewRow | None:
+        row = await self._conn.fetchrow(
+            f"""
+            SELECT {_REVIEW_SELECT}
+            FROM reviews
+            WHERE review_type = 'followup'
+              AND trigger_remote_comment_id = $1
+            """,
+            trigger_remote_comment_id,
+        )
+        return _row_to_review(row) if row else None
+
+    async def create_followup(
+        self,
+        *,
+        artifact,
+        parsed,
+        delivery_id: str | None,
+    ) -> ReviewRow:
+        parent = await self.get(artifact.review_id)
+        if parent is None:
+            msg = f"Parent review not found: {artifact.review_id}"
+            raise ValueError(msg)
+        head_sha = parsed.head_sha or parent.head_sha
+        row = await self._conn.fetchrow(
+            f"""
+            INSERT INTO reviews (
+                provider, repo_full_name, pr_number, pr_title, pr_url, pr_author,
+                head_sha, base_sha, base_ref, head_ref, status,
+                delivery_id, repo_integration_id, team_id,
+                review_type, parent_review_id, comment_artifact_id,
+                review_finding_id, comment_kind, thread_root_remote_comment_id,
+                trigger_remote_comment_id, trigger_body, trigger_actor_login
+            )
+            VALUES (
+                $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+                'pending', $11, $12, $13,
+                'followup', $14, $15, $16, $17, $18, $19, $20, $21
+            )
+            RETURNING {_REVIEW_SELECT}
+            """,
+            parent.provider,
+            parent.repo_full_name,
+            parent.pr_number,
+            parent.pr_title,
+            parent.pr_url,
+            parent.pr_author,
+            head_sha,
+            parent.base_sha,
+            parent.base_ref,
+            parent.head_ref,
+            delivery_id,
+            parent.repo_integration_id,
+            parent.team_id,
+            parent.id,
+            artifact.id,
+            artifact.review_finding_id,
+            artifact.comment_kind,
+            artifact.remote_comment_id,
+            parsed.trigger_remote_comment_id,
+            parsed.trigger_body,
+            parsed.actor_login,
+        )
+        if row is None:
+            msg = "Failed to create follow-up review"
+            raise RuntimeError(msg)
+        return _row_to_review(row)
+
+    async def update_followup_response(
+        self,
+        review_id: UUID,
+        *,
+        response_remote_comment_id: str,
+        response_body: str | None = None,
+    ) -> None:
+        await self._conn.execute(
+            """
+            UPDATE reviews
+            SET response_remote_comment_id = $2,
+                response_body = COALESCE($3, response_body)
+            WHERE id = $1 AND review_type = 'followup'
+            """,
+            review_id,
+            response_remote_comment_id,
+            response_body,
+        )
+
 
 def _row_to_review(row: asyncpg.Record) -> ReviewRow:
     return ReviewRow(
@@ -478,6 +597,35 @@ def _row_to_review(row: asyncpg.Record) -> ReviewRow:
         inline_comments_posted=row["inline_comments_posted"],
         inline_comments_skipped=row["inline_comments_skipped"],
         findings_count=row["findings_count"] if "findings_count" in row else 0,
+        review_type=row["review_type"] if "review_type" in row else "full_review",
+        parent_review_id=row["parent_review_id"] if "parent_review_id" in row else None,
+        comment_artifact_id=(
+            row["comment_artifact_id"] if "comment_artifact_id" in row else None
+        ),
+        review_finding_id=(
+            row["review_finding_id"] if "review_finding_id" in row else None
+        ),
+        comment_kind=row["comment_kind"] if "comment_kind" in row else None,
+        thread_root_remote_comment_id=(
+            row["thread_root_remote_comment_id"]
+            if "thread_root_remote_comment_id" in row
+            else None
+        ),
+        trigger_remote_comment_id=(
+            row["trigger_remote_comment_id"]
+            if "trigger_remote_comment_id" in row
+            else None
+        ),
+        trigger_body=row["trigger_body"] if "trigger_body" in row else None,
+        trigger_actor_login=(
+            row["trigger_actor_login"] if "trigger_actor_login" in row else None
+        ),
+        response_remote_comment_id=(
+            row["response_remote_comment_id"]
+            if "response_remote_comment_id" in row
+            else None
+        ),
+        response_body=row["response_body"] if "response_body" in row else None,
     )
 
 

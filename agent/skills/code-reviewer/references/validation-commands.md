@@ -7,7 +7,7 @@ run project checks. Prefer evidence from real command output over guessing.
 
 1. **`AGENTS.md`** / **`CONTRIBUTING.md`** — project-specific lint/test commands
 2. **`README.md`** — setup and verify sections
-3. **`Makefile`** — targets like `lint`, `test`, `test-unit`, `typecheck`
+3. **`Makefile`** — targets like `lint`, `test`, `install`
 4. **`package.json`** — `scripts.lint`, `scripts.typecheck`, `scripts.test`
 5. **`pyproject.toml`** — `[tool.uv]`, pytest/ruff config; infer `uv run` commands
 6. **`.github/workflows/*.yml`** — CI steps (copy the same commands locally)
@@ -41,8 +41,7 @@ Skip install if `node_modules/` or `.venv/` already exists. If install fails
   - Python: `uv run pytest path/to/test_file.py -q`
   - JS: `npm test -- --runTestsByPath path/to/test` or package-specific pattern
 
-**Full suite** — only when fast (`make test-unit`, small repo) or when change
-touches shared infrastructure (CI, build, migrations).
+**Full suite** — `make lint` and `make test` when the change is broad or touches shared infrastructure (CI, build, migrations).
 
 ## Time budget
 
