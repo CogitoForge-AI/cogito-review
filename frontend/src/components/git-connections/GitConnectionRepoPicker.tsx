@@ -34,7 +34,7 @@ function connectionLabel(connection: GitConnection): string {
 type GitConnectionRepoPickerProps = {
   teamId: string
   gitProvider: string
-  authTypeFilter?: "app" | "pat"
+  authTypeFilter?: "app" | "pat" | "oauth"
   connectionId: string
   onConnectionChange: (connectionId: string) => void
   repoFullName: string
@@ -101,8 +101,10 @@ export function GitConnectionRepoPicker({
       {!filteredConnections.length ? (
         <p className="text-muted-foreground text-sm">
           {authTypeFilter === "app"
-            ? "No GitHub App connection found. Install one under Team → Git Connections, or use Personal access token."
-            : "No active Git connection for this provider. Connect one in the Git Connections tab first."}
+            ? "No GitHub App connection found. Install one under Team → Git Connections, or use Personal access token when adding a repository."
+            : authTypeFilter === "oauth"
+              ? "No GitLab OAuth connection found. Connect one under Team → Git Connections, or use Personal access token when adding a repository."
+              : "No active Git connection for this provider. Connect one in the Git Connections tab first."}
         </p>
       ) : null}
 
