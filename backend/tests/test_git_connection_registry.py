@@ -68,6 +68,13 @@ def test_registry_routes_bitbucket_pat() -> None:
     assert isinstance(provider, PatGitConnectionProvider)
 
 
+def test_registry_routes_bitbucket_dc_pat() -> None:
+    provider = get_git_connection_provider(
+        _row(git_provider="bitbucket-dc", auth_type="pat")
+    )
+    assert isinstance(provider, PatGitConnectionProvider)
+
+
 def test_registry_rejects_unknown_pair() -> None:
     with pytest.raises(ValueError, match="Unsupported git connection"):
         get_git_connection_provider(

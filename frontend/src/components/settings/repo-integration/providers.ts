@@ -31,6 +31,8 @@ export interface GitProviderDefinition {
   gitlabBaseUrlDefault?: string
   requireGitlabBaseUrl?: boolean
   requireBitbucketDcBaseUrl?: boolean
+  /** Hidden from Team → Git Connections picker and list. */
+  hideFromGitConnections?: boolean
 }
 
 export const GIT_PROVIDERS: GitProviderDefinition[] = [
@@ -83,10 +85,11 @@ export const GIT_PROVIDERS: GitProviderDefinition[] = [
     gitProvider: "bitbucket-dc",
     label: "Bitbucket DC",
     description:
-      "Connect a repository on your Bitbucket Data Center instance for pull request reviews.",
+      "Connect using an HTTP access token for your Bitbucket Data Center instance.",
     repoLabel: "Repository (projectKey/repoSlug)",
     repoPlaceholder: "ACME/backend-api",
     requireBitbucketDcBaseUrl: true,
+    hideFromGitConnections: true,
   },
 ]
 

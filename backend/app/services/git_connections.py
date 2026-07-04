@@ -15,6 +15,9 @@ from coreview_shared.git.ado_oauth import (
     normalize_entra_tenant_id,
     validate_ado_organization,
 )
+from coreview_shared.git.bitbucket_dc import (
+    normalize_base_url as normalize_bitbucket_dc_base_url,
+)
 from coreview_shared.git.bitbucket_oauth import (
     build_authorize_url as build_bitbucket_authorize_url,
 )
@@ -133,6 +136,8 @@ def _instance_url_for_provider(git_provider: str, instance_url: str) -> str:
         return normalize_ado_organization(instance_url)
     if git_provider == "gitlab":
         return normalize_gitlab_instance_url(instance_url)
+    if git_provider == "bitbucket-dc":
+        return normalize_bitbucket_dc_base_url(instance_url)
     return instance_url.strip().rstrip("/")
 
 
@@ -212,33 +217,59 @@ async def create_git_connection(
     ):
         msg = "repo_full_name is required for GitHub PAT connections"
         raise ValueError(msg)
+    if payload.git_provider == "bitbucket-dc":
+        if not instance_url:
+            msg = "instance_url is required for Bitbucket DC connections"
+            raise ValueError(msg)
+        if payload.auth_type != "pat":
+            msg = "Bitbucket DC only supports PAT connections"
+            raise ValueError(msg)
 
     repo = GitProviderConnectionRepository(conn)
-    row = await repo.create(
-        team_id=team_id,
-        git_provider=payload.git_provider,
-        instance_url=instance_url,
-        auth_type=payload.auth_type,
-        secrets={"token": payload.token.strip()},
-        external_account_id=payload.external_account_id.strip(),
-        connected_by_user_id=connected_by_user_id,
-    )
+    token = payload.token.strip()
+    existing = None
+    if payload.git_provider == "bitbucket-dc" and payload.auth_type == "pat":
+        existing = await repo.get_active_for_team_provider(
+            team_id=team_id,
+            git_provider="bitbucket-dc",
+            instance_url=instance_url,
+            auth_type="pat",
+        )
+    if existing is not None:
+        updated = await repo.update_secrets(existing.id, {"token": token})
+        if updated is None:
+            msg = "git connection not found"
+            raise ValueError(msg)
+        row = updated
+    else:
+        row = await repo.create(
+            team_id=team_id,
+            git_provider=payload.git_provider,
+            instance_url=instance_url,
+            auth_type=payload.auth_type,
+            secrets={"token": token},
+            external_account_id=payload.external_account_id.strip(),
+            connected_by_user_id=connected_by_user_id,
+        )
     provider = get_git_connection_provider(row)
     result = await provider.validate_connection(
         row,
         repo_full_name=payload.repo_full_name.strip(),
     )
     if not result.ok:
-        await conn.execute(
-            "DELETE FROM git_provider_connections WHERE id = $1",
-            row.id,
-        )
+        if existing is None:
+            await conn.execute(
+                "DELETE FROM git_provider_connections WHERE id = $1",
+                row.id,
+            )
         from app.services.git_credential_validation import GitCredentialValidationError
 
         raise GitCredentialValidationError(result)
 
+    action = "Updated" if existing is not None else "Created"
     logger.info(
-        "Created git connection %s for team %s provider %s",
+        "%s git connection %s for team %s provider %s",
+        action,
         row.id,
         team_id,
         payload.git_provider,

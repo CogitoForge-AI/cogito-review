@@ -27,6 +27,7 @@ _PROVIDERS: dict[tuple[str, str], GitConnectionProvider] = {
     ("azure-devops", "oauth"): AdoOAuthGitConnectionProvider(),
     ("bitbucket", "pat"): _PAT_PROVIDER,
     ("bitbucket", "oauth"): BitbucketOAuthGitConnectionProvider(),
+    ("bitbucket-dc", "pat"): _PAT_PROVIDER,
 }
 
 

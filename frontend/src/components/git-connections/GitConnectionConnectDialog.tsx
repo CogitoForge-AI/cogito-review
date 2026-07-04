@@ -432,7 +432,7 @@ function GitConnectionConnectDialogContent({
             Review GitHub App; GitLab, Azure DevOps, and Bitbucket use OAuth.
           </DialogDescription>
         </DialogHeader>
-        <ProviderPicker onSelect={handleProviderSelect} />
+        <ProviderPicker forGitConnections onSelect={handleProviderSelect} />
       </>
     )
   }

@@ -122,7 +122,11 @@ export function GitConnectionsPanel({
         page={page}
         onPageChange={setPage}
       >
-        {(items) => (
+        {(items) => {
+          const visibleItems = items.filter(
+            (connection) => connection.git_provider !== "bitbucket-dc",
+          )
+          return (
           <Table>
             <TableHeader>
               <TableRow>
@@ -138,8 +142,8 @@ export function GitConnectionsPanel({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.length ? (
-                items.map((connection) => {
+              {visibleItems.length ? (
+                visibleItems.map((connection) => {
                   const hint = connectionInstanceHint(connection)
                   return (
                     <TableRow key={connection.id}>
@@ -211,7 +215,8 @@ export function GitConnectionsPanel({
               )}
             </TableBody>
           </Table>
-        )}
+          )
+        }}
       </PaginatedListPanel>
 
       <ConfirmDialog

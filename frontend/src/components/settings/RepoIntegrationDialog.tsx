@@ -158,6 +158,8 @@ function RepoIntegrationForm({
     "oauth",
   )
   const [bitbucketPat, setBitbucketPat] = useState("")
+  const [bitbucketDcPat, setBitbucketDcPat] = useState("")
+  const [bitbucketDcInstanceUrl, setBitbucketDcInstanceUrl] = useState("")
 
   const editPreset =
     isEdit && repo
@@ -227,6 +229,8 @@ function RepoIntegrationForm({
   const usesGitlabPatCreate = !isEdit && isGitLab && gitlabConnectMethod === "pat"
   const usesAdoPatCreate = !isEdit && isAzureDevOps && adoConnectMethod === "pat"
   const usesBitbucketPatCreate = !isEdit && isBitbucket && bitbucketConnectMethod === "pat"
+  const usesBitbucketDcPatCreate = !isEdit && isBitbucketDc
+  const normalizedBitbucketDcInstanceUrl = bitbucketDcInstanceUrl.trim().replace(/\/$/, "")
   const usesGithubAppWebhook =
     isGitHub &&
     !usesGithubPatCreate &&
@@ -374,6 +378,40 @@ function RepoIntegrationForm({
             return
           }
         }
+      } else if (usesBitbucketDcPatCreate) {
+        if (!normalizedBitbucketDcInstanceUrl) {
+          toast.error("Enter a Bitbucket Data Center URL")
+          return
+        }
+        if (!repoFullName) {
+          toast.error("Enter a repository")
+          return
+        }
+        if (!bitbucketDcPat.trim()) {
+          toast.error("Enter an HTTP access token")
+          return
+        }
+        if (
+          !bitbucketDcWebhookUsername.trim() ||
+          !bitbucketDcWebhookPassword.trim()
+        ) {
+          toast.error("Enter webhook username and password")
+          return
+        }
+        try {
+          const connection = await createGitConnection.mutateAsync({
+            git_provider: "bitbucket-dc",
+            auth_type: "pat",
+            token: bitbucketDcPat.trim(),
+            instance_url: normalizedBitbucketDcInstanceUrl,
+          })
+          connectionId = connection.id
+        } catch (error) {
+          toast.error(
+            apiErrorMessage(error, "Failed to connect Bitbucket Data Center"),
+          )
+          return
+        }
       } else if (!connectionId) {
         toast.error("Select a Git connection first")
         return
@@ -381,7 +419,11 @@ function RepoIntegrationForm({
 
       if (!repoFullName) {
         toast.error(
-          usesGithubPatCreate || usesGitlabPatCreate || usesAdoPatCreate || usesBitbucketPatCreate
+          usesGithubPatCreate ||
+          usesGitlabPatCreate ||
+          usesAdoPatCreate ||
+          usesBitbucketPatCreate ||
+          usesBitbucketDcPatCreate
             ? "Enter a repository"
             : "Select a repository",
         )
@@ -454,6 +496,7 @@ function RepoIntegrationForm({
         } else if (isBitbucket && !usesBitbucketOAuthAutoWebhook) {
           payload.bitbucket_webhook_secret = bitbucketWebhookSecret
         } else if (isBitbucketDc) {
+          payload.bitbucket_dc_base_url = normalizedBitbucketDcInstanceUrl
           payload.bitbucket_dc_webhook_username = bitbucketDcWebhookUsername
           payload.bitbucket_dc_webhook_password = bitbucketDcWebhookPassword
         } else if (!usesGithubAppWebhook) {
@@ -848,6 +891,36 @@ function RepoIntegrationForm({
                         connection.
                       </p>
                     ) : null}
+                  </Field>
+                </>
+              ) : usesBitbucketDcPatCreate ? (
+                <>
+                  <Field label="Bitbucket Data Center URL">
+                    <Input
+                      required
+                      value={bitbucketDcInstanceUrl}
+                      onChange={(e) => setBitbucketDcInstanceUrl(e.target.value)}
+                      placeholder="https://bitbucket.example.com"
+                    />
+                  </Field>
+                  <Field label={repoLabel}>
+                    <Input
+                      required
+                      value={form.repo_full_name ?? ""}
+                      onChange={(e) =>
+                        setForm({ ...form, repo_full_name: e.target.value })
+                      }
+                      placeholder={repoPlaceholder}
+                    />
+                  </Field>
+                  <Field label="HTTP access token">
+                    <Input
+                      type="password"
+                      required
+                      autoComplete="off"
+                      value={bitbucketDcPat}
+                      onChange={(e) => setBitbucketDcPat(e.target.value)}
+                    />
                   </Field>
                 </>
               ) : (
