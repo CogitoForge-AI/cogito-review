@@ -26,6 +26,19 @@ def test_map_connection_to_credentials_github_pat() -> None:
     assert credentials.github_token == "ghp_test"
 
 
+def test_map_connection_to_credentials_bitbucket_dc_pat() -> None:
+    connection = make_connection_row(
+        git_provider="bitbucket-dc",
+        auth_type="pat",
+        instance_url="https://bitbucket.example.com",
+        encrypted_secrets={"token": "dc-token"},
+        installation_id=None,
+    )
+    credentials = map_connection_to_credentials(connection)
+    assert credentials.bitbucket_dc_token == "dc-token"
+    assert credentials.bitbucket_dc_base_url == "https://bitbucket.example.com"
+
+
 @pytest.mark.asyncio
 async def test_resolve_git_credentials_mints_github_app_token() -> None:
     integration = make_repo_integration_row(connection_id=DEFAULT_CONNECTION_ID)

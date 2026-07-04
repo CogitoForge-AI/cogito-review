@@ -7,12 +7,22 @@ import { cn } from "@/lib/utils"
 
 type ProviderPickerProps = {
   onSelect: (providerId: GitProviderPickerId) => void
+  /** Omit providers marked hideFromGitConnections or matching these ids. */
+  forGitConnections?: boolean
 }
 
-export function ProviderPicker({ onSelect }: ProviderPickerProps) {
+export function ProviderPicker({
+  onSelect,
+  forGitConnections = false,
+}: ProviderPickerProps) {
+  const providers = GIT_PROVIDERS.filter(
+    (provider) =>
+      !provider.disabled &&
+      (!forGitConnections || !provider.hideFromGitConnections),
+  )
   return (
     <div className="grid grid-cols-4 gap-2.5 px-6 py-4">
-      {GIT_PROVIDERS.map((provider) => (
+      {providers.map((provider) => (
         <ProviderCard
           key={provider.id}
           providerId={provider.id}

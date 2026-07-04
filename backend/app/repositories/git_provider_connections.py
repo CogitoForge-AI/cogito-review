@@ -84,6 +84,36 @@ class GitProviderConnectionRepository:
         )
         return _row_to_connection(row) if row else None
 
+    async def get_active_for_team_provider(
+        self,
+        *,
+        team_id: UUID,
+        git_provider: str,
+        instance_url: str,
+        auth_type: str | None = None,
+    ) -> GitProviderConnectionRow | None:
+        clauses = [
+            "team_id = $1",
+            "git_provider = $2",
+            "instance_url = $3",
+            "revoked_at IS NULL",
+        ]
+        args: list[object] = [team_id, git_provider, instance_url.strip()]
+        if auth_type is not None:
+            clauses.append(f"auth_type = ${len(args) + 1}")
+            args.append(auth_type)
+        row = await self._conn.fetchrow(
+            f"""
+            SELECT {_SELECT_COLUMNS}
+            FROM git_provider_connections
+            WHERE {" AND ".join(clauses)}
+            ORDER BY connected_at DESC
+            LIMIT 1
+            """,
+            *args,
+        )
+        return _row_to_connection(row) if row else None
+
     async def count_linked_repos(self, connection_id: UUID) -> int:
         return (
             await self._conn.fetchval(
