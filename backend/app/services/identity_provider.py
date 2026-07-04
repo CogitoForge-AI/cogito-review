@@ -24,31 +24,47 @@ from app.schemas.identity_provider import (
     resolve_oidc_issuer,
 )
 from app.services.secrets import decrypt_secret, encrypt_secret
+from app.services.system_settings import ensure_organization_settings
 
 logger = logging.getLogger(__name__)
 
 
-def oidc_redirect_uri() -> str:
-    base = get_code_review_settings().frontend_url.rstrip("/")
-    return f"{base}/api/v1/auth/callback"
+def _frontend_urls(base: str) -> tuple[str, str, str, str]:
+    trimmed = base.rstrip("/")
+    return (
+        f"{trimmed}/api/v1/auth/callback",
+        f"{trimmed}/api/v1/auth/saml/acs",
+        f"{trimmed}/api/v1/auth/saml/metadata",
+        f"{trimmed}/api/v1/auth/saml/metadata",
+    )
 
 
-def saml_acs_url() -> str:
-    base = get_code_review_settings().frontend_url.rstrip("/")
-    return f"{base}/api/v1/auth/saml/acs"
+async def oidc_redirect_uri(conn) -> str:
+    org = await ensure_organization_settings(conn)
+    return _frontend_urls(org.frontend_url)[0]
 
 
-def saml_metadata_url() -> str:
-    base = get_code_review_settings().frontend_url.rstrip("/")
-    return f"{base}/api/v1/auth/saml/metadata"
+async def saml_acs_url(conn) -> str:
+    org = await ensure_organization_settings(conn)
+    return _frontend_urls(org.frontend_url)[1]
 
 
-def saml_sp_entity_id() -> str:
-    base = get_code_review_settings().frontend_url.rstrip("/")
-    return f"{base}/api/v1/auth/saml/metadata"
+async def saml_metadata_url(conn) -> str:
+    org = await ensure_organization_settings(conn)
+    return _frontend_urls(org.frontend_url)[2]
 
 
-def to_identity_provider_response(row: IdentityProviderRow) -> IdentityProviderResponse:
+async def saml_sp_entity_id(conn) -> str:
+    org = await ensure_organization_settings(conn)
+    return _frontend_urls(org.frontend_url)[3]
+
+
+async def to_identity_provider_response(
+    conn,
+    row: IdentityProviderRow,
+) -> IdentityProviderResponse:
+    org = await ensure_organization_settings(conn)
+    oidc_uri, _, saml_meta, _ = _frontend_urls(org.frontend_url)
     return IdentityProviderResponse(
         organization_id=row.organization_id,
         protocol=row.protocol,
@@ -73,8 +89,8 @@ def to_identity_provider_response(row: IdentityProviderRow) -> IdentityProviderR
         email_claim=row.email_claim,
         name_claim=row.name_claim,
         sub_claim=row.sub_claim,
-        oidc_redirect_uri=oidc_redirect_uri(),
-        saml_metadata_url=saml_metadata_url(),
+        oidc_redirect_uri=oidc_uri,
+        saml_metadata_url=saml_meta,
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
@@ -102,7 +118,7 @@ async def get_identity_provider(conn) -> IdentityProviderResponse | None:
     row = await IdentityProviderRepository(conn).get(org_id)
     if row is None:
         return None
-    return to_identity_provider_response(row)
+    return await to_identity_provider_response(conn, row)
 
 
 async def get_enabled_identity_provider(conn) -> IdentityProviderRow | None:
@@ -137,8 +153,8 @@ async def upsert_identity_provider(
     saml_idp_sso_url = payload.saml_idp_sso_url
     saml_idp_slo_url = payload.saml_idp_slo_url
     saml_idp_cert = payload.saml_idp_cert
-    sp_entity_id = saml_sp_entity_id()
-    sp_acs = saml_acs_url()
+    sp_entity_id = await saml_sp_entity_id(conn)
+    sp_acs = await saml_acs_url(conn)
     sp_cert: str | None = None
     sp_key_encrypted: str | None = None
 
@@ -212,7 +228,7 @@ async def upsert_identity_provider(
         row.protocol,
         row.preset,
     )
-    return to_identity_provider_response(row)
+    return await to_identity_provider_response(conn, row)
 
 
 async def delete_identity_provider(conn) -> None:
@@ -244,13 +260,13 @@ async def upload_saml_sp_cert(
         display_name=existing.display_name,
         saml_sp_cert=normalize_saml_cert(sp_cert),
         saml_sp_private_key_encrypted=encrypt_secret(sp_private_key.strip()),
-        saml_sp_entity_id=existing.saml_sp_entity_id or saml_sp_entity_id(),
-        saml_sp_acs_url=existing.saml_sp_acs_url or saml_acs_url(),
+        saml_sp_entity_id=existing.saml_sp_entity_id or await saml_sp_entity_id(conn),
+        saml_sp_acs_url=existing.saml_sp_acs_url or await saml_acs_url(conn),
         email_claim=existing.email_claim,
         name_claim=existing.name_claim,
         sub_claim=existing.sub_claim,
     )
-    return to_identity_provider_response(row)
+    return await to_identity_provider_response(conn, row)
 
 
 def get_oidc_client_secret(row: IdentityProviderRow) -> str:

@@ -72,7 +72,8 @@ async def test_build_authorization_url_uses_discovery() -> None:
             new_callable=AsyncMock,
         ) as get_metadata,
         patch(
-            "app.services.identity_provider.oidc_redirect_uri",
+            "app.auth.oidc.oidc_redirect_uri",
+            new_callable=AsyncMock,
             return_value="http://localhost/callback",
         ),
     ):
@@ -86,7 +87,7 @@ async def test_build_authorization_url_uses_discovery() -> None:
             "authorization_endpoint": "https://accounts.google.com/o/oauth2/v2/auth",
         }
 
-        url = await build_authorization_url(row=row, state="state-token")
+        url = await build_authorization_url(conn=object(), row=row, state="state-token")
 
     assert url.startswith("https://accounts.google.com")
     client.create_authorization_url.assert_called_once()

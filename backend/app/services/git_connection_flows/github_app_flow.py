@@ -5,7 +5,6 @@ from uuid import UUID
 
 from coreview_shared.git.github_app import get_installation, list_app_installations
 
-from app.config import get_code_review_settings, github_app_configured
 from app.repositories.git_provider_connections import (
     GitProviderConnectionRepository,
     GitProviderConnectionRow,
@@ -23,13 +22,17 @@ from app.services.github_app_pending import (
 )
 from app.services.github_app_state import create_github_app_install_state
 from app.services.github_app_tokens import clear_installation_token_cache
+from app.services.system_settings import (
+    github_app_configured,
+    load_github_app_credentials,
+)
 
 logger = logging.getLogger(__name__)
 
 
 class GithubAppFlow:
-    def is_configured(self) -> bool:
-        return github_app_configured()
+    async def is_configured(self, conn) -> bool:
+        return await github_app_configured(conn)
 
     async def build_install_url(
         self,
@@ -38,17 +41,17 @@ class GithubAppFlow:
         *,
         user_id: UUID,
     ) -> GitHubAppInstallUrlResponse:
-        if not self.is_configured():
+        if not await self.is_configured(conn):
             msg = "GitHub App is not configured on the server"
             raise ValueError(msg)
         team = await TeamRepository(conn).get(team_id)
         if team is None:
             msg = "team not found"
             raise ValueError(msg)
-        settings = get_code_review_settings()
+        credentials = await load_github_app_credentials(conn)
         state = create_github_app_install_state(team_id=team_id, user_id=user_id)
         await store_pending_github_app_install(team_id=team_id, user_id=user_id)
-        slug = settings.github_app_slug.strip()
+        slug = credentials.github_app_slug.strip()
         url = f"https://github.com/apps/{slug}/installations/new?state={state}"
         return GitHubAppInstallUrlResponse(url=url)
 
@@ -60,13 +63,13 @@ class GithubAppFlow:
         team_id: UUID,
         connected_by_user_id: UUID,
     ) -> GitConnectionResponse:
-        if not self.is_configured():
+        if not await self.is_configured(conn):
             msg = "GitHub App is not configured on the server"
             raise ValueError(msg)
-        settings = get_code_review_settings()
+        credentials = await load_github_app_credentials(conn)
         installation = await get_installation(
-            settings.github_app_id.strip(),
-            settings.github_app_private_key.strip(),
+            credentials.github_app_id.strip(),
+            credentials.github_app_private_key.strip(),
             installation_id,
         )
         repo = GitProviderConnectionRepository(conn)
@@ -121,9 +124,9 @@ class GithubAppFlow:
         return None
 
     async def _resolve_unlinked_installation_id(self, conn) -> int | None:
-        settings = get_code_review_settings()
-        app_id = settings.github_app_id.strip()
-        private_key = settings.github_app_private_key.strip()
+        credentials = await load_github_app_credentials(conn)
+        app_id = credentials.github_app_id.strip()
+        private_key = credentials.github_app_private_key.strip()
         installations = await list_app_installations(app_id, private_key)
         if not installations:
             return None
@@ -145,7 +148,7 @@ class GithubAppFlow:
         team_id: UUID,
         connected_by_user_id: UUID,
     ) -> GitConnectionResponse:
-        if not self.is_configured():
+        if not await self.is_configured(conn):
             msg = "GitHub App is not configured on the server"
             raise ValueError(msg)
 

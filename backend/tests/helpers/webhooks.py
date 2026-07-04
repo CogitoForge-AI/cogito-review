@@ -1,8 +1,11 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch
 
 from app.config import ReviewRuntimeConfig
 from app.repositories.repo_integrations import RepoIntegrationRow
 from tests.helpers.git_connections import make_repo_integration_row
+from tests.helpers.org_settings import sample_org_settings
 
 
 def mock_review_runtime_config(**overrides: object) -> ReviewRuntimeConfig:
@@ -25,8 +28,17 @@ def make_test_repo_integration(**overrides: object) -> RepoIntegrationRow:
     return make_repo_integration_row(**defaults)
 
 
-def runtime_config_patch(**overrides: object):
-    return patch(
-        "app.api.v1.webhooks.build_review_runtime_config_for_integration",
-        AsyncMock(return_value=mock_review_runtime_config(**overrides)),
-    )
+@contextmanager
+def runtime_config_patch(**overrides: object) -> Iterator[None]:
+    org = sample_org_settings()
+    with (
+        patch(
+            "app.api.v1.webhooks.build_review_runtime_config_for_integration",
+            AsyncMock(return_value=mock_review_runtime_config(**overrides)),
+        ),
+        patch(
+            "app.api.v1.webhooks.ensure_organization_settings",
+            AsyncMock(return_value=org),
+        ),
+    ):
+        yield

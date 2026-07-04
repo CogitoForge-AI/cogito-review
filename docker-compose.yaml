@@ -67,17 +67,14 @@ services:
 
   worker:
     <<: *coreview-image
-    command: ["cogito-review", "job", "worker", "--concurrency", "1"]
+    command: ["cogito-review", "job", "worker"]
     expose:
       - "9090"
     environment:
       <<: *api-environment
       COGITO_REVIEW_WORKSPACE_ROOT: /workspaces
       COGITO_REVIEW_DOCKER_HOST: unix:///var/run/docker.sock
-      COGITO_REVIEW_AGENT_IMAGE: ${COGITO_REVIEW_AGENT_IMAGE:-ghcr.io/cogitoforge-ai/cogito-review-agent:latest}
       COGITO_REVIEW_AGENT_NETWORK: cogito-review
-      COGITO_REVIEW_AGENT_MEM_LIMIT: ${COGITO_REVIEW_AGENT_MEM_LIMIT:-1g}
-      COGITO_REVIEW_AGENT_CPUS: ${COGITO_REVIEW_AGENT_CPUS:-1.0}
     deploy:
       resources:
         limits:

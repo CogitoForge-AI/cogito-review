@@ -52,24 +52,31 @@ async def _get_server_metadata(
     return await _fetch_oidc_discovery(client, row.oidc_issuer)
 
 
-async def build_authorization_url(*, row: IdentityProviderRow, state: str) -> str:
+async def build_authorization_url(
+    *,
+    conn,
+    row: IdentityProviderRow,
+    state: str,
+) -> str:
     client = await build_oauth_client(row)
     metadata = await _get_server_metadata(client, row)
+    redirect_uri = await oidc_redirect_uri(conn)
     uri, _ = client.create_authorization_url(
         metadata["authorization_endpoint"],
-        redirect_uri=oidc_redirect_uri(),
+        redirect_uri=redirect_uri,
         state=state,
     )
     return uri
 
 
-async def exchange_code(*, row: IdentityProviderRow, code: str) -> dict[str, str]:
+async def exchange_code(*, conn, row: IdentityProviderRow, code: str) -> dict[str, str]:
     client = await build_oauth_client(row)
     metadata = await _get_server_metadata(client, row)
+    redirect_uri = await oidc_redirect_uri(conn)
     await client.fetch_token(
         metadata["token_endpoint"],
         code=code,
-        redirect_uri=oidc_redirect_uri(),
+        redirect_uri=redirect_uri,
     )
 
     userinfo_endpoint = row.oidc_userinfo_url or metadata.get("userinfo_endpoint")

@@ -53,3 +53,5 @@ export type ActionKey =
   | "settings.rbac.read"
   | "settings.rbac.update"
   | "settings.usage.read"
+  | "settings.system.read"
+  | "settings.system.update"

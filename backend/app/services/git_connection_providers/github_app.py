@@ -8,13 +8,17 @@ from coreview_shared.git.github_app import (
 from coreview_shared.git.models import GitConfigValidationResult
 from coreview_shared.git.validation_helpers import result_from_http, validation_success
 
-from app.config import get_code_review_settings, github_app_configured
+from app.database import run_with_connection
 from app.repositories.git_provider_connections import GitProviderConnectionRow
 from app.services.git_connection_providers.base import (
     GitConnectionProvider,
     RemoteRepository,
 )
 from app.services.github_app_tokens import get_cached_installation_token
+from app.services.system_settings import (
+    github_app_configured,
+    load_github_app_credentials,
+)
 
 
 class GithubAppGitConnectionProvider(GitConnectionProvider):
@@ -24,7 +28,8 @@ class GithubAppGitConnectionProvider(GitConnectionProvider):
         *,
         repo_full_name: str = "",
     ) -> GitConfigValidationResult:
-        if not github_app_configured():
+        configured = await run_with_connection(github_app_configured)
+        if not configured:
             return GitConfigValidationResult(
                 ok=False,
                 error_code="not_configured",
@@ -39,11 +44,11 @@ class GithubAppGitConnectionProvider(GitConnectionProvider):
                 details={"provider": "github"},
             )
 
-        settings = get_code_review_settings()
+        credentials = await run_with_connection(load_github_app_credentials)
         try:
             await get_installation(
-                settings.github_app_id.strip(),
-                settings.github_app_private_key.strip(),
+                credentials.github_app_id.strip(),
+                credentials.github_app_private_key.strip(),
                 connection.installation_id,
             )
         except httpx.HTTPStatusError as exc:

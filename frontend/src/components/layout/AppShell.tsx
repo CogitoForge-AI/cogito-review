@@ -47,6 +47,7 @@ type NavRoute =
   | "/llm-providers"
   | "/settings/identity-provider"
   | "/settings/permissions"
+  | "/settings/system"
 
 type NavLinkItem = {
   kind: "link"
@@ -153,7 +154,13 @@ const navGroups: NavGroup[] = [
         icon: Gauge,
         permission: "settings.usage.read",
       },
-      { kind: "disabled", label: "System", icon: Server },
+      {
+        kind: "link",
+        to: "/settings/system",
+        label: "System",
+        icon: Server,
+        permission: "settings.system.read",
+      },
     ],
   },
 ]
@@ -315,6 +322,17 @@ function AppNavLink({ item }: { item: NavLinkItem }) {
       return (
         <Link
           to="/settings/permissions"
+          className={navLinkClassName}
+          activeOptions={activeOptions}
+          activeProps={activeProps}
+        >
+          {content}
+        </Link>
+      )
+    case "/settings/system":
+      return (
+        <Link
+          to="/settings/system"
           className={navLinkClassName}
           activeOptions={activeOptions}
           activeProps={activeProps}

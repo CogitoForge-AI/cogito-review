@@ -8,6 +8,7 @@ from app.repositories.teams import DEFAULT_TEAM_ID
 from app.repositories.usage import UsageSummary
 from app.services.dashboard import get_dashboard_summary
 from tests.conftest import make_dev_user, make_effective_permissions
+from tests.helpers.org_settings import sample_org_settings
 
 
 @pytest.mark.asyncio
@@ -73,6 +74,10 @@ async def test_get_dashboard_summary_builds_usage_window_for_org_admin() -> None
         patch(
             "app.services.dashboard.ReviewAnalyticsRepository",
             return_value=analytics_repo,
+        ),
+        patch(
+            "app.services.dashboard.ensure_organization_settings",
+            AsyncMock(return_value=sample_org_settings()),
         ),
     ):
         result = await get_dashboard_summary(mock_conn, auth)

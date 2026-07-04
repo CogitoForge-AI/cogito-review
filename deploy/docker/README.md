@@ -17,13 +17,13 @@ For Kubernetes, see [`../k8s/README.md`](../k8s/README.md).
 ```bash
 cd deploy/docker
 cp .env.example .env
-# Edit .env: secrets, COGITO_REVIEW_FRONTEND_URL, bootstrap admin email
+# Edit .env: secrets and bootstrap org admin email
 
 docker compose pull
 docker compose up -d
 ```
 
-Open the UI at the URL configured in `COGITO_REVIEW_FRONTEND_URL` (default `http://localhost:8000` when `APP_PORT=8000`).
+Open the UI at `http://localhost:8000` (or your `APP_PORT`). Configure public URLs, GitHub App, and runtime limits under **Settings → System** (org admin).
 
 ## Services
 
@@ -78,13 +78,14 @@ Important production settings:
 
 | Variable | Notes |
 | --- | --- |
-| `COGITO_REVIEW_FRONTEND_URL` | Public browser URL (OIDC/SAML redirects) |
 | `COGITO_REVIEW_AUTH_ENABLED` | Defaults to `true` |
 | `COGITO_REVIEW_SECRETS_ENCRYPTION_KEY` | Encrypts stored integration secrets (32+ chars) |
 | `COGITO_REVIEW_SESSION_SECRET` | Session signing key |
 | `COGITO_REVIEW_AGENT_CALLBACK_SECRET` | HMAC for agent → API callbacks |
 | `COGITO_REVIEW_BOOTSTRAP_ORG_ADMIN_EMAIL` | Initial org admin when DB is empty |
-| `COGITO_REVIEW_IMAGE` / `COGITO_REVIEW_AGENT_IMAGE` | Pin semver tags instead of `:latest` |
+| `COGITO_REVIEW_IMAGE` | Pin semver tags instead of `:latest` |
+
+URLs, GitHub App credentials, agent image, CORS, and worker concurrency are configured in the UI under **Settings → System** (stored in PostgreSQL).
 
 ## Security notes
 
@@ -95,7 +96,7 @@ Important production settings:
 
 ## Resource sizing
 
-Default limits target a small production instance (similar to the reference Kubernetes manifests). Adjust `WORKER_CONCURRENCY`, `COGITO_REVIEW_AGENT_*`, and Postgres/Redis resources for your workload.
+Default limits target a small production instance (similar to the reference Kubernetes manifests). Adjust worker concurrency, agent resources, and Postgres/Redis sizing via **Settings → System** and Compose resource limits.
 
 ## Related documentation
 

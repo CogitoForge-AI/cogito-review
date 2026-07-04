@@ -5,6 +5,7 @@ import pytest
 from app.config import CodeReviewSettings
 from app.services.git_connection_providers.gitlab_oauth import gitlab_oauth_redirect_uri
 from app.services.public_urls import public_api_base_url
+from tests.helpers.org_settings import sample_org_settings
 
 
 @pytest.mark.parametrize(
@@ -32,37 +33,33 @@ def test_public_api_base_url_derives_from_agent_callback(
     agent_callback_url: str,
     expected: str,
 ) -> None:
-    settings = CodeReviewSettings(
-        agent_callback_url=agent_callback_url,
-        public_api_url="",
-    )
-    with patch(
-        "app.services.public_urls.get_code_review_settings",
-        return_value=settings,
-    ):
-        assert public_api_base_url() == expected
+    infra = CodeReviewSettings(agent_callback_url=agent_callback_url)
+    org = sample_org_settings(public_api_url="")
+    assert public_api_base_url(org, infra) == expected
 
 
 def test_public_api_base_url_uses_explicit_override() -> None:
-    settings = CodeReviewSettings(
+    infra = CodeReviewSettings(
         agent_callback_url="http://api:8000/api/v1/agent/review-events",
-        public_api_url="https://api.example.com/",
     )
-    with patch(
-        "app.services.public_urls.get_code_review_settings",
-        return_value=settings,
-    ):
-        assert public_api_base_url() == "https://api.example.com"
+    org = sample_org_settings(public_api_url="https://api.example.com/")
+    assert public_api_base_url(org, infra) == "https://api.example.com"
 
 
 def test_gitlab_oauth_redirect_uri() -> None:
-    settings = CodeReviewSettings(
+    infra = CodeReviewSettings(
         agent_callback_url="http://api:8000/api/v1/agent/review-events",
-        public_api_url="",
     )
-    with patch(
-        "app.services.public_urls.get_code_review_settings",
-        return_value=settings,
+    org = sample_org_settings(public_api_url="")
+    with (
+        patch(
+            "app.services.system_settings.get_cached_organization_settings",
+            return_value=org,
+        ),
+        patch(
+            "app.config.get_code_review_settings",
+            return_value=infra,
+        ),
     ):
         assert (
             gitlab_oauth_redirect_uri()

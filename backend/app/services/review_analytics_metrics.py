@@ -5,7 +5,6 @@ from datetime import UTC, date, datetime, timedelta
 from statistics import median
 from uuid import UUID, uuid4
 
-from app.config import get_code_review_settings
 from app.repositories.repo_integrations import (
     RepoIntegrationRepository,
     RepoIntegrationRow,
@@ -16,6 +15,7 @@ from app.services.review_analytics_events import (
     supports_applied_fixed_metric,
     supports_review_analytics,
 )
+from app.services.system_settings import ensure_organization_settings
 
 AGGREGATE_PROVIDER = "all"
 GRANULARITY_DAY = "day"
@@ -76,8 +76,8 @@ async def compute_review_analytics(
     window_days: int,
     window_end: datetime | None = None,
 ) -> AnalyticsComputationResult:
-    settings = get_code_review_settings()
-    rolling_days = settings.analytics_rolling_days
+    org_settings = await ensure_organization_settings(conn)
+    rolling_days = org_settings.analytics_rolling_days
     end_instant = (window_end or datetime.now(tz=UTC)).astimezone(UTC)
     backfill_end_day = _utc_day_start(end_instant)
     backfill_start_day = backfill_end_day - timedelta(days=window_days - 1)
@@ -625,11 +625,9 @@ def gap_reason_for_metric(metric_key: str, sample_size: int) -> str | None:
     return "no_data"
 
 
-def is_low_sample(sample_size: int, threshold: int | None = None) -> bool:
+def is_low_sample(sample_size: int, threshold: int = 5) -> bool:
     if sample_size <= 0:
         return False
-    if threshold is None:
-        threshold = get_code_review_settings().analytics_low_sample_threshold
     return sample_size < threshold
 
 

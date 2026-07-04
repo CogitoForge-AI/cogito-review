@@ -8,7 +8,6 @@ from coreview_shared.git.bitbucket_dc import (
 from coreview_shared.git.bitbucket_oauth import normalize_bitbucket_workspace
 from coreview_shared.git.gitlab_oauth import normalize_gitlab_instance_url
 
-from app.config import get_code_review_settings
 from app.repositories.git_provider_connections import (
     GitProviderConnectionRepository,
     GitProviderConnectionRow,
@@ -29,6 +28,7 @@ from app.schemas.git_connection import (
 from app.services.git_connection_flows.registry import get_git_app_flow, get_oauth_flow
 from app.services.git_connection_providers.registry import get_git_connection_provider
 from app.services.git_credentials import get_active_connection_for_team
+from app.services.system_settings import load_github_app_credentials
 
 logger = logging.getLogger(__name__)
 
@@ -170,13 +170,13 @@ async def list_connection_repositories(
     )
 
 
-def get_github_app_status() -> GitHubAppStatusResponse:
+async def get_github_app_status(conn) -> GitHubAppStatusResponse:
     flow = get_git_app_flow("github")
-    settings = get_code_review_settings()
-    configured = flow.is_configured()
+    configured = await flow.is_configured(conn)
+    credentials = await load_github_app_credentials(conn)
     return GitHubAppStatusResponse(
         configured=configured,
-        slug=settings.github_app_slug.strip() if configured else "",
+        slug=credentials.github_app_slug.strip() if configured else "",
     )
 
 

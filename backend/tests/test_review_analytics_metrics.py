@@ -8,6 +8,7 @@ from app.repositories.review_analytics import ReviewEngagementEventRow
 from app.services.review_analytics_metrics import compute_review_analytics
 from tests.api.test_reviews import _llm_row, _repo_row
 from tests.conftest import make_review_row
+from tests.helpers.org_settings import sample_org_settings
 
 
 @pytest.mark.asyncio
@@ -219,6 +220,10 @@ async def test_compute_review_analytics_rolls_up_six_metrics(
     monkeypatch.setattr(
         "app.services.review_analytics_metrics.ReviewRepository",
         lambda _conn: reviews_repo,
+    )
+    monkeypatch.setattr(
+        "app.services.review_analytics_metrics.ensure_organization_settings",
+        AsyncMock(return_value=sample_org_settings(analytics_rolling_days=7)),
     )
 
     result = await compute_review_analytics(

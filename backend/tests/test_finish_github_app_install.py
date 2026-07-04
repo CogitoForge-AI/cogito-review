@@ -6,6 +6,7 @@ from coreview_shared.git.github_app import GitHubInstallation
 
 from app.repositories.teams import DEFAULT_TEAM_ID
 from app.services.github_app_pending import PendingGithubAppInstall
+from app.services.system_settings import GithubAppCredentials
 
 
 @pytest.mark.asyncio
@@ -17,9 +18,23 @@ async def test_finish_github_app_install_links_unlinked_installation() -> None:
         account_id=1,
         account_type="User",
     )
-    flow = patch(
-        "app.services.git_connection_flows.github_app_flow.GithubAppFlow.is_configured",
-        return_value=True,
+    credentials = GithubAppCredentials(
+        github_app_id="1",
+        github_app_slug="cogito-review",
+        github_app_private_key="key",
+        github_app_webhook_secret="secret",
+    )
+    flow = patch.object(
+        __import__(
+            "app.services.git_connection_flows.github_app_flow",
+            fromlist=["GithubAppFlow"],
+        ).GithubAppFlow,
+        "is_configured",
+        new=AsyncMock(return_value=True),
+    )
+    load_credentials = patch(
+        "app.services.git_connection_flows.github_app_flow.load_github_app_credentials",
+        new=AsyncMock(return_value=credentials),
     )
     active = patch(
         "app.services.git_connection_flows.github_app_flow.GithubAppFlow._active_connection",
@@ -46,7 +61,15 @@ async def test_finish_github_app_install_links_unlinked_installation() -> None:
         "app.services.git_connection_flows.github_app_flow.GithubAppFlow.complete_install",
         new=AsyncMock(return_value="ok"),
     )
-    with flow, active, pending, list_installs, linked_ids, complete as complete_mock:
+    with (
+        flow,
+        load_credentials,
+        active,
+        pending,
+        list_installs,
+        linked_ids,
+        complete as complete_mock,
+    ):
         from app.services.git_connections import finish_github_app_install
 
         result = await finish_github_app_install(

@@ -8,7 +8,6 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
 from app.api.v1.reviews import _to_review_response
-from app.config import get_code_review_settings
 from app.dependencies import get_conn
 from app.jobs.review import run_review
 from app.observability.metrics import record_webhook_event
@@ -27,6 +26,10 @@ from app.services.provider_resolution import (
 )
 from app.services.review_analytics_events import ingest_provider_analytics_event
 from app.services.review_state import is_review_stale
+from app.services.system_settings import (
+    ensure_organization_settings,
+    load_github_app_credentials,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +143,8 @@ async def _enqueue_webhook_review(
         llm_provider or _dummy_llm_provider(),
     )
 
-    providers = build_providers(runtime_config)
+    org_settings = await ensure_organization_settings(conn)
+    providers = build_providers(runtime_config, org_settings=org_settings)
 
     webhook_secret = webhook_secret_resolver(repo_integration)
     if not skip_signature_verification and not providers.git.verify_webhook_signature(
@@ -207,7 +211,8 @@ async def _enqueue_webhook_review(
     if existing:
         if is_review_stale(
             existing,
-            timeout_seconds=get_code_review_settings().review_timeout_seconds,
+            timeout_seconds=org_settings.review_timeout_seconds,
+            stale_grace_seconds=org_settings.stale_review_grace_seconds,
         ):
             recovered = await repo_db.reset_for_retry(existing.id)
             if recovered is not None:
@@ -286,8 +291,9 @@ async def github_app_webhook(
     x_hub_signature_256: str | None = Header(None, alias="X-Hub-Signature-256"),
 ) -> ReviewResponse | JSONResponse:
     body = await request.body()
-    settings = get_code_review_settings()
-    webhook_secret = settings.github_app_webhook_secret.strip()
+
+    credentials = await load_github_app_credentials(conn)
+    webhook_secret = credentials.github_app_webhook_secret.strip()
     if not webhook_secret:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

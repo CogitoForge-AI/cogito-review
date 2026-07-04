@@ -12,6 +12,7 @@ from app.services.install import (
     bootstrap_install,
     get_install_status,
 )
+from app.services.system_settings import ensure_organization_settings
 
 router = APIRouter()
 
@@ -26,15 +27,21 @@ def _user_response(user) -> UserResponse:
     )
 
 
-def _set_session_cookie(response: Response, session_id: str) -> None:
-    settings = get_code_review_settings()
+def _set_session_cookie(
+    response: Response,
+    session_id: str,
+    *,
+    auth_enabled: bool,
+    frontend_url: str,
+    session_ttl_seconds: int,
+) -> None:
     response.set_cookie(
         key=SESSION_COOKIE,
         value=session_id,
         httponly=True,
-        secure=settings.auth_enabled and "localhost" not in settings.frontend_url,
+        secure=auth_enabled and "localhost" not in frontend_url,
         samesite="lax",
-        max_age=settings.session_ttl_seconds,
+        max_age=session_ttl_seconds,
     )
 
 
@@ -60,11 +67,18 @@ async def install_bootstrap(
         ) from exc
 
     session_id = await create_session(user_id=user.id)
-    _set_session_cookie(response, session_id)
+    infra = get_code_review_settings()
+    org = await ensure_organization_settings(conn)
+    _set_session_cookie(
+        response,
+        session_id,
+        auth_enabled=infra.auth_enabled,
+        frontend_url=org.frontend_url,
+        session_ttl_seconds=org.session_ttl_seconds,
+    )
 
-    settings = get_code_review_settings()
     return MeResponse(
         user=_user_response(user),
         team_ids=[],
-        auth_enabled=settings.auth_enabled,
+        auth_enabled=infra.auth_enabled,
     )

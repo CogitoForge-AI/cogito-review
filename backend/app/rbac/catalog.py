@@ -37,6 +37,8 @@ class ActionKey(StrEnum):
     SETTINGS_RBAC_READ = "settings.rbac.read"
     SETTINGS_RBAC_UPDATE = "settings.rbac.update"
     SETTINGS_USAGE_READ = "settings.usage.read"
+    SETTINGS_SYSTEM_READ = "settings.system.read"
+    SETTINGS_SYSTEM_UPDATE = "settings.system.update"
 
 
 class ScopeKey(StrEnum):
@@ -62,6 +64,8 @@ ORG_SCOPED_ACTIONS: frozenset[ActionKey] = frozenset(
         ActionKey.SETTINGS_RBAC_READ,
         ActionKey.SETTINGS_RBAC_UPDATE,
         ActionKey.SETTINGS_USAGE_READ,
+        ActionKey.SETTINGS_SYSTEM_READ,
+        ActionKey.SETTINGS_SYSTEM_UPDATE,
     }
 )
 
@@ -97,6 +101,8 @@ ACTION_DEFAULT_SCOPE: dict[ActionKey, ScopeKey] = {
     ActionKey.SETTINGS_RBAC_READ: ScopeKey.SETTINGS,
     ActionKey.SETTINGS_RBAC_UPDATE: ScopeKey.SETTINGS,
     ActionKey.SETTINGS_USAGE_READ: ScopeKey.SETTINGS,
+    ActionKey.SETTINGS_SYSTEM_READ: ScopeKey.SETTINGS,
+    ActionKey.SETTINGS_SYSTEM_UPDATE: ScopeKey.SETTINGS,
 }
 
 TEAM_ASSIGNABLE_ROLES: frozenset[RoleKey] = frozenset(

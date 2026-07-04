@@ -39,6 +39,26 @@ class OrganizationRepository:
         )
         return _row_to_organization(row) if row else None
 
+    async def update_name(
+        self,
+        organization_id: UUID,
+        name: str,
+    ) -> OrganizationRow:
+        row = await self._conn.fetchrow(
+            """
+            UPDATE organizations
+            SET name = $2
+            WHERE id = $1
+            RETURNING id, name, created_at
+            """,
+            organization_id,
+            name,
+        )
+        if row is None:
+            msg = f"organization not found: {organization_id}"
+            raise LookupError(msg)
+        return _row_to_organization(row)
+
 
 def _row_to_organization(row: asyncpg.Record) -> OrganizationRow:
     return OrganizationRow(

@@ -34,6 +34,7 @@ from app.services.review_analytics_metrics import (
     GRANULARITY_ROLLING_7D,
     is_low_sample,
 )
+from app.services.system_settings import ensure_organization_settings
 
 DASHBOARD_METRIC_KEYS = (
     "ai_review_coverage",
@@ -41,7 +42,7 @@ DASHBOARD_METRIC_KEYS = (
     "applied_or_fixed_findings_rate",
 )
 
-RECENT_REVIEW_LIMIT = 5
+RECENT_REVIEW_LIMIT_DEFAULT = 5
 
 
 def _has_org_action(auth: AuthContext, action: ActionKey) -> bool:
@@ -141,6 +142,8 @@ def _resolve_analytics_scope(
 async def _build_analytics_section(
     conn: asyncpg.Connection,
     auth: AuthContext,
+    *,
+    low_sample_threshold: int,
 ) -> DashboardAnalyticsSection | None:
     if not _can_read_reviews(auth):
         return None
@@ -178,7 +181,10 @@ async def _build_analytics_section(
                 numerator=match.numerator,
                 denominator=match.denominator,
                 sample_size=match.sample_size,
-                low_sample=is_low_sample(match.sample_size),
+                low_sample=is_low_sample(
+                    match.sample_size,
+                    threshold=low_sample_threshold,
+                ),
             )
         )
 
@@ -269,12 +275,15 @@ async def get_dashboard_summary(
     if not team_ids:
         return _empty_summary()
 
+    org_settings = await ensure_organization_settings(conn)
+    recent_limit = org_settings.recent_review_limit
+
     review_repo = ReviewRepository(conn)
     status_counts = await review_repo.count_reviews_by_status(team_ids=team_ids)
     total_reviews = sum(status_counts.values())
     recent_rows = await review_repo.list_reviews(
         team_ids=team_ids,
-        limit=RECENT_REVIEW_LIMIT,
+        limit=recent_limit,
         offset=0,
     )
 
@@ -308,12 +317,18 @@ async def get_dashboard_summary(
 
     analytics: DashboardAnalyticsSection | None = None
     if _can_read_reviews(auth):
-        analytics = await _build_analytics_section(conn, auth)
+        analytics = await _build_analytics_section(
+            conn,
+            auth,
+            low_sample_threshold=org_settings.analytics_low_sample_threshold,
+        )
 
     usage: DashboardUsageSection | None = None
     if _has_org_action(auth, ActionKey.SETTINGS_USAGE_READ):
         window_end = datetime.now(tz=UTC)
-        window_start = window_end - timedelta(days=30)
+        window_start = window_end - timedelta(
+            days=org_settings.usage_rollup_window_days
+        )
         usage_filters = UsageFilters(start=window_start, end=window_end)
         summary = await UsageRepository(conn).query_summary(usage_filters)
         usage = DashboardUsageSection(

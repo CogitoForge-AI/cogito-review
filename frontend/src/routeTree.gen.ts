@@ -22,6 +22,7 @@ import { Route as MembersIndexRouteImport } from './routes/members/index'
 import { Route as LlmProvidersIndexRouteImport } from './routes/llm-providers/index'
 import { Route as AnalyticsIndexRouteImport } from './routes/analytics/index'
 import { Route as UsersUserIdRouteImport } from './routes/users/$userId'
+import { Route as SettingsSystemRouteImport } from './routes/settings/system'
 import { Route as SettingsPermissionsRouteImport } from './routes/settings/permissions'
 import { Route as SettingsIdentityProviderRouteImport } from './routes/settings/identity-provider'
 import { Route as ReviewsReviewIdRouteImport } from './routes/reviews/$reviewId'
@@ -95,6 +96,11 @@ const UsersUserIdRoute = UsersUserIdRouteImport.update({
   path: '/users/$userId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsSystemRoute = SettingsSystemRouteImport.update({
+  id: '/settings/system',
+  path: '/settings/system',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsPermissionsRoute = SettingsPermissionsRouteImport.update({
   id: '/settings/permissions',
   path: '/settings/permissions',
@@ -141,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/reviews/$reviewId': typeof ReviewsReviewIdRoute
   '/settings/identity-provider': typeof SettingsIdentityProviderRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
+  '/settings/system': typeof SettingsSystemRoute
   '/users/$userId': typeof UsersUserIdRoute
   '/analytics/': typeof AnalyticsIndexRoute
   '/llm-providers/': typeof LlmProvidersIndexRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/reviews/$reviewId': typeof ReviewsReviewIdRoute
   '/settings/identity-provider': typeof SettingsIdentityProviderRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
+  '/settings/system': typeof SettingsSystemRoute
   '/users/$userId': typeof UsersUserIdRoute
   '/analytics': typeof AnalyticsIndexRoute
   '/llm-providers': typeof LlmProvidersIndexRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/reviews/$reviewId': typeof ReviewsReviewIdRoute
   '/settings/identity-provider': typeof SettingsIdentityProviderRoute
   '/settings/permissions': typeof SettingsPermissionsRoute
+  '/settings/system': typeof SettingsSystemRoute
   '/users/$userId': typeof UsersUserIdRoute
   '/analytics/': typeof AnalyticsIndexRoute
   '/llm-providers/': typeof LlmProvidersIndexRoute
@@ -210,6 +219,7 @@ export interface FileRouteTypes {
     | '/reviews/$reviewId'
     | '/settings/identity-provider'
     | '/settings/permissions'
+    | '/settings/system'
     | '/users/$userId'
     | '/analytics/'
     | '/llm-providers/'
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/reviews/$reviewId'
     | '/settings/identity-provider'
     | '/settings/permissions'
+    | '/settings/system'
     | '/users/$userId'
     | '/analytics'
     | '/llm-providers'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/reviews/$reviewId'
     | '/settings/identity-provider'
     | '/settings/permissions'
+    | '/settings/system'
     | '/users/$userId'
     | '/analytics/'
     | '/llm-providers/'
@@ -277,6 +289,7 @@ export interface RootRouteChildren {
   ReviewsReviewIdRoute: typeof ReviewsReviewIdRoute
   SettingsIdentityProviderRoute: typeof SettingsIdentityProviderRoute
   SettingsPermissionsRoute: typeof SettingsPermissionsRoute
+  SettingsSystemRoute: typeof SettingsSystemRoute
   UsersUserIdRoute: typeof UsersUserIdRoute
   AnalyticsIndexRoute: typeof AnalyticsIndexRoute
   LlmProvidersIndexRoute: typeof LlmProvidersIndexRoute
@@ -384,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UsersUserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/system': {
+      id: '/settings/system'
+      path: '/settings/system'
+      fullPath: '/settings/system'
+      preLoaderRoute: typeof SettingsSystemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/permissions': {
       id: '/settings/permissions'
       path: '/settings/permissions'
@@ -445,6 +465,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewsReviewIdRoute: ReviewsReviewIdRoute,
   SettingsIdentityProviderRoute: SettingsIdentityProviderRoute,
   SettingsPermissionsRoute: SettingsPermissionsRoute,
+  SettingsSystemRoute: SettingsSystemRoute,
   UsersUserIdRoute: UsersUserIdRoute,
   AnalyticsIndexRoute: AnalyticsIndexRoute,
   LlmProvidersIndexRoute: LlmProvidersIndexRoute,

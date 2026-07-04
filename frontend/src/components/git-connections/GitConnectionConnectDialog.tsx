@@ -439,10 +439,8 @@ function GitConnectionConnectDialogContent({
         <div className="py-4">
           {!configured ? (
             <p className="text-sm text-muted-foreground">
-              GitHub App is not configured on this server. Ask your platform
-              administrator to set{" "}
-              <code className="text-xs">COGITO_REVIEW_GITHUB_APP_*</code>{" "}
-              environment variables.
+              GitHub App is not configured. Ask your platform administrator to
+              configure it under Settings → System → GitHub App.
             </p>
           ) : (
             <p className="text-sm text-muted-foreground">

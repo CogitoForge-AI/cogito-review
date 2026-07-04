@@ -5,7 +5,6 @@ from datetime import UTC, datetime, timedelta
 from app.repositories.reviews import ReviewRow
 
 IN_PROGRESS_REVIEW_STATUSES = {"pending", "running"}
-STALE_REVIEW_GRACE_SECONDS = 120
 
 
 def is_review_in_progress(review: ReviewRow) -> bool:
@@ -16,6 +15,7 @@ def is_review_stale(
     review: ReviewRow,
     *,
     timeout_seconds: int,
+    stale_grace_seconds: int = 120,
     now: datetime | None = None,
 ) -> bool:
     if not is_review_in_progress(review):
@@ -24,6 +24,6 @@ def is_review_stale(
     now = now or datetime.now(tz=UTC)
     anchor = review.started_at or review.created_at
     deadline = anchor + timedelta(
-        seconds=max(timeout_seconds, 0) + STALE_REVIEW_GRACE_SECONDS
+        seconds=max(timeout_seconds, 0) + max(stale_grace_seconds, 0)
     )
     return now >= deadline

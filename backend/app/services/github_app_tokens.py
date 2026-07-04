@@ -7,7 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 from coreview_shared.git.github_app import create_installation_access_token
 
-from app.config import get_code_review_settings
+from app.database import run_with_connection
+from app.services.system_settings import load_github_app_credentials
 
 logger = logging.getLogger(__name__)
 
@@ -49,9 +50,9 @@ async def get_cached_installation_token(installation_id: int | None) -> str:
         if cached is not None and _is_cache_valid(cached):
             return cached.token
 
-        settings = get_code_review_settings()
-        app_id = settings.github_app_id.strip()
-        private_key = settings.github_app_private_key.strip()
+        credentials = await run_with_connection(load_github_app_credentials)
+        app_id = credentials.github_app_id.strip()
+        private_key = credentials.github_app_private_key.strip()
         if not app_id or not private_key:
             msg = "GitHub App is not configured on the server"
             raise ValueError(msg)

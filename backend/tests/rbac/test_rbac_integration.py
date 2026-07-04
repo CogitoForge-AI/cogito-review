@@ -1,7 +1,30 @@
+from uuid import uuid4
+
 import pytest
 
 from app.rbac.catalog import ActionKey
 from app.rbac.checker import PermissionChecker, PermissionDeniedError
+from app.repositories.users import UserRow
+
+
+@pytest.mark.asyncio
+async def test_superuser_bypasses_rbac_matrix() -> None:
+    checker = PermissionChecker(None)  # type: ignore[arg-type]
+    user = UserRow(
+        id=uuid4(),
+        oidc_sub="local:admin",
+        email="admin@local",
+        name="Super Admin",
+        is_org_admin=True,
+        auth_source="local",
+        username="admin",
+        is_superuser=True,
+        is_active=True,
+        last_login_at=None,
+        created_at=None,  # type: ignore[arg-type]
+    )
+    decision = await checker.can(user, ActionKey.SETTINGS_SYSTEM_READ)
+    assert decision.allowed
 
 
 @pytest.mark.integration

@@ -22,6 +22,7 @@ from coreview_shared.workspace.models import (
 )
 
 from app.config import CodeReviewSettings, ReviewRuntimeConfig
+from tests.helpers.org_settings import sample_org_settings
 
 
 def test_github_webhook_signature_valid() -> None:
@@ -392,6 +393,7 @@ def test_provider_factory_github_docker() -> None:
     providers = build_providers(
         runtime,
         infra=CodeReviewSettings(runtime_provider="docker"),
+        org_settings=sample_org_settings(),
     )
     assert providers.git is not None
     assert providers.runtime is not None
@@ -416,7 +418,7 @@ def test_provider_factory_azure_devops() -> None:
         ado_project="MyProject",
         ado_pat="pat",
     )
-    providers = build_providers(runtime)
+    providers = build_providers(runtime, org_settings=sample_org_settings())
     assert isinstance(providers.git, AzureDevOpsProvider)
     assert isinstance(providers.ci, NoOpCIProvider)
 
@@ -445,7 +447,7 @@ def test_provider_factory_gitlab() -> None:
         bitbucket_dc_webhook_username="",
         bitbucket_dc_webhook_password="",
     )
-    providers = build_providers(runtime)
+    providers = build_providers(runtime, org_settings=sample_org_settings())
     assert isinstance(providers.git, GitLabProvider)
     assert isinstance(providers.ci, GitLabCIProvider)
 
@@ -467,7 +469,7 @@ def test_provider_factory_bitbucket_cloud() -> None:
         bitbucket_token="bb-token",
         bitbucket_webhook_secret="hook-secret",
     )
-    providers = build_providers(runtime)
+    providers = build_providers(runtime, org_settings=sample_org_settings())
     assert isinstance(providers.git, BitbucketCloudProvider)
     assert isinstance(providers.ci, BitbucketCloudCIProvider)
 
@@ -489,7 +491,7 @@ def test_provider_factory_bitbucket_dc() -> None:
         bitbucket_dc_base_url="https://bitbucket.example.com",
         bitbucket_dc_token="dc-token",
     )
-    providers = build_providers(runtime)
+    providers = build_providers(runtime, org_settings=sample_org_settings())
     assert isinstance(providers.git, BitbucketDataCenterProvider)
     assert isinstance(providers.ci, BitbucketDataCenterCIProvider)
 
@@ -507,7 +509,7 @@ def test_provider_factory_unsupported_git() -> None:
         llm_model="gpt-4o",
     )
     with pytest.raises(NotImplementedError):
-        build_providers(runtime)
+        build_providers(runtime, org_settings=sample_org_settings())
 
 
 def test_docker_client_uses_explicit_host() -> None:
