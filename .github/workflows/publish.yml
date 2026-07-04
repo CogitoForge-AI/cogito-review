@@ -107,3 +107,69 @@ jobs:
             VCS_REF=${{ github.event.workflow_run.head_sha || github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  create_release:
+    name: Create GitHub Release
+    needs: [publish]
+    if: >-
+      github.event_name != 'workflow_dispatch' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          REGISTRY: ${{ env.REGISTRY }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          version="${TAG#v}"
+
+          generated_notes="$(gh api \
+            "repos/${REPOSITORY}/releases/generate-notes" \
+            -f tag_name="${TAG}" \
+            -f target_commitish="${SHA}" \
+            --jq '.body')"
+
+          notes_file="$(mktemp)"
+          {
+            echo "## Changelog"
+            echo
+            echo "${generated_notes}"
+            echo
+            echo "## Container Images"
+            echo
+            echo "Published image tags for this release:"
+            echo
+            echo "- \`${REGISTRY}/${owner}/cogito-review:${TAG}\`"
+            echo "- \`${REGISTRY}/${owner}/cogito-review:${version}\`"
+            echo "- \`${REGISTRY}/${owner}/cogito-review-agent:${TAG}\`"
+            echo "- \`${REGISTRY}/${owner}/cogito-review-agent:${version}\`"
+            echo
+            echo "Pull the latest images built for this release with:"
+            echo
+            echo '```bash'
+            echo "docker pull ${REGISTRY}/${owner}/cogito-review:${version}"
+            echo "docker pull ${REGISTRY}/${owner}/cogito-review-agent:${version}"
+            echo '```'
+          } > "${notes_file}"
+
+          if gh release view "${TAG}" --repo "${REPOSITORY}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" \
+              --repo "${REPOSITORY}" \
+              --title "${TAG}" \
+              --notes-file "${notes_file}"
+          else
+            gh release create "${TAG}" \
+              --repo "${REPOSITORY}" \
+              --title "${TAG}" \
+              --notes-file "${notes_file}"
+          fi
