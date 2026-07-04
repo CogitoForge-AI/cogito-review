@@ -125,48 +125,64 @@ This allows webhook routes to reuse a common review-enqueue flow after provider 
 
 ### GitHub
 
-GitHub.com supports **two team connection methods** (`auth_type=app` or `auth_type=pat`). A team may use both for different repositories.
+GitHub.com uses a **two-layer** model aligned with the product UI:
+
+1. **Team Git connection** — GitHub App only (`auth_type=app`).
+2. **Repository integration** — GitHub App (pick repos from the installation) or personal access token (`auth_type=pat` connection created inline when adding the repo).
 
 **GitHub App (`auth_type=app`)** — recommended for organizations:
 
 1. Platform operator creates the GitHub App and configures `COGITO_REVIEW_GITHUB_APP_*` on the server — see `website/content/deployment/github-app-setup.md`.
-2. Team admin installs the app under **Team → Git Connections → Connect GitHub → GitHub App**.
+2. Team admin installs the app under **Team → Git Connections → Connect GitHub**.
 3. Runtime mints installation access tokens from `installation_id`.
 4. Webhooks: `/api/v1/webhooks/github/app` (App webhook secret; no per-repo secret).
 5. Subscribe to `pull_request`, `pull_request_review_comment`, `installation`, `installation_repositories`.
 
-**Personal access token (`auth_type=pat`)**:
+**Personal access token (`auth_type=pat`)** — repository setup only (not a separate Git Connections flow):
 
-1. Team admin connects under **Team → Git Connections → Connect GitHub → Personal access token**.
-2. Token stored encrypted on `git_provider_connections`.
+1. Team admin adds a repository under **Settings → Repositories → GitHub → Personal access token**.
+2. Cogito Review creates or reuses a team PAT connection and validates access to the named repository.
 3. Webhooks: `/api/v1/webhooks/github/{integration_id}` with per-integration webhook secret on each GitHub repository.
 4. Enable `pull_request` and `pull_request_review_comment` on the repository webhook.
 
-- webhook signature: HMAC SHA-256 (`X-Hub-Signature-256`) with App webhook secret
+- webhook signature: HMAC SHA-256 (`X-Hub-Signature-256`) with App webhook secret or per-repo secret for PAT
 - handled actions: `opened`, `synchronize`, `reopened`
 - analytics feedback: threaded replies on AI inline comments via `pull_request_review_comment`
 - supports inline review comments and issue-style summary comments
 
 ### GitLab
 
-GitLab supports **OAuth** (recommended) and **personal access token** (`auth_type=pat`) team connections. Cloud (`instance_url=""`) and self-hosted instances (including `http://` internal URLs) use the same flow; OAuth application credentials are entered in the UI and stored encrypted on the connection record.
+GitLab uses the same **two-layer** model as GitHub:
 
-**OAuth (`auth_type=oauth`)**:
+1. **Team Git connection** — OAuth only (`auth_type=oauth`). Cloud (`instance_url=""`) and self-hosted instances (including `http://` internal URLs) share the same flow.
+2. **Repository integration** — GitLab OAuth (pick connection + project; webhooks auto-provisioned) or personal access token (inline PAT connection + manual webhook signing token).
 
-1. Team admin → **Team → Git Connections → Connect GitLab → OAuth**.
+See `website/content/deployment/gitlab-integration.md` for operator and team-admin steps.
+
+**OAuth team connection (`auth_type=oauth`)**:
+
+1. Team admin → **Team → Git Connections → Connect GitLab**.
 2. Enter GitLab instance URL (cloud uses `https://gitlab.com`; self-hosted may use `http://` or `https://`).
 3. Create a **Confidential** OAuth application on GitLab (User Settings → Applications).
-4. Enter Application ID and Secret from that application.
-5. Redirect URI to register on GitLab: `{BACKEND_URL}/api/v1/gitlab/oauth/callback` (must match exactly).
+4. Enter Application ID and Secret from that application in the connect dialog.
+5. Redirect URI to register on GitLab: `{PUBLIC_API_URL}/api/v1/gitlab/oauth/callback` (shown in the UI via `GET /api/v1/gitlab/oauth/redirect-uri`; must match exactly).
 6. Required scopes: `api`, `read_repository`, `read_user`
-7. Runtime resolves OAuth access tokens from the connection (refresh token stored encrypted).
+7. Runtime resolves OAuth access tokens from the connection (refresh token stored encrypted on the connection record).
 
-Note: Cogito Review uses the confidential authorization-code flow (not PKCE-with-secret). The GitLab app must be marked **Confidential**.
+Note: Cogito Review uses the confidential authorization-code flow. The GitLab application must be marked **Confidential**. Each team registers its own OAuth application on the target GitLab instance (unlike GitHub App, which is created once per deployment by the platform operator).
 
-**Personal access token (`auth_type=pat`)**:
+**OAuth repository integration**:
 
-1. Team admin connects under **Team → Git Connections → Connect GitLab → Personal access token**.
-2. Token stored encrypted on `git_provider_connections`.
+1. Team admin → **Settings → Repositories → GitLab → GitLab OAuth**.
+2. Select the team OAuth connection and project from the repo picker.
+3. Cogito Review auto-creates a project webhook at `/api/v1/webhooks/gitlab/{integration_id}` with merge request and note events.
+4. Requires Maintainer or Owner on the GitLab project. GitLab.com requires `COGITO_REVIEW_PUBLIC_API_URL` to be an HTTPS URL GitLab can reach.
+
+**Personal access token (`auth_type=pat`)** — repository setup only:
+
+1. Team admin → **Settings → Repositories → GitLab → Personal access token**.
+2. Enter repository path, PAT, and webhook signing token; Cogito Review creates or reuses a PAT connection for that instance.
+3. Webhooks: `/api/v1/webhooks/gitlab/{integration_id}` — configure manually on the GitLab project with the signing token from the dialog.
 
 - supports both token-style and signed webhook verification
 - handles MR open, reopen, and update cases that represent code changes

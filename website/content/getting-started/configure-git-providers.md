@@ -30,8 +30,8 @@ Every repository integration combines:
 
 - repository identity
 - provider selection
-- provider credentials
-- webhook verification secret or credential pair
+- provider credentials (via a team Git connection or inline PAT setup)
+- webhook verification secret or credential pair (auto-provisioned for some flows)
 - owning team
 - optional repository-level LLM override
 
@@ -39,18 +39,24 @@ The backend uses this record to validate webhooks and prepare review jobs. The a
 
 ## Git Connection (team-level credentials)
 
-Before adding repositories, connect each Git provider once per team under **Team → Git Connections**:
+Before adding repositories, connect Git providers at the team level under **Team → Git Connections**:
 
-- **GitHub.com:** choose **GitHub App** (recommended) or **personal access token** under **Team → Git Connections**. App requires server configuration — see [GitHub App setup](../deployment/github-app-setup.md). PAT requires a webhook secret per repository.
-- **Other providers:** personal access token stored encrypted on the team connection.
+| Provider | Team connection method | PAT / alternate auth |
+| --- | --- | --- |
+| **GitHub.com** | GitHub App install only | PAT when **adding a repository** (see below) |
+| **GitLab** | OAuth only | PAT when **adding a repository** (see below) |
+| **Azure DevOps, Bitbucket** | Personal access token | Same token model at connection level |
+
+- **GitHub App** requires server configuration — see [GitHub App setup](../deployment/github-app-setup.md).
+- **GitLab OAuth** requires each team to register an OAuth application on their GitLab instance — see [GitLab integration](../deployment/gitlab-integration.md).
 
 ## Common configuration flow
 
 1. Create or choose the team that owns the repository integration.
-2. Connect the Git provider under **Team → Git Connections** (GitHub App install or PAT).
-3. Add the repository integration in **Settings → Repositories** and pick a repository from the connection.
+2. Connect the Git provider under **Team → Git Connections** (GitHub App or GitLab OAuth).
+3. Add the repository integration in **Settings → Repositories** — choose **GitHub App** / **GitLab OAuth** or **Personal access token** where applicable.
 4. Use **Test connection** to verify API access to the selected repository.
-5. For non-GitHub App providers, configure the webhook secret and provider webhook URL shown in the dialog.
+5. Configure webhook credentials when prompted (automatic for GitHub App and GitLab OAuth; manual secret for PAT flows).
 6. Open or update a PR or MR to verify review ingestion.
 
 ## Credential validation at setup
@@ -61,10 +67,12 @@ You can also run **Test connection** in the repository dialog without saving unr
 
 Minimum API permissions expected by provider:
 
-| Provider | Auth | Minimum permissions |
-|----------|------|---------------------|
-| GitHub | GitHub App (team connection) | App repo permissions: Contents (read), Pull requests (read/write), Checks (read), Metadata (read) |
-| GitLab | Personal access token | `read_api` or `api`; read project/MR metadata and pipeline/commit status; create MR notes |
+| Provider | Auth path | Minimum permissions |
+| --- | --- | --- |
+| GitHub | GitHub App (team connection + repo picker) | App repo permissions: Contents (read), Pull requests (read/write), Checks (read), Metadata (read) |
+| GitHub | PAT (add repository tab) | `repo` scope for the target repository; webhook secret per repo |
+| GitLab | OAuth (team connection + repo picker) | Scopes `api`, `read_repository`, `read_user`; Maintainer/Owner to auto-create project webhook |
+| GitLab | PAT (add repository tab) | `api` or `read_api`; read project/MR metadata and pipeline/commit status; create MR notes |
 | Azure DevOps | PAT | Code (read); Pull Request (read); access to the configured org/project/repo |
 | Bitbucket Cloud | App password or token | Read repositories and pull requests; read build/status data; write PR comments |
 | Bitbucket Data Center | HTTP access token | Read repositories and pull requests; read build status; write PR comments |
@@ -75,23 +83,35 @@ Webhook secrets are not live-tested during credential validation; only API token
 
 ### GitHub
 
-Two connection options under **Team → Git Connections → Connect GitHub**:
+**Team → Git Connections** supports **GitHub App only**. When adding a repository, choose a tab:
 
-| Method | Setup | Webhook |
+| Tab | Setup | Webhook |
 | --- | --- | --- |
-| **GitHub App** | Install your deployment's App ([setup guide](../deployment/github-app-setup.md)) | `/api/v1/webhooks/github/app` on the GitHub App |
-| **Personal access token** | Enter PAT with `repo` scope | `/api/v1/webhooks/github/{integration_id}` per repository + webhook secret |
+| **GitHub App** | Pick the team App connection and repository | `/api/v1/webhooks/github/app` (global App webhook) |
+| **Personal access token** | Enter `owner/repo`, PAT, and webhook secret | `/api/v1/webhooks/github/{integration_id}` per repository |
 
 - Review events: `pull_request` (open, reopen, synchronize).
 - Analytics: `pull_request_review_comment` (thread replies `Helpful` / `Not Helpful`).
 - Per-repo webhook secret: required for PAT; not required for GitHub App.
 
+See [GitHub App setup](../deployment/github-app-setup.md).
+
 ### GitLab
 
-- Webhook endpoint: `/api/v1/webhooks/gitlab`
+**Team → Git Connections** supports **OAuth only**. When adding a repository, choose a tab:
+
+| Tab | Setup | Webhook |
+| --- | --- | --- |
+| **GitLab OAuth** | Pick OAuth connection and project | Auto-provisioned at `/api/v1/webhooks/gitlab/{integration_id}` |
+| **Personal access token** | Enter `group/project`, PAT, and signing token | Manual project webhook at `/api/v1/webhooks/gitlab/{integration_id}` |
+
 - Verification: token-style or signed webhook verification
 - Review events: merge request events that represent code changes
+- Analytics: comment / note events on the same project webhook
 - Behavior note: draft or work-in-progress merge requests are skipped
+- GitLab.com: requires a public HTTPS API URL for webhook auto-provision (`COGITO_REVIEW_PUBLIC_API_URL`)
+
+See [GitLab integration](../deployment/gitlab-integration.md) for OAuth app registration, env vars, and troubleshooting.
 
 ### Azure DevOps
 
@@ -133,7 +153,7 @@ The same webhook endpoint can also ingest review analytics events, but some prov
 Examples:
 
 - GitHub: `pull_request`, `pull_request_review_comment`
-- GitLab: merge request events plus comments
+- GitLab: merge request events plus comments (note hook)
 - Bitbucket Cloud: created, updated, fulfilled, and comment events
 - Bitbucket Data Center: open, reopen, merged, and comment events
 - Azure DevOps: pull request created, updated, and commented events
@@ -144,3 +164,4 @@ Examples:
 - Test with one repository first before creating a catch-all integration.
 - Remember that repository integrations belong to teams, and review visibility follows team ownership.
 - Prefer exact repository matches over catch-all rules when you need different credentials or model overrides.
+- Set `COGITO_REVIEW_SECRETS_ENCRYPTION_KEY` consistently on API and worker so review jobs can read OAuth and PAT credentials.

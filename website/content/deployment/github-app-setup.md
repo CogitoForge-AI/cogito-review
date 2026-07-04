@@ -10,9 +10,9 @@ Cogito Review is **self-hosted**. Each deployment can connect to GitHub.com thro
 - **GitHub App** — you create and own an App in your GitHub org or account (recommended for organizations)
 - **Personal access token (PAT)** — team admin enters a PAT; no GitHub App server configuration required
 
-This guide covers **GitHub App** setup. For PAT, connect under **Team → Git Connections → Connect GitHub → Personal access token** and configure a webhook on each repository.
+This guide covers **GitHub App** setup. For PAT-based repositories, use **Settings → Repositories → Add → GitHub → Personal access token** (creates a PAT team connection inline); configure a webhook on each repository with the secret from the dialog.
 
-GitHub App and PAT connections can coexist on the same team (one active connection per method).
+GitHub App and PAT repository integrations can coexist on the same team.
 
 This guide covers App creation, server configuration, team installation, repository setup, analytics feedback, and common pitfalls.
 

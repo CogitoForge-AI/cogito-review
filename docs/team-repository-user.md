@@ -100,6 +100,14 @@ Every repository integration belongs to exactly one team and links to exactly on
 
 Teams connect Git providers once per `(git_provider, instance_url)` combination. Connections store encrypted API credentials (`encrypted_secrets` JSONB). Repository integrations reuse the connection for Git API access; webhook verification fields stay on the integration row.
 
+Provider connection methods at team level:
+
+- **GitHub.com:** GitHub App (`auth_type=app`) only under **Team → Git Connections**. PAT connections (`auth_type=pat`) are created when adding a repository with the PAT tab.
+- **GitLab:** OAuth (`auth_type=oauth`) only under **Team → Git Connections**. PAT connections are created when adding a repository with the PAT tab.
+- **Other providers:** PAT at connection level.
+
+See `docs/git-provider.md` and `website/content/deployment/gitlab-integration.md` for setup details.
+
 Team admins connect and revoke connections (`git_connection.manage`). Team members with repository create permission use connections when picking repositories to integrate.
 
 ## Repository matching model
