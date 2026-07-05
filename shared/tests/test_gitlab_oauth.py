@@ -71,3 +71,36 @@ def test_build_authorize_url_pkce_when_challenge_provided() -> None:
 @pytest.mark.asyncio
 async def test_validate_gitlab_instance_gitlab_com() -> None:
     await validate_gitlab_instance("")
+
+
+@pytest.mark.asyncio
+async def test_revoke_oauth_token_posts_to_revoke_endpoint() -> None:
+    from unittest.mock import AsyncMock, MagicMock, patch
+
+    from coreview_shared.git.gitlab_oauth import revoke_oauth_token
+
+    revoke_response = MagicMock()
+    revoke_response.status_code = 200
+
+    with patch("coreview_shared.git.gitlab_oauth.httpx.AsyncClient") as mock_client_cls:
+        mock_client = AsyncMock()
+        mock_client.__aenter__.return_value = mock_client
+        mock_client.__aexit__.return_value = None
+        mock_client.post.return_value = revoke_response
+        mock_client_cls.return_value = mock_client
+
+        await revoke_oauth_token(
+            instance_url="https://gitlab.com",
+            client_id="client-id",
+            client_secret="client-secret",
+            token="refresh-token",
+        )
+
+    mock_client.post.assert_awaited_once()
+    call_args = mock_client.post.await_args
+    assert call_args.args[0] == "https://gitlab.com/oauth/revoke"
+    assert call_args.kwargs["data"] == {
+        "client_id": "client-id",
+        "client_secret": "client-secret",
+        "token": "refresh-token",
+    }

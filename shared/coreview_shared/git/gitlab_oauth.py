@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import logging
 import secrets
 from dataclasses import dataclass
 from urllib.parse import urlencode
@@ -9,6 +10,8 @@ from urllib.parse import urlencode
 import httpx
 
 from coreview_shared.git.gitlab import DEFAULT_GITLAB_BASE_URL
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_GITLAB_OAUTH_SCOPES = "api read_repository read_user"
 
@@ -250,6 +253,33 @@ async def refresh_access_token(
         msg = "Unexpected GitLab OAuth refresh response"
         raise ValueError(msg)
     return _parse_token_response(data)
+
+
+async def revoke_oauth_token(
+    *,
+    instance_url: str,
+    client_id: str,
+    client_secret: str,
+    token: str,
+) -> None:
+    trimmed_token = token.strip()
+    if not trimmed_token:
+        logger.warning("Skipping GitLab OAuth revoke because token is empty")
+        return
+    base = resolve_gitlab_oauth_base(instance_url)
+    payload = {
+        "client_id": client_id,
+        "client_secret": client_secret,
+        "token": trimmed_token,
+    }
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        response = await client.post(f"{base}/oauth/revoke", data=payload)
+    if response.status_code >= 400:
+        logger.warning(
+            "GitLab OAuth revoke returned HTTP %s for instance %s",
+            response.status_code,
+            instance_url or "gitlab.com",
+        )
 
 
 async def get_current_user(

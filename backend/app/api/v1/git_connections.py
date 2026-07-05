@@ -20,6 +20,7 @@ from app.schemas.git_connection import (
     GitLabOAuthAuthorizeUrlResponse,
     RemoteRepositoryListResponse,
 )
+from app.services.git_connection_flows.finalize import GitConnectionRevokeBlockedError
 from app.services.git_connections import (
     build_ado_oauth_authorize_url,
     build_bitbucket_oauth_authorize_url,
@@ -172,6 +173,8 @@ async def post_revoke_git_connection(
 ) -> GitConnectionRevokeResponse:
     try:
         return await revoke_git_connection(conn, team_id, connection_id)
+    except GitConnectionRevokeBlockedError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
 

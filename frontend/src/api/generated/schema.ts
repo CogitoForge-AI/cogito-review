@@ -1673,6 +1673,11 @@ export interface components {
              */
             linked_repo_count: number;
             /**
+             * Active Linked Repo Count
+             * @default 0
+             */
+            active_linked_repo_count: number;
+            /**
              * Created At
              * Format: date-time
              */
@@ -2829,6 +2834,28 @@ export interface components {
             inline_comments_skipped: number;
             /** Findings */
             findings?: components["schemas"]["ReviewFindingResponse"][];
+            /**
+             * Review Type
+             * @default full_review
+             * @enum {string}
+             */
+            review_type: "full_review" | "followup";
+            /** Parent Review Id */
+            parent_review_id?: string | null;
+            /** Comment Kind */
+            comment_kind?: ("inline" | "summary") | null;
+            /** Thread Root Remote Comment Id */
+            thread_root_remote_comment_id?: string | null;
+            /** Trigger Remote Comment Id */
+            trigger_remote_comment_id?: string | null;
+            /** Trigger Body */
+            trigger_body?: string | null;
+            /** Trigger Actor Login */
+            trigger_actor_login?: string | null;
+            /** Response Remote Comment Id */
+            response_remote_comment_id?: string | null;
+            /** Response Body */
+            response_body?: string | null;
         };
         /** RolePermissionBatchUpdate */
         RolePermissionBatchUpdate: {
@@ -3749,6 +3776,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: string | null;
+                review_type?: string | null;
                 repo?: string[];
                 pr?: number | null;
                 q?: string | null;
