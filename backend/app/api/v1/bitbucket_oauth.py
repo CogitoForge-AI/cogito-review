@@ -12,20 +12,20 @@ from app.schemas.git_connection import (
     BitbucketWebhookProvisionStatusResponse,
 )
 from app.services.git_connection_flows.oauth_state import verify_oauth_state
-from app.services.git_connection_providers.bitbucket_oauth import (
-    bitbucket_oauth_redirect_uri,
-)
 from app.services.git_connections import complete_bitbucket_oauth_connection
 from app.services.git_credential_validation import GitCredentialValidationError
-from app.services.public_urls import gitlab_webhook_base_url
+from app.services.public_urls import gitlab_webhook_base_url, public_api_base_url
 from app.services.system_settings import ensure_organization_settings
 
 router = APIRouter()
 
 
 @router.get("/redirect-uri", response_model=BitbucketOAuthRedirectUriResponse)
-def get_bitbucket_oauth_redirect_uri() -> BitbucketOAuthRedirectUriResponse:
-    redirect_uri = bitbucket_oauth_redirect_uri()
+async def get_bitbucket_oauth_redirect_uri(
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> BitbucketOAuthRedirectUriResponse:
+    org = await ensure_organization_settings(conn)
+    redirect_uri = f"{public_api_base_url(org)}/api/v1/bitbucket/oauth/callback"
     return BitbucketOAuthRedirectUriResponse(redirect_uri=redirect_uri)
 
 
@@ -33,10 +33,13 @@ def get_bitbucket_oauth_redirect_uri() -> BitbucketOAuthRedirectUriResponse:
     "/webhook-provision-status",
     response_model=BitbucketWebhookProvisionStatusResponse,
 )
-def get_bitbucket_webhook_provision_status() -> BitbucketWebhookProvisionStatusResponse:
+async def get_bitbucket_webhook_provision_status(
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> BitbucketWebhookProvisionStatusResponse:
+    org = await ensure_organization_settings(conn)
     return BitbucketWebhookProvisionStatusResponse(
         auto_provision_available=True,
-        public_api_base_url=gitlab_webhook_base_url(),
+        public_api_base_url=gitlab_webhook_base_url(org),
     )
 
 

@@ -38,17 +38,17 @@ from app.services.git_connection_flows.oauth_state import (
     create_oauth_state,
     verify_oauth_state,
 )
-from app.services.git_connection_providers.bitbucket_oauth import (
-    bitbucket_oauth_redirect_uri,
-)
 from app.services.git_connection_providers.registry import get_git_connection_provider
+from app.services.public_urls import public_api_base_url
+from app.services.system_settings import ensure_organization_settings
 
 logger = logging.getLogger(__name__)
 
 
 class BitbucketOAuthFlow:
-    def redirect_uri(self) -> str:
-        return bitbucket_oauth_redirect_uri()
+    async def redirect_uri(self, conn) -> str:
+        org = await ensure_organization_settings(conn)
+        return f"{public_api_base_url(org)}/api/v1/bitbucket/oauth/callback"
 
     async def build_authorize_url(
         self,
@@ -84,7 +84,7 @@ class BitbucketOAuthFlow:
             user_id=user_id,
             pending_key=pending_key,
         )
-        redirect_uri = self.redirect_uri()
+        redirect_uri = await self.redirect_uri(conn)
         url = build_bitbucket_authorize_url(
             client_id=trimmed_client_id,
             redirect_uri=redirect_uri,
@@ -112,7 +112,7 @@ class BitbucketOAuthFlow:
             client_id=pending["client_id"],
             client_secret=pending["client_secret"],
             code=code,
-            redirect_uri=self.redirect_uri(),
+            redirect_uri=await self.redirect_uri(conn),
         )
         await validate_bitbucket_workspace_access(
             tokens.access_token,

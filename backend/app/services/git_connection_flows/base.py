@@ -7,7 +7,7 @@ from app.schemas.git_connection import GitConnectionResponse
 
 
 class OAuthConnectionFlow(Protocol):
-    def redirect_uri(self) -> str: ...
+    async def redirect_uri(self, conn) -> str: ...
 
     async def build_authorize_url(
         self,

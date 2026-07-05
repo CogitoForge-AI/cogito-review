@@ -18,11 +18,6 @@ from app.services.git_connection_providers.base import (
     GitConnectionProvider,
     RemoteRepository,
 )
-from app.services.public_urls import public_api_base_url
-
-
-def ado_oauth_redirect_uri() -> str:
-    return f"{public_api_base_url()}/api/v1/ado/oauth/callback"
 
 
 class AdoOAuthGitConnectionProvider(GitConnectionProvider):

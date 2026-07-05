@@ -5,6 +5,7 @@ import pytest
 from httpx import AsyncClient
 
 from app.repositories.teams import DEFAULT_TEAM_ID
+from app.services.system_settings import invalidate_system_settings_cache
 
 
 @pytest.mark.integration
@@ -17,6 +18,46 @@ async def test_gitlab_oauth_redirect_uri_endpoint(
     redirect_uri = response.json()["redirect_uri"]
     assert redirect_uri.endswith("/api/v1/gitlab/oauth/callback")
     assert "://api:" not in redirect_uri
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_gitlab_oauth_redirect_uri_works_after_cache_invalidation(
+    admin_client_with_db: AsyncClient,
+) -> None:
+    invalidate_system_settings_cache()
+    response = await admin_client_with_db.get("/api/v1/gitlab/oauth/redirect-uri")
+    assert response.status_code == 200
+    assert response.json()["redirect_uri"].endswith("/api/v1/gitlab/oauth/callback")
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_gitlab_oauth_authorize_url_works_after_cache_invalidation(
+    admin_client_with_db: AsyncClient,
+) -> None:
+    suffix = uuid.uuid4().hex[:8]
+    invalidate_system_settings_cache()
+    with (
+        patch(
+            "app.services.git_connection_flows.gitlab_oauth_flow.validate_gitlab_instance",
+            AsyncMock(return_value=None),
+        ),
+        patch(
+            "app.services.git_connection_flows.gitlab_oauth_flow.store_pending_gitlab_oauth",
+            AsyncMock(return_value=None),
+        ),
+    ):
+        response = await admin_client_with_db.post(
+            f"/api/v1/teams/{DEFAULT_TEAM_ID}/git-connections/gitlab/oauth/authorize-url",
+            json={
+                "instance_url": "",
+                "client_id": f"app-{suffix}",
+                "client_secret": "app-secret",
+            },
+        )
+    assert response.status_code == 200, response.text
+    assert "oauth/authorize" in response.json()["url"]
 
 
 @pytest.mark.integration

@@ -20,6 +20,7 @@ from coreview_shared.git.azure_devops import parse_repo_full_name
 from app.repositories.git_provider_connections import GitProviderConnectionRow
 from app.services.ado_oauth_tokens import get_ado_oauth_access_token
 from app.services.public_urls import gitlab_webhook_base_url
+from app.services.system_settings import ensure_organization_settings
 
 logger = logging.getLogger(__name__)
 
@@ -162,9 +163,10 @@ async def provision_ado_service_hooks(
         organization=organization,
         project_name=project,
     )
+    org = await ensure_organization_settings(conn)
     webhook_url = build_integration_webhook_url(
         integration_id,
-        gitlab_webhook_base_url(),
+        gitlab_webhook_base_url(org),
     )
     credentials = generate_webhook_basic_credentials()
     try:

@@ -38,15 +38,17 @@ from app.services.git_connection_flows.oauth_state import (
     create_oauth_state,
     verify_oauth_state,
 )
-from app.services.git_connection_providers.ado_oauth import ado_oauth_redirect_uri
 from app.services.git_connection_providers.registry import get_git_connection_provider
+from app.services.public_urls import public_api_base_url
+from app.services.system_settings import ensure_organization_settings
 
 logger = logging.getLogger(__name__)
 
 
 class AdoOAuthFlow:
-    def redirect_uri(self) -> str:
-        return ado_oauth_redirect_uri()
+    async def redirect_uri(self, conn) -> str:
+        org = await ensure_organization_settings(conn)
+        return f"{public_api_base_url(org)}/api/v1/ado/oauth/callback"
 
     async def build_authorize_url(
         self,
@@ -90,7 +92,7 @@ class AdoOAuthFlow:
             user_id=user_id,
             pending_key=pending_key,
         )
-        redirect_uri = self.redirect_uri()
+        redirect_uri = await self.redirect_uri(conn)
         url = build_ado_authorize_url(
             tenant_id=trimmed_tenant_id,
             client_id=trimmed_client_id,
@@ -115,7 +117,7 @@ class AdoOAuthFlow:
             msg = "Azure DevOps OAuth session expired or not found"
             raise ValueError(msg)
 
-        redirect_uri = self.redirect_uri()
+        redirect_uri = await self.redirect_uri(conn)
         tokens = await exchange_ado_authorization_code(
             tenant_id=pending["tenant_id"],
             client_id=pending["client_id"],

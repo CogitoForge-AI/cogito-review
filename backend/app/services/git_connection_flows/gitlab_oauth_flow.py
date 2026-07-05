@@ -20,7 +20,6 @@ from app.services.git_connection_flows.oauth_state import (
     create_oauth_state,
     verify_oauth_state,
 )
-from app.services.git_connection_providers.gitlab_oauth import gitlab_oauth_redirect_uri
 from app.services.git_connection_providers.registry import get_git_connection_provider
 from app.services.gitlab_oauth_pending import (
     consume_pending_gitlab_oauth,
@@ -31,13 +30,16 @@ from app.services.gitlab_oauth_tokens import (
     clear_gitlab_oauth_token_cache,
     prime_gitlab_oauth_token_cache,
 )
+from app.services.public_urls import public_api_base_url
+from app.services.system_settings import ensure_organization_settings
 
 logger = logging.getLogger(__name__)
 
 
 class GitLabOAuthFlow:
-    def redirect_uri(self) -> str:
-        return gitlab_oauth_redirect_uri()
+    async def redirect_uri(self, conn) -> str:
+        org = await ensure_organization_settings(conn)
+        return f"{public_api_base_url(org)}/api/v1/gitlab/oauth/callback"
 
     async def build_authorize_url(
         self,
@@ -76,7 +78,7 @@ class GitLabOAuthFlow:
             user_id=user_id,
             pending_key=pending_key,
         )
-        redirect_uri = self.redirect_uri()
+        redirect_uri = await self.redirect_uri(conn)
         url = build_authorize_url(
             instance_url=normalized_instance,
             client_id=trimmed_client_id,
@@ -101,7 +103,7 @@ class GitLabOAuthFlow:
             msg = "GitLab OAuth session expired or not found"
             raise ValueError(msg)
 
-        redirect_uri = self.redirect_uri()
+        redirect_uri = await self.redirect_uri(conn)
         tokens = await exchange_authorization_code(
             instance_url=pending["instance_url"],
             client_id=pending["client_id"],
