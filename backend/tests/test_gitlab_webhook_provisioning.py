@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import httpx
@@ -53,15 +53,12 @@ def test_is_webhook_url_unreachable_from_gitlab_saas() -> None:
     )
 
 
-def test_build_gitlab_integration_webhook_url(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_build_gitlab_integration_webhook_url() -> None:
     integration_id = uuid4()
-    monkeypatch.setattr(
-        "app.services.gitlab_webhook_provisioning.gitlab_webhook_base_url",
-        lambda: "https://review.example.com",
+    url = build_gitlab_integration_webhook_url(
+        integration_id,
+        base_url="https://review.example.com",
     )
-    url = build_gitlab_integration_webhook_url(integration_id)
     assert url == f"https://review.example.com/api/v1/webhooks/gitlab/{integration_id}"
 
 
@@ -85,14 +82,15 @@ def test_map_gitlab_hook_error_invalid_url() -> None:
 async def test_provision_gitlab_webhook_rejects_localhost_on_gitlab_com() -> None:
     connection = make_connection_row(git_provider="gitlab", auth_type="oauth")
     integration_id = uuid4()
+    org = sample_org_settings(public_api_url="http://localhost:8000")
     with (
         patch(
             "app.services.gitlab_webhook_provisioning.get_gitlab_oauth_access_token",
-            return_value="oauth-token",
+            AsyncMock(return_value="oauth-token"),
         ),
         patch(
-            "app.services.gitlab_webhook_provisioning.build_gitlab_integration_webhook_url",
-            return_value="http://localhost:8000/api/v1/webhooks/gitlab/x",
+            "app.services.gitlab_webhook_provisioning.ensure_organization_settings",
+            AsyncMock(return_value=org),
         ),
         pytest.raises(GitLabWebhookProvisionError) as exc_info,
     ):
@@ -110,8 +108,6 @@ async def test_provision_gitlab_webhook_rejects_localhost_on_gitlab_com() -> Non
 async def test_provision_gitlab_project_webhook_success(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from unittest.mock import AsyncMock, patch
-
     connection = make_connection_row(git_provider="gitlab", auth_type="oauth")
     integration_id = uuid4()
     mock_response = httpx.Response(
@@ -130,8 +126,12 @@ async def test_provision_gitlab_project_webhook_success(
             AsyncMock(return_value="oauth-token"),
         ),
         patch(
-            "app.services.gitlab_webhook_provisioning.build_gitlab_integration_webhook_url",
-            return_value="https://review.example.com/api/v1/webhooks/gitlab/x",
+            "app.services.gitlab_webhook_provisioning.ensure_organization_settings",
+            AsyncMock(
+                return_value=sample_org_settings(
+                    public_api_url="https://review.example.com"
+                )
+            ),
         ),
         patch(
             "app.services.gitlab_webhook_provisioning.httpx.AsyncClient",

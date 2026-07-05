@@ -5,6 +5,7 @@ import pytest
 from httpx import AsyncClient
 
 from app.repositories.teams import DEFAULT_TEAM_ID
+from app.services.system_settings import invalidate_system_settings_cache
 
 
 @pytest.mark.integration
@@ -16,6 +17,17 @@ async def test_ado_oauth_redirect_uri_endpoint(
     assert response.status_code == 200
     redirect_uri = response.json()["redirect_uri"]
     assert redirect_uri.endswith("/api/v1/ado/oauth/callback")
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_ado_oauth_redirect_uri_works_after_cache_invalidation(
+    admin_client_with_db: AsyncClient,
+) -> None:
+    invalidate_system_settings_cache()
+    response = await admin_client_with_db.get("/api/v1/ado/oauth/redirect-uri")
+    assert response.status_code == 200
+    assert response.json()["redirect_uri"].endswith("/api/v1/ado/oauth/callback")
 
 
 @pytest.mark.integration

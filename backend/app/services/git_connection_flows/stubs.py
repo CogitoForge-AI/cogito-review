@@ -6,7 +6,8 @@ from app.schemas.git_connection import GitConnectionResponse
 
 
 class NotImplementedOAuthFlow:
-    def redirect_uri(self) -> str:
+    async def redirect_uri(self, conn) -> str:
+        del conn
         msg = "OAuth flow is not implemented for this provider"
         raise NotImplementedError(msg)
 

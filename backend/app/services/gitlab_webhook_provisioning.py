@@ -16,6 +16,7 @@ from app.services.public_urls import (
     gitlab_webhook_base_url,
     is_webhook_url_unreachable_from_gitlab_saas,
 )
+from app.services.system_settings import ensure_organization_settings
 
 logger = logging.getLogger(__name__)
 
@@ -42,9 +43,8 @@ def gitlab_oauth_webhook_auto_provision_enabled(
     return connection.git_provider == "gitlab" and connection.auth_type == "oauth"
 
 
-def build_gitlab_integration_webhook_url(integration_id: UUID) -> str:
-    base = gitlab_webhook_base_url().rstrip("/")
-    return f"{base}/api/v1/webhooks/gitlab/{integration_id}"
+def build_gitlab_integration_webhook_url(integration_id: UUID, *, base_url: str) -> str:
+    return f"{base_url.rstrip('/')}/api/v1/webhooks/gitlab/{integration_id}"
 
 
 def _is_gitlab_saas(instance_url: str) -> bool:
@@ -216,7 +216,11 @@ async def provision_gitlab_project_webhook(
         )
 
     access_token = await get_gitlab_oauth_access_token(conn, connection)
-    webhook_url = build_gitlab_integration_webhook_url(integration_id)
+    org = await ensure_organization_settings(conn)
+    webhook_url = build_gitlab_integration_webhook_url(
+        integration_id,
+        base_url=gitlab_webhook_base_url(org),
+    )
     if _is_gitlab_saas(instance_url):
         _validate_gitlab_saas_webhook_url(
             webhook_url,

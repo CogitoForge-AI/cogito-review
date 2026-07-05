@@ -112,6 +112,13 @@ Use [docs/security.md](docs/security.md), [docs/rbac.md](docs/rbac.md), [docs/ss
 - For Python changes, run Ruff on the affected package before moving on.
 - For frontend changes, keep TypeScript strictness intact and preserve the existing React and routing patterns.
 
+### Backend async handlers
+
+- Do not use sync FastAPI route handlers (`def`) for endpoints that read settings, touch PostgreSQL, or otherwise perform async I/O. Use `async def` with `await` and `Depends(get_conn)` (or an existing async service entrypoint) instead.
+- Do not bridge sync and async with low-level helpers such as `asyncio.run()`, nested event loops, or sync wrappers that load DB state on cache miss. These patterns bind work to the wrong event loop when used with the shared `asyncpg` pool and can cause pool corruption (`InterfaceError`, tasks attached to a different loop).
+- Keep URL/settings helpers pure when possible: load organization settings once with `await ensure_organization_settings(conn)` and pass explicit values downstream. Do not hide async I/O behind sync APIs used from handlers or services.
+- Standalone CLI entrypoints under `backend/app/cli/` may use `asyncio.run()` because they run in a separate process and do not share the API pool.
+
 ## Testing Standards
 
 - Every behavior change should add or update tests at an appropriate level when practical.

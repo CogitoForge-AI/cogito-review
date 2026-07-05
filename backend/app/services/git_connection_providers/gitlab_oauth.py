@@ -85,9 +85,3 @@ class GitLabOAuthGitConnectionProvider(GitConnectionProvider):
             offset=offset,
             use_bearer=True,
         )
-
-
-def gitlab_oauth_redirect_uri() -> str:
-    from app.services.public_urls import public_api_base_url
-
-    return f"{public_api_base_url()}/api/v1/gitlab/oauth/callback"

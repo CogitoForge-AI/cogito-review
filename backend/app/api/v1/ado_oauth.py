@@ -12,28 +12,34 @@ from app.schemas.git_connection import (
     AdoWebhookProvisionStatusResponse,
 )
 from app.services.git_connection_flows.oauth_state import verify_oauth_state
-from app.services.git_connection_providers.ado_oauth import ado_oauth_redirect_uri
 from app.services.git_connections import complete_ado_oauth_connection
 from app.services.git_credential_validation import GitCredentialValidationError
-from app.services.public_urls import gitlab_webhook_base_url
+from app.services.public_urls import gitlab_webhook_base_url, public_api_base_url
 from app.services.system_settings import ensure_organization_settings
 
 router = APIRouter()
 
 
 @router.get("/redirect-uri", response_model=AdoOAuthRedirectUriResponse)
-def get_ado_oauth_redirect_uri() -> AdoOAuthRedirectUriResponse:
-    return AdoOAuthRedirectUriResponse(redirect_uri=ado_oauth_redirect_uri())
+async def get_ado_oauth_redirect_uri(
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> AdoOAuthRedirectUriResponse:
+    org = await ensure_organization_settings(conn)
+    redirect_uri = f"{public_api_base_url(org)}/api/v1/ado/oauth/callback"
+    return AdoOAuthRedirectUriResponse(redirect_uri=redirect_uri)
 
 
 @router.get(
     "/webhook-provision-status",
     response_model=AdoWebhookProvisionStatusResponse,
 )
-def get_ado_webhook_provision_status() -> AdoWebhookProvisionStatusResponse:
+async def get_ado_webhook_provision_status(
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> AdoWebhookProvisionStatusResponse:
+    org = await ensure_organization_settings(conn)
     return AdoWebhookProvisionStatusResponse(
         auto_provision_available=True,
-        public_api_base_url=gitlab_webhook_base_url(),
+        public_api_base_url=gitlab_webhook_base_url(org),
     )
 
 

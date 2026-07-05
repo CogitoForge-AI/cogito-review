@@ -17,6 +17,7 @@ from app.services.public_urls import (
     gitlab_webhook_base_url,
     is_webhook_url_unreachable_from_gitlab_saas,
 )
+from app.services.system_settings import ensure_organization_settings
 
 logger = logging.getLogger(__name__)
 
@@ -48,9 +49,12 @@ def bitbucket_oauth_webhook_auto_provision_enabled(
     return connection.git_provider == "bitbucket" and connection.auth_type == "oauth"
 
 
-def build_bitbucket_integration_webhook_url(integration_id: UUID) -> str:
-    base = gitlab_webhook_base_url().rstrip("/")
-    return f"{base}/api/v1/webhooks/bitbucket/{integration_id}"
+def build_bitbucket_integration_webhook_url(
+    integration_id: UUID,
+    *,
+    base_url: str,
+) -> str:
+    return f"{base_url.rstrip('/')}/api/v1/webhooks/bitbucket/{integration_id}"
 
 
 def generate_bitbucket_webhook_secret() -> str:
@@ -209,7 +213,11 @@ async def provision_bitbucket_repo_webhook(
         )
 
     access_token = await get_bitbucket_oauth_access_token(conn, connection)
-    webhook_url = build_bitbucket_integration_webhook_url(integration_id)
+    org = await ensure_organization_settings(conn)
+    webhook_url = build_bitbucket_integration_webhook_url(
+        integration_id,
+        base_url=gitlab_webhook_base_url(org),
+    )
     _validate_bitbucket_webhook_url(webhook_url, repo_full_name=repo)
     secret = generate_bitbucket_webhook_secret()
     headers = bitbucket_api_headers(access_token)

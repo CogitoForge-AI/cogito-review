@@ -17,11 +17,6 @@ from app.services.git_connection_providers.base import (
     RemoteRepository,
 )
 from app.services.git_connection_providers.bitbucket_repos import list_bitbucket_repos
-from app.services.public_urls import public_api_base_url
-
-
-def bitbucket_oauth_redirect_uri() -> str:
-    return f"{public_api_base_url()}/api/v1/bitbucket/oauth/callback"
 
 
 class BitbucketOAuthGitConnectionProvider(GitConnectionProvider):

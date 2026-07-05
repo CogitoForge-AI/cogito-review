@@ -33,15 +33,12 @@ def _normalize_explicit_base_url(raw: str) -> str:
 
 
 def public_api_base_url(
-    org_settings: OrganizationSettingsRowProxy | None = None,
+    org_settings: OrganizationSettingsRowProxy,
     infra: CodeReviewSettings | None = None,
 ) -> str:
     """Browser-reachable API origin for OAuth/SAML-style callbacks."""
-    from app.services.system_settings import get_cached_organization_settings
-
-    org = org_settings or get_cached_organization_settings()
     settings = infra or get_code_review_settings()
-    explicit = _normalize_explicit_base_url(org.public_api_url)
+    explicit = _normalize_explicit_base_url(org_settings.public_api_url)
     if explicit:
         return explicit
 
@@ -65,15 +62,12 @@ def public_api_base_url(
 
 
 def gitlab_webhook_base_url(
-    org_settings: OrganizationSettingsRowProxy | None = None,
+    org_settings: OrganizationSettingsRowProxy,
     infra: CodeReviewSettings | None = None,
 ) -> str:
     """Origin GitLab uses to POST project webhooks (server-to-server)."""
-    from app.services.system_settings import get_cached_organization_settings
-
-    org = org_settings or get_cached_organization_settings()
     settings = infra or get_code_review_settings()
-    explicit = _normalize_explicit_base_url(org.public_api_url)
+    explicit = _normalize_explicit_base_url(org_settings.public_api_url)
     if explicit:
         return explicit
 

@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -9,8 +8,8 @@ from app.api.router import api_router
 from app.config import get_code_review_settings, get_settings
 from app.exceptions import register_exception_handlers
 from app.lifespan import lifespan
+from app.middleware.cors import OrganizationCORSMiddleware
 from app.observability.middleware import PrometheusMiddleware
-from app.services.system_settings import bootstrap_cors_origins_sync
 
 
 def create_app() -> FastAPI:
@@ -21,13 +20,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=bootstrap_cors_origins_sync(),
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    app.add_middleware(OrganizationCORSMiddleware)
 
     register_exception_handlers(app)
     if get_code_review_settings().metrics_enabled:

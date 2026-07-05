@@ -100,52 +100,6 @@ async def ensure_organization_settings(
     return await run_with_connection(load_organization_settings)
 
 
-def get_cached_organization_settings() -> OrganizationSettingsRowProxy:
-    """Return cached org settings or load synchronously (for sync call sites)."""
-    cached_at, cached = _settings_cache
-    if cached is not None and time.monotonic() - cached_at < _CACHE_TTL_SECONDS:
-        return cached
-
-    import asyncio
-
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(ensure_organization_settings())
-
-    msg = (
-        "organization settings cache is empty; call ensure_organization_settings "
-        "from async code before using get_cached_organization_settings"
-    )
-    raise RuntimeError(msg)
-
-
-def bootstrap_cors_origins_sync() -> list[str]:
-    """Read CORS origins from DB once at API process startup."""
-    import asyncio
-
-    import asyncpg
-
-    app_settings = get_settings()
-
-    async def _read() -> list[str]:
-        conn = await asyncpg.connect(app_settings.database_url)
-        try:
-            row = await conn.fetchrow(
-                "SELECT cors_origins FROM organization_settings LIMIT 1"
-            )
-            if row and row["cors_origins"]:
-                return list(row["cors_origins"])
-        finally:
-            await conn.close()
-        return ["http://localhost:5173"]
-
-    try:
-        return asyncio.run(_read())
-    except Exception:
-        return ["http://localhost:5173"]
-
-
 def resolve_combined_system_prompt(
     org_prompt: str,
     repo_prompt: str,

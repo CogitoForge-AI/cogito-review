@@ -1,9 +1,6 @@
-from unittest.mock import patch
-
 import pytest
 
 from app.config import CodeReviewSettings
-from app.services.git_connection_providers.gitlab_oauth import gitlab_oauth_redirect_uri
 from app.services.public_urls import public_api_base_url
 from tests.helpers.org_settings import sample_org_settings
 
@@ -51,17 +48,5 @@ def test_gitlab_oauth_redirect_uri() -> None:
         agent_callback_url="http://api:8000/api/v1/agent/review-events",
     )
     org = sample_org_settings(public_api_url="")
-    with (
-        patch(
-            "app.services.system_settings.get_cached_organization_settings",
-            return_value=org,
-        ),
-        patch(
-            "app.config.get_code_review_settings",
-            return_value=infra,
-        ),
-    ):
-        assert (
-            gitlab_oauth_redirect_uri()
-            == "http://localhost:8000/api/v1/gitlab/oauth/callback"
-        )
+    redirect_uri = f"{public_api_base_url(org, infra)}/api/v1/gitlab/oauth/callback"
+    assert redirect_uri == "http://localhost:8000/api/v1/gitlab/oauth/callback"
