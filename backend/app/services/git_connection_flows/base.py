@@ -3,7 +3,9 @@ from __future__ import annotations
 from typing import Protocol
 from uuid import UUID
 
+from app.repositories.git_provider_connections import GitProviderConnectionRow
 from app.schemas.git_connection import GitConnectionResponse
+from app.services.git_connection_flows.finalize import GitConnectionRevokeOutcome
 
 
 class OAuthConnectionFlow(Protocol):
@@ -27,6 +29,11 @@ class OAuthConnectionFlow(Protocol):
     ) -> GitConnectionResponse: ...
 
     def clear_token_cache(self, connection_id: UUID) -> None: ...
+
+    async def revoke_connection(
+        self,
+        connection: GitProviderConnectionRow,
+    ) -> GitConnectionRevokeOutcome: ...
 
 
 class GitAppConnectionFlow(Protocol):
@@ -65,3 +72,8 @@ class GitAppConnectionFlow(Protocol):
     ) -> GitConnectionResponse | None: ...
 
     async def revoke_by_installation_id(self, conn, installation_id: int) -> None: ...
+
+    async def revoke_connection(
+        self,
+        connection: GitProviderConnectionRow,
+    ) -> GitConnectionRevokeOutcome: ...

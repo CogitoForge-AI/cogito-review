@@ -1,4 +1,5 @@
 import logging
+from typing import Literal
 from uuid import UUID
 
 from coreview_shared.git.ado_oauth import normalize_ado_organization
@@ -25,7 +26,16 @@ from app.schemas.git_connection import (
     RemoteRepositoryItem,
     RemoteRepositoryListResponse,
 )
-from app.services.git_connection_flows.registry import get_git_app_flow, get_oauth_flow
+from app.services.git_connection_flows.finalize import (
+    GitConnectionRevokeBlockedError,
+    disable_linked_integrations,
+    finalize_connection_revoke,
+)
+from app.services.git_connection_flows.registry import (
+    get_git_app_flow,
+    get_oauth_flow,
+    revoke_connection_for_row,
+)
 from app.services.git_connection_providers.registry import get_git_connection_provider
 from app.services.git_credentials import get_active_connection_for_team
 from app.services.system_settings import load_github_app_credentials
@@ -58,9 +68,9 @@ async def to_git_connection_response(
     conn,
     row: GitProviderConnectionRow,
 ) -> GitConnectionResponse:
-    linked_repo_count = await GitProviderConnectionRepository(conn).count_linked_repos(
-        row.id
-    )
+    repo = GitProviderConnectionRepository(conn)
+    linked_repo_count = await repo.count_linked_repos(row.id)
+    active_linked_repo_count = await repo.count_active_linked_repos(row.id)
     return GitConnectionResponse(
         id=row.id,
         team_id=row.team_id,
@@ -74,6 +84,7 @@ async def to_git_connection_response(
         connected_at=row.connected_at,
         revoked_at=row.revoked_at,
         linked_repo_count=linked_repo_count,
+        active_linked_repo_count=active_linked_repo_count,
         created_at=row.created_at,
         updated_at=row.updated_at,
     )
@@ -109,23 +120,28 @@ async def revoke_git_connection(
     conn,
     team_id: UUID,
     connection_id: UUID,
+    *,
+    source: Literal["user", "provider"] = "user",
 ) -> GitConnectionRevokeResponse:
-    await get_active_connection_for_team(
+    connection = await get_active_connection_for_team(
         conn,
         team_id=team_id,
         connection_id=connection_id,
     )
     repo = GitProviderConnectionRepository(conn)
     linked_repo_count = await repo.count_linked_repos(connection_id)
-    row = await repo.revoke(connection_id)
-    if row is None or row.revoked_at is None:
-        msg = "git connection not found"
-        raise ValueError(msg)
-    if row.auth_type == "oauth":
-        try:
-            get_oauth_flow(row.git_provider).clear_token_cache(row.id)
-        except ValueError:
-            pass
+    if source == "user":
+        active_count = await repo.count_active_linked_repos(connection_id)
+        if active_count > 0:
+            msg = (
+                "Disable or remove all linked repositories before revoking "
+                "this connection"
+            )
+            raise GitConnectionRevokeBlockedError(msg)
+    await revoke_connection_for_row(connection)
+    if source == "provider":
+        await disable_linked_integrations(conn, connection_id)
+    row = await finalize_connection_revoke(conn, connection_id)
     logger.info("Revoked git connection %s for team %s", connection_id, team_id)
     return GitConnectionRevokeResponse(
         id=row.id,

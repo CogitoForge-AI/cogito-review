@@ -7,6 +7,7 @@ from coreview_shared.git.gitlab_oauth import (
     build_authorize_url,
     exchange_authorization_code,
     get_current_user,
+    revoke_oauth_token,
     validate_gitlab_instance,
 )
 
@@ -16,6 +17,7 @@ from app.schemas.git_connection import (
     GitConnectionResponse,
     GitLabOAuthAuthorizeUrlResponse,
 )
+from app.services.git_connection_flows.finalize import GitConnectionRevokeOutcome
 from app.services.git_connection_flows.oauth_state import (
     create_oauth_state,
     verify_oauth_state,
@@ -169,3 +171,17 @@ class GitLabOAuthFlow:
 
     def clear_token_cache(self, connection_id: UUID) -> None:
         clear_gitlab_oauth_token_cache(connection_id)
+
+    async def revoke_connection(
+        self,
+        connection,
+    ) -> GitConnectionRevokeOutcome:
+        secrets = connection.decrypted_secrets()
+        await revoke_oauth_token(
+            instance_url=connection.instance_url,
+            client_id=secrets.get("client_id", ""),
+            client_secret=secrets.get("client_secret", ""),
+            token=secrets.get("refresh_token") or secrets.get("access_token", ""),
+        )
+        clear_gitlab_oauth_token_cache(connection.id)
+        return GitConnectionRevokeOutcome()

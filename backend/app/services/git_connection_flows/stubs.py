@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from app.repositories.git_provider_connections import GitProviderConnectionRow
 from app.schemas.git_connection import GitConnectionResponse
+from app.services.git_connection_flows.finalize import GitConnectionRevokeOutcome
 
 
 class NotImplementedOAuthFlow:
@@ -36,6 +38,13 @@ class NotImplementedOAuthFlow:
 
     def clear_token_cache(self, connection_id: UUID) -> None:
         del connection_id
+        msg = "OAuth flow is not implemented for this provider"
+        raise NotImplementedError(msg)
+
+    async def revoke_connection(
+        self,
+        _connection: GitProviderConnectionRow,
+    ) -> GitConnectionRevokeOutcome:
         msg = "OAuth flow is not implemented for this provider"
         raise NotImplementedError(msg)
 
@@ -91,5 +100,12 @@ class NotImplementedGitAppFlow:
 
     async def revoke_by_installation_id(self, conn, installation_id: int) -> None:
         del conn, installation_id
+        msg = "Git App flow is not implemented for this provider"
+        raise NotImplementedError(msg)
+
+    async def revoke_connection(
+        self,
+        _connection: GitProviderConnectionRow,
+    ) -> GitConnectionRevokeOutcome:
         msg = "Git App flow is not implemented for this provider"
         raise NotImplementedError(msg)

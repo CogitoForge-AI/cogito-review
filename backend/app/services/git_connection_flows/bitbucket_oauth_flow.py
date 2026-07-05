@@ -34,6 +34,7 @@ from app.services.bitbucket_oauth_tokens import (
     clear_bitbucket_oauth_token_cache,
     prime_bitbucket_oauth_token_cache,
 )
+from app.services.git_connection_flows.finalize import GitConnectionRevokeOutcome
 from app.services.git_connection_flows.oauth_state import (
     create_oauth_state,
     verify_oauth_state,
@@ -179,3 +180,10 @@ class BitbucketOAuthFlow:
 
     def clear_token_cache(self, connection_id: UUID) -> None:
         clear_bitbucket_oauth_token_cache(connection_id)
+
+    async def revoke_connection(
+        self,
+        connection,
+    ) -> GitConnectionRevokeOutcome:
+        clear_bitbucket_oauth_token_cache(connection.id)
+        return GitConnectionRevokeOutcome()

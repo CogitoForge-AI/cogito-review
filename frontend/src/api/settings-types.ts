@@ -48,6 +48,7 @@ export interface GitConnection {
   connected_at: string
   revoked_at: string | null
   linked_repo_count: number
+  active_linked_repo_count: number
   created_at: string
   updated_at: string
 }

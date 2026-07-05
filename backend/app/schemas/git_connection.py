@@ -19,6 +19,7 @@ class GitConnectionResponse(BaseModel):
     connected_at: datetime
     revoked_at: datetime | None
     linked_repo_count: int = 0
+    active_linked_repo_count: int = 0
     created_at: datetime
     updated_at: datetime
 

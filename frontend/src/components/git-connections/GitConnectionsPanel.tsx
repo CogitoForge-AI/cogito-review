@@ -2,6 +2,7 @@ import { useState } from "react"
 import { toast } from "sonner"
 
 import type { GitConnection } from "@/api/settings-types"
+import { apiErrorMessage } from "@/api/client"
 import { ConfirmDialog } from "@/components/patterns/confirm-dialog"
 import { EmptyState } from "@/components/patterns/empty-state"
 import { PaginatedListPanel } from "@/components/patterns/paginated-list-panel"
@@ -83,9 +84,68 @@ function connectionLogoId(connection: GitConnection) {
   )
 }
 
+function activeLinkedRepoCount(connection: GitConnection): number {
+  return connection.active_linked_repo_count ?? 0
+}
+
+function canRevokeGitConnection(connection: GitConnection): boolean {
+  return (
+    connection.status === "connected" && activeLinkedRepoCount(connection) === 0
+  )
+}
+
+function revokeBlockedReason(connection: GitConnection): string | undefined {
+  if (connection.status !== "connected") {
+    return "Only connected Git connections can be revoked."
+  }
+  const activeCount = activeLinkedRepoCount(connection)
+  if (activeCount > 0) {
+    return `Disable or remove ${activeCount} linked repositor${
+      activeCount === 1 ? "y" : "ies"
+    } before revoking this connection.`
+  }
+  return undefined
+}
+
 type GitConnectionsPanelProps = {
   teamId: string
   canManage: boolean
+}
+
+function RevokeConnectionButton({
+  connection,
+  onRevoke,
+}: {
+  connection: GitConnection
+  onRevoke: (connection: GitConnection) => void
+}) {
+  const canRevoke = canRevokeGitConnection(connection)
+  const blockedReason = revokeBlockedReason(connection)
+  const button = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="text-muted-foreground hover:text-destructive h-8 px-3"
+      disabled={!canRevoke}
+      onClick={() => {
+        if (!canRevoke) return
+        onRevoke(connection)
+      }}
+    >
+      Revoke
+    </Button>
+  )
+
+  if (!canRevoke && blockedReason) {
+    return (
+      <span className="inline-flex cursor-not-allowed" title={blockedReason}>
+        {button}
+      </span>
+    )
+  }
+
+  return button
 }
 
 export function GitConnectionsPanel({
@@ -100,17 +160,15 @@ export function GitConnectionsPanel({
   const actionColSpan = canManage ? 5 : 4
 
   async function handleRevokeConfirm() {
-    if (!pendingRevoke) return
+    if (!pendingRevoke || !canRevokeGitConnection(pendingRevoke)) return
     try {
-      const result = await revokeConnection.mutateAsync(pendingRevoke.id)
-      toast.success(
-        result.linked_repo_count
-          ? `Connection revoked (${result.linked_repo_count} linked repositories may stop working)`
-          : "Connection revoked",
-      )
+      await revokeConnection.mutateAsync(pendingRevoke.id)
+      toast.success("Connection revoked")
       setPendingRevoke(null)
-    } catch {
-      toast.error("Failed to revoke connection")
+    } catch (error) {
+      toast.error(
+        apiErrorMessage(error, "Failed to revoke connection"),
+      )
     }
   }
 
@@ -191,15 +249,10 @@ export function GitConnectionsPanel({
                       {canManage ? (
                         <TableCell className={TABLE_ACTIONS_CELL_CLASS}>
                           <TableRowActions>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="text-muted-foreground hover:text-destructive h-8 px-3"
-                              onClick={() => setPendingRevoke(connection)}
-                            >
-                              Revoke
-                            </Button>
+                            <RevokeConnectionButton
+                              connection={connection}
+                              onRevoke={setPendingRevoke}
+                            />
                           </TableRowActions>
                         </TableCell>
                       ) : null}
@@ -226,12 +279,8 @@ export function GitConnectionsPanel({
         }}
         title="Revoke Git connection?"
         description={
-          pendingRevoke
-            ? `Revoke ${connectionLabel(pendingRevoke)}? ${
-                pendingRevoke.linked_repo_count
-                  ? `${pendingRevoke.linked_repo_count} repository integration(s) are linked and may stop working until reconnected.`
-                  : "No repositories are currently linked."
-              }`
+          pendingRevoke && canRevokeGitConnection(pendingRevoke)
+            ? `Revoke ${connectionLabel(pendingRevoke)}? This removes stored credentials from Cogito Review.`
             : ""
         }
         confirmLabel="Revoke"

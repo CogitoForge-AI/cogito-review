@@ -14,6 +14,11 @@ from app.schemas.git_connection import (
     GitConnectionResponse,
     GitHubAppInstallUrlResponse,
 )
+from app.services.git_connection_flows.finalize import (
+    GitConnectionRevokeOutcome,
+    disable_linked_integrations,
+    finalize_connection_revoke,
+)
 from app.services.git_connection_providers.registry import get_git_connection_provider
 from app.services.github_app_pending import (
     consume_pending_github_app_install,
@@ -203,21 +208,22 @@ class GithubAppFlow:
             connected_by_user_id=pending.user_id,
         )
 
+    async def revoke_connection(
+        self,
+        connection: GitProviderConnectionRow,
+    ) -> GitConnectionRevokeOutcome:
+        if connection.installation_id is not None:
+            clear_installation_token_cache(connection.installation_id)
+        return GitConnectionRevokeOutcome()
+
     async def revoke_by_installation_id(self, conn, installation_id: int) -> None:
         repo = GitProviderConnectionRepository(conn)
         connection = await repo.get_active_by_installation_id(installation_id)
         if connection is None:
             return
-        await repo.revoke(connection.id)
-        clear_installation_token_cache(installation_id)
-        await conn.execute(
-            """
-            UPDATE repo_integrations
-            SET enabled = false, updated_at = now()
-            WHERE connection_id = $1
-            """,
-            connection.id,
-        )
+        await self.revoke_connection(connection)
+        await disable_linked_integrations(conn, connection.id)
+        await finalize_connection_revoke(conn, connection.id)
         logger.info(
             "Revoked GitHub App connection %s for deleted installation %s",
             connection.id,

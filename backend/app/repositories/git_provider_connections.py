@@ -127,6 +127,19 @@ class GitProviderConnectionRepository:
             or 0
         )
 
+    async def count_active_linked_repos(self, connection_id: UUID) -> int:
+        return (
+            await self._conn.fetchval(
+                """
+                SELECT COUNT(*)::int
+                FROM repo_integrations
+                WHERE connection_id = $1 AND enabled = true
+                """,
+                connection_id,
+            )
+            or 0
+        )
+
     async def create(
         self,
         *,
