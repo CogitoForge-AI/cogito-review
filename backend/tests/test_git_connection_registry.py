@@ -15,6 +15,9 @@ from app.services.git_connection_providers.bitbucket_oauth import (
 from app.services.git_connection_providers.github_app import (
     GithubAppGitConnectionProvider,
 )
+from app.services.git_connection_providers.github_oauth import (
+    GithubOAuthGitConnectionProvider,
+)
 from app.services.git_connection_providers.gitlab_oauth import (
     GitLabOAuthGitConnectionProvider,
 )
@@ -43,6 +46,13 @@ def _row(*, git_provider: str, auth_type: str) -> GitProviderConnectionRow:
 def test_registry_routes_github_app() -> None:
     provider = get_git_connection_provider(_row(git_provider="github", auth_type="app"))
     assert isinstance(provider, GithubAppGitConnectionProvider)
+
+
+def test_registry_routes_github_oauth() -> None:
+    provider = get_git_connection_provider(
+        _row(git_provider="github", auth_type="oauth")
+    )
+    assert isinstance(provider, GithubOAuthGitConnectionProvider)
 
 
 def test_registry_routes_gitlab_oauth() -> None:

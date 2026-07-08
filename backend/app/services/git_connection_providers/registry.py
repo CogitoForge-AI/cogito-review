@@ -11,12 +11,16 @@ from app.services.git_connection_providers.bitbucket_oauth import (
 from app.services.git_connection_providers.github_app import (
     GithubAppGitConnectionProvider,
 )
+from app.services.git_connection_providers.github_oauth import (
+    GithubOAuthGitConnectionProvider,
+)
 from app.services.git_connection_providers.gitlab_oauth import (
     GitLabOAuthGitConnectionProvider,
 )
 
 _PROVIDERS: dict[tuple[str, str], GitConnectionProvider] = {
     ("github", "app"): GithubAppGitConnectionProvider(),
+    ("github", "oauth"): GithubOAuthGitConnectionProvider(),
     ("gitlab", "oauth"): GitLabOAuthGitConnectionProvider(),
     ("azure-devops", "oauth"): AdoOAuthGitConnectionProvider(),
     ("bitbucket", "oauth"): BitbucketOAuthGitConnectionProvider(),

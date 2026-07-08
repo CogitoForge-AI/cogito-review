@@ -24,7 +24,7 @@ function connectionLabel(connection: GitConnection): string {
     return `${provider} (${connection.instance_url})`
   }
   if (provider === "github") {
-    return "GitHub (App)"
+    return connection.auth_type === "oauth" ? "GitHub (OAuth)" : "GitHub (App)"
   }
   if (provider === "gitlab") {
     return "GitLab (OAuth)"
@@ -108,7 +108,9 @@ export function GitConnectionRepoPicker({
           {authTypeFilter === "app"
             ? "No GitHub App connection found. Install one under Team → Git Connections."
             : authTypeFilter === "oauth"
-              ? gitProvider === "azure-devops"
+              ? gitProvider === "github"
+                ? "No GitHub OAuth connection found. Connect one under Team → Git Connections."
+                : gitProvider === "azure-devops"
                 ? "No Azure DevOps OAuth connection found. Connect one under Team → Git Connections."
                 : gitProvider === "bitbucket"
                   ? "No Bitbucket OAuth connection found. Connect one under Team → Git Connections."

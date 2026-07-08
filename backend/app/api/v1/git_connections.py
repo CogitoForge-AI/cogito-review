@@ -16,6 +16,8 @@ from app.schemas.git_connection import (
     GitConnectionListResponse,
     GitConnectionResponse,
     GitConnectionRevokeResponse,
+    GitHubOAuthAuthorizeRequest,
+    GitHubOAuthAuthorizeUrlResponse,
     GitLabOAuthAuthorizeRequest,
     GitLabOAuthAuthorizeUrlResponse,
     RemoteRepositoryListResponse,
@@ -24,6 +26,7 @@ from app.services.git_connection_flows.finalize import GitConnectionRevokeBlocke
 from app.services.git_connections import (
     build_ado_oauth_authorize_url,
     build_bitbucket_oauth_authorize_url,
+    build_github_oauth_authorize_url,
     build_gitlab_oauth_authorize_url,
     get_git_connection,
     list_connection_repositories,
@@ -141,6 +144,32 @@ async def post_bitbucket_oauth_authorize_url(
             team_id,
             user_id=user.id,
             workspace=payload.workspace,
+            client_id=payload.client_id,
+            client_secret=payload.client_secret,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/github/oauth/authorize-url",
+    response_model=GitHubOAuthAuthorizeUrlResponse,
+)
+async def post_github_oauth_authorize_url(
+    team_id: UUID,
+    payload: GitHubOAuthAuthorizeRequest,
+    conn: asyncpg.Connection = Depends(get_conn),
+    user: UserRow = Depends(get_current_user),
+    _user=Depends(require_team_action_dep(ActionKey.GIT_CONNECTION_MANAGE)),
+) -> GitHubOAuthAuthorizeUrlResponse:
+    try:
+        return await build_github_oauth_authorize_url(
+            conn,
+            team_id,
+            user_id=user.id,
             client_id=payload.client_id,
             client_secret=payload.client_secret,
         )

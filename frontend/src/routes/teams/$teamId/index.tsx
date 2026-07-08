@@ -38,6 +38,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { usePermission } from "@/hooks/use-permission"
 import {
   githubAppInstallPendingKey,
+  githubOAuthPendingKey,
   gitlabOAuthPendingKey,
   adoOAuthPendingKey,
   bitbucketOAuthPendingKey,
@@ -62,23 +63,28 @@ function resolveInitialTab(teamId: string): string {
   }
   const connected = params.get("connected")
   const githubError = params.get("github_error")
+  const githubOauthError = params.get("github_oauth_error")
   const gitlabError = params.get("gitlab_error")
   const adoError = params.get("ado_error")
   const bitbucketError = params.get("bitbucket_error")
   const pendingKey = githubAppInstallPendingKey(teamId)
+  const githubOauthPendingKeyValue = githubOAuthPendingKey(teamId)
   const gitlabPendingKey = gitlabOAuthPendingKey(teamId)
   const adoPendingKey = adoOAuthPendingKey(teamId)
   const bitbucketPendingKey = bitbucketOAuthPendingKey(teamId)
   if (
     connected === "github" ||
+    connected === "github-oauth" ||
     connected === "gitlab" ||
     connected === "ado" ||
     connected === "bitbucket" ||
     githubError ||
+    githubOauthError ||
     gitlabError ||
     adoError ||
     bitbucketError ||
     sessionStorage.getItem(pendingKey) === "1" ||
+    sessionStorage.getItem(githubOauthPendingKeyValue) === "1" ||
     sessionStorage.getItem(gitlabPendingKey) === "1" ||
     sessionStorage.getItem(adoPendingKey) === "1" ||
     sessionStorage.getItem(bitbucketPendingKey) === "1"
@@ -118,10 +124,12 @@ function TeamDetailPage() {
     const params = new URLSearchParams(window.location.search)
     const connected = params.get("connected")
     const githubError = params.get("github_error")
+    const githubOauthError = params.get("github_oauth_error")
     const gitlabError = params.get("gitlab_error")
     const adoError = params.get("ado_error")
     const bitbucketError = params.get("bitbucket_error")
     const pendingKey = githubAppInstallPendingKey(teamId)
+    const githubOauthPendingKeyValue = githubOAuthPendingKey(teamId)
     const gitlabPendingKey = gitlabOAuthPendingKey(teamId)
     const adoPendingKey = adoOAuthPendingKey(teamId)
     const bitbucketPendingKey = bitbucketOAuthPendingKey(teamId)
@@ -149,6 +157,9 @@ function TeamDetailPage() {
 
     if (connected === "github") {
       void syncGithubInstall(true)
+    } else if (connected === "github-oauth") {
+      sessionStorage.removeItem(githubOauthPendingKeyValue)
+      toast.success("GitHub OAuth connected")
     } else if (connected === "gitlab") {
       sessionStorage.removeItem(gitlabPendingKey)
       toast.success("GitLab connected")
@@ -161,6 +172,9 @@ function TeamDetailPage() {
     } else if (githubError) {
       toast.error(githubError)
       sessionStorage.removeItem(pendingKey)
+    } else if (githubOauthError) {
+      toast.error(decodeURIComponent(githubOauthError))
+      sessionStorage.removeItem(githubOauthPendingKeyValue)
     } else if (gitlabError) {
       toast.error(decodeURIComponent(gitlabError))
       sessionStorage.removeItem(gitlabPendingKey)
@@ -176,10 +190,12 @@ function TeamDetailPage() {
 
     if (
       connected === "github" ||
+      connected === "github-oauth" ||
       connected === "gitlab" ||
       connected === "ado" ||
       connected === "bitbucket" ||
       githubError ||
+      githubOauthError ||
       gitlabError ||
       adoError ||
       bitbucketError

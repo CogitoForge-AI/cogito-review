@@ -9,6 +9,7 @@ from app.api.v1 import (
     git_connections,
     git_providers,
     github_app,
+    github_oauth,
     gitlab_oauth,
     health,
     identity_provider,
@@ -59,6 +60,11 @@ v1_router.include_router(
     github_app.router,
     prefix="/github/app",
     tags=["github-app"],
+)
+v1_router.include_router(
+    github_oauth.router,
+    prefix="/github/oauth",
+    tags=["github-oauth"],
 )
 v1_router.include_router(
     gitlab_oauth.router,

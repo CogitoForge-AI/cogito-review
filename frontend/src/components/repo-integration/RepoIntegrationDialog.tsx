@@ -203,11 +203,16 @@ function RepoIntegrationForm({
       )
     : undefined
 
+  const selectedConnectionAuthType =
+    currentConnection?.auth_type ?? connectionAuthFilter
+
   const usesGithubAppWebhook =
     isGitHub &&
     (usesConnectionCreate ||
       (isEdit && repo?.credential_method === "connection")) &&
-    (currentConnection?.auth_type === "app" || connectionAuthFilter === "app")
+    selectedConnectionAuthType === "app"
+  const usesGithubOAuthAutoWebhook =
+    isGitHub && usesConnectionCreate && selectedConnectionAuthType === "oauth"
   const usesGitlabOAuthAutoWebhook =
     isGitLab &&
     usesConnectionCreate &&
@@ -246,7 +251,7 @@ function RepoIntegrationForm({
           toast.error("Enter a Bitbucket Data Center URL")
           return
         }
-        if (isGitHub && !webhookSecret.trim()) {
+        if (isGitHub && usesPatCreate && !webhookSecret.trim()) {
           toast.error("Enter a webhook secret")
           return
         }
@@ -352,7 +357,7 @@ function RepoIntegrationForm({
         } else if (isBitbucketDc) {
           payload.bitbucket_dc_webhook_username = bitbucketDcWebhookUsername
           payload.bitbucket_dc_webhook_password = bitbucketDcWebhookPassword
-        } else if (!usesGithubAppWebhook) {
+        } else if (!usesGithubAppWebhook && !usesGithubOAuthAutoWebhook) {
           payload.github_webhook_secret = webhookSecret
         }
 
@@ -757,6 +762,11 @@ function RepoIntegrationForm({
               <p className="text-sm text-muted-foreground">
                 Pull request webhooks are delivered through the Cogito Review GitHub
                 App. No repository webhook secret is required.
+              </p>
+            ) : usesGithubOAuthAutoWebhook ? (
+              <p className="text-sm text-muted-foreground">
+                Pull request webhooks will be configured automatically on the GitHub
+                repository when you create this integration.
               </p>
             ) : (
               <Field
