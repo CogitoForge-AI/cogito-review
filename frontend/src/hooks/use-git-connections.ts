@@ -7,6 +7,9 @@ import type {
   GitProviderCapabilitiesListResponse,
   GitHubAppInstallUrl,
   GitHubAppStatus,
+  GitHubOAuthAuthorizeRequest,
+  GitHubOAuthAuthorizeUrl,
+  GitHubOAuthRedirectUri,
   GitLabOAuthAuthorizeRequest,
   GitLabOAuthAuthorizeUrl,
   GitLabOAuthRedirectUri,
@@ -96,6 +99,26 @@ export function useGithubAppInstallUrl(teamId: string) {
   })
 }
 
+export function useGithubOAuthRedirectUri() {
+  return useQuery({
+    queryKey: ["github-oauth", "redirect-uri"],
+    queryFn: () => api<GitHubOAuthRedirectUri>("/github/oauth/redirect-uri"),
+  })
+}
+
+export function useGithubOAuthAuthorizeUrl(teamId: string) {
+  return useMutation({
+    mutationFn: (payload: GitHubOAuthAuthorizeRequest) =>
+      api<GitHubOAuthAuthorizeUrl>(
+        `/teams/${teamId}/git-connections/github/oauth/authorize-url`,
+        {
+          method: "POST",
+          body: JSON.stringify(payload),
+        },
+      ),
+  })
+}
+
 export function useGithubAppFinishInstall(teamId: string) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -113,6 +136,9 @@ export function useGithubAppFinishInstall(teamId: string) {
 
 export const githubAppInstallPendingKey = (teamId: string) =>
   `github-app-install-pending:${teamId}`
+
+export const githubOAuthPendingKey = (teamId: string) =>
+  `github-oauth-pending:${teamId}`
 
 export const gitlabOAuthPendingKey = (teamId: string) =>
   `gitlab-oauth-pending:${teamId}`

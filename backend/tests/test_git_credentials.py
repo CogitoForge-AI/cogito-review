@@ -19,6 +19,18 @@ from tests.helpers.git_connections import (
 
 
 @pytest.mark.asyncio
+async def test_map_connection_to_access_token_github_oauth() -> None:
+    connection = make_connection_row(auth_type="oauth", git_provider="github")
+    with patch(
+        "app.services.github_oauth_tokens.get_github_oauth_access_token",
+        new=AsyncMock(return_value="gho_test"),
+    ):
+        access = await map_connection_to_access_token(connection)
+    credentials = access_token_to_credentials(access)
+    assert credentials.github_token == "gho_test"
+
+
+@pytest.mark.asyncio
 async def test_map_connection_to_access_token_github_app() -> None:
     connection = make_connection_row()
     with patch(

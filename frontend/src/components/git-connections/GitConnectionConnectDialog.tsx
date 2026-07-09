@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input"
 import {
   adoOAuthPendingKey,
   githubAppInstallPendingKey,
+  githubOAuthPendingKey,
   gitlabOAuthPendingKey,
   bitbucketOAuthPendingKey,
   useAdoOAuthAuthorizeUrl,
@@ -32,6 +33,8 @@ import {
   useBitbucketOAuthRedirectUri,
   useGithubAppInstallUrl,
   useGithubAppStatus,
+  useGithubOAuthAuthorizeUrl,
+  useGithubOAuthRedirectUri,
   useGitlabOAuthAuthorizeUrl,
   useGitlabOAuthRedirectUri,
   useGitProviderCapabilities,
@@ -369,6 +372,91 @@ function BitbucketOAuthConnectForm({
   )
 }
 
+function GitHubOAuthConnectForm({
+  teamId,
+  onBack,
+}: {
+  teamId: string
+  onBack: () => void
+}) {
+  const githubOAuthAuthorize = useGithubOAuthAuthorizeUrl(teamId)
+  const githubOAuthRedirectUri = useGithubOAuthRedirectUri()
+  const [clientId, setClientId] = useState("")
+  const [clientSecret, setClientSecret] = useState("")
+
+  const redirectUri =
+    githubOAuthRedirectUri.data?.redirect_uri ??
+    "http://localhost:8000/api/v1/github/oauth/callback"
+
+  async function handleOAuthConnect() {
+    if (!clientId.trim() || !clientSecret.trim()) {
+      toast.error("Enter Client ID and Client Secret")
+      return
+    }
+    try {
+      const result = await githubOAuthAuthorize.mutateAsync({
+        client_id: clientId.trim(),
+        client_secret: clientSecret.trim(),
+      })
+      sessionStorage.setItem(githubOAuthPendingKey(teamId), "1")
+      window.location.assign(result.url)
+    } catch (error) {
+      toast.error(apiErrorMessage(error, "Failed to start GitHub OAuth"))
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Connect GitHub OAuth</DialogTitle>
+        <DialogDescription>
+          Register a GitHub OAuth App and authorize Cogito Review for this team.
+          Repository access is granted through OAuth scopes; no personal access token
+          is stored on the connection.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-3 py-2">
+        <Field label="Client ID">
+          <Input
+            required
+            value={clientId}
+            onChange={(event) => setClientId(event.target.value)}
+          />
+        </Field>
+        <Field label="Client Secret">
+          <Input
+            type="password"
+            required
+            value={clientSecret}
+            onChange={(event) => setClientSecret(event.target.value)}
+          />
+        </Field>
+        <p className="text-muted-foreground text-xs">
+          Create an OAuth App under GitHub → Settings → Developer settings → OAuth
+          Apps. Set the callback URL to{" "}
+          <code className="text-[11px] break-all">{redirectUri}</code>, enable{" "}
+          <strong>refresh tokens</strong>, and request scopes{" "}
+          <code className="text-[11px]">repo</code>,{" "}
+          <code className="text-[11px]">read:user</code>, and{" "}
+          <code className="text-[11px]">admin:repo_hook</code>.
+        </p>
+        <DialogFooter className="px-0 pt-2">
+          <Button type="button" variant="outline" onClick={onBack}>
+            Back
+          </Button>
+          <Button
+            type="button"
+            onClick={handleOAuthConnect}
+            disabled={githubOAuthAuthorize.isPending}
+          >
+            Connect with GitHub OAuth
+          </Button>
+        </DialogFooter>
+      </div>
+    </>
+  )
+}
+
 function GitConnectionConnectDialogContent({
   teamId,
 }: {
@@ -379,6 +467,7 @@ function GitConnectionConnectDialogContent({
   const githubAppInstall = useGithubAppInstallUrl(teamId)
   const [step, setStep] = useState<"pick" | "configure">("pick")
   const [preset, setPreset] = useState<GitProviderDefinition | null>(null)
+  const [githubMethod, setGithubMethod] = useState<"app" | "oauth" | null>(null)
 
   const connectableProviderIds = useMemo(
     () =>
@@ -425,6 +514,63 @@ function GitConnectionConnectDialogContent({
   }
 
   if (preset.gitProvider === "github") {
+    if (githubMethod === null) {
+      const configured = githubAppStatus.data?.configured ?? false
+      return (
+        <>
+          <DialogHeader>
+            <DialogTitle>Connect {preset.label}</DialogTitle>
+            <DialogDescription>
+              Choose how this team connects to GitHub. GitHub App is recommended for
+              organizations with a platform-managed app; OAuth App uses credentials
+              your team registers on GitHub.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 py-4">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto flex-col items-start gap-1 px-4 py-3 text-left"
+              disabled={!configured}
+              onClick={() => setGithubMethod("app")}
+            >
+              <span className="font-medium">GitHub App</span>
+              <span className="text-muted-foreground text-xs font-normal">
+                {configured
+                  ? "Install the platform GitHub App and select repositories."
+                  : "Not configured. Ask your platform administrator to set up the GitHub App."}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto flex-col items-start gap-1 px-4 py-3 text-left"
+              onClick={() => setGithubMethod("oauth")}
+            >
+              <span className="font-medium">GitHub OAuth App</span>
+              <span className="text-muted-foreground text-xs font-normal">
+                Register your team&apos;s OAuth App with Client ID and Secret.
+              </span>
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setStep("pick")}>
+              Back
+            </Button>
+          </DialogFooter>
+        </>
+      )
+    }
+
+    if (githubMethod === "oauth") {
+      return (
+        <GitHubOAuthConnectForm
+          teamId={teamId}
+          onBack={() => setGithubMethod(null)}
+        />
+      )
+    }
+
     const configured = githubAppStatus.data?.configured ?? false
     return (
       <>
@@ -457,7 +603,7 @@ function GitConnectionConnectDialogContent({
           <Button
             type="button"
             variant="outline"
-            onClick={() => setStep("pick")}
+            onClick={() => setGithubMethod(null)}
             disabled={githubAppInstall.isPending}
           >
             Back

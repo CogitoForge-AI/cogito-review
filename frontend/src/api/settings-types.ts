@@ -94,6 +94,19 @@ export interface GitHubAppInstallUrl {
   url: string
 }
 
+export interface GitHubOAuthAuthorizeRequest {
+  client_id: string
+  client_secret: string
+}
+
+export interface GitHubOAuthAuthorizeUrl {
+  url: string
+}
+
+export interface GitHubOAuthRedirectUri {
+  redirect_uri: string
+}
+
 export interface GitLabOAuthAuthorizeRequest {
   instance_url?: string
   client_id: string

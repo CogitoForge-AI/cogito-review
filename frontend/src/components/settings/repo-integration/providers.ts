@@ -1,4 +1,5 @@
 import type {
+  GitConnectionAuthType,
   GitCredentialMethod,
   GitProviderCapabilities,
   RepoIntegrationCreate,
@@ -284,10 +285,13 @@ export function defaultCredentialMethod(
   return caps.repo_methods.includes("connection") ? "connection" : "pat"
 }
 
-export function connectionMethodLabel(gitProvider: string): string {
+export function connectionMethodLabel(
+  gitProvider: string,
+  authType?: GitConnectionAuthType,
+): string {
   switch (gitProvider) {
     case "github":
-      return "GitHub App"
+      return authType === "oauth" ? "GitHub OAuth" : "GitHub App"
     case "gitlab":
       return "GitLab OAuth"
     case "azure-devops":
@@ -317,8 +321,8 @@ export function connectionAuthTypeFilter(
   if (connectionMethods.length === 1) {
     return connectionMethods[0]
   }
-  if (gitProvider === "github" && connectionMethods.includes("app")) {
-    return "app"
+  if (gitProvider === "github" && connectionMethods.includes("oauth")) {
+    return undefined
   }
   if (connectionMethods.includes("oauth")) {
     return "oauth"

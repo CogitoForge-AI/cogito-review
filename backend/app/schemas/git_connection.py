@@ -61,6 +61,19 @@ class GitHubAppStatusResponse(BaseModel):
     slug: str = ""
 
 
+class GitHubOAuthAuthorizeRequest(BaseModel):
+    client_id: str = Field(min_length=1, max_length=256)
+    client_secret: str = Field(min_length=1, max_length=512)
+
+
+class GitHubOAuthAuthorizeUrlResponse(BaseModel):
+    url: str
+
+
+class GitHubOAuthRedirectUriResponse(BaseModel):
+    redirect_uri: str
+
+
 class GitLabOAuthAuthorizeRequest(BaseModel):
     instance_url: str = Field(default="", max_length=512)
     client_id: str = Field(min_length=1, max_length=256)

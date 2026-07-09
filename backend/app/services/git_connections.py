@@ -22,6 +22,7 @@ from app.schemas.git_connection import (
     GitConnectionRevokeResponse,
     GitHubAppInstallUrlResponse,
     GitHubAppStatusResponse,
+    GitHubOAuthAuthorizeUrlResponse,
     GitLabOAuthAuthorizeUrlResponse,
     RemoteRepositoryItem,
     RemoteRepositoryListResponse,
@@ -347,6 +348,36 @@ async def complete_bitbucket_oauth_connection(
     state: str,
 ) -> GitConnectionResponse:
     return await get_oauth_flow("bitbucket").complete_callback(
+        conn,
+        code=code,
+        state=state,
+    )
+
+
+async def build_github_oauth_authorize_url(
+    conn,
+    team_id: UUID,
+    *,
+    user_id: UUID,
+    client_id: str,
+    client_secret: str,
+) -> GitHubOAuthAuthorizeUrlResponse:
+    return await get_oauth_flow("github").build_authorize_url(
+        conn,
+        team_id,
+        user_id=user_id,
+        client_id=client_id,
+        client_secret=client_secret,
+    )
+
+
+async def complete_github_oauth_connection(
+    conn,
+    *,
+    code: str,
+    state: str,
+) -> GitConnectionResponse:
+    return await get_oauth_flow("github").complete_callback(
         conn,
         code=code,
         state=state,

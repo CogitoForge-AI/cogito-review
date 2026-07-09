@@ -34,10 +34,10 @@ class GitProviderCapabilities:
 _CAPABILITIES: dict[str, GitProviderCapabilities] = {
     "github": GitProviderCapabilities(
         git_provider="github",
-        connection_methods=frozenset({AuthType.APP}),
+        connection_methods=frozenset({AuthType.APP, AuthType.OAUTH}),
         repo_methods=frozenset({CredentialMethod.CONNECTION, CredentialMethod.PAT}),
         instance_url_kind=InstanceUrlKind.NONE,
-        connection_method_stubs=frozenset({AuthType.OAUTH}),
+        connection_method_stubs=frozenset(),
     ),
     "gitlab": GitProviderCapabilities(
         git_provider="gitlab",

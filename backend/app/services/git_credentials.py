@@ -82,6 +82,16 @@ async def map_connection_to_access_token(
             auth_scheme="installation",
             instance_ref="",
         )
+    if provider == "github" and connection.auth_type == "oauth":
+        from app.services.github_oauth_tokens import get_github_oauth_access_token
+
+        token = await get_github_oauth_access_token(conn, connection)
+        return GitAccessToken(
+            git_provider=provider,
+            token=token,
+            auth_scheme="bearer",
+            instance_ref="",
+        )
     if provider == "gitlab" and connection.auth_type == "oauth":
         from app.services.gitlab_oauth_tokens import get_gitlab_oauth_access_token
 

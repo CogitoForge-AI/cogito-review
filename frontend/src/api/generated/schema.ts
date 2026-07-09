@@ -657,6 +657,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/teams/{team_id}/git-connections/github/oauth/authorize-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Github Oauth Authorize Url */
+        post: operations["post_github_oauth_authorize_url_api_v1_teams__team_id__git_connections_github_oauth_authorize_url_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/teams/{team_id}/git-connections/{connection_id}": {
         parameters: {
             query?: never;
@@ -785,6 +802,40 @@ export interface paths {
         };
         /** Github App Callback */
         get: operations["github_app_callback_api_v1_github_app_callback_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/github/oauth/redirect-uri": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Github Oauth Redirect Uri */
+        get: operations["get_github_oauth_redirect_uri_api_v1_github_oauth_redirect_uri_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/github/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Github Oauth Callback */
+        get: operations["github_oauth_callback_api_v1_github_oauth_callback_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1717,6 +1768,23 @@ export interface components {
              * @default
              */
             slug: string;
+        };
+        /** GitHubOAuthAuthorizeRequest */
+        GitHubOAuthAuthorizeRequest: {
+            /** Client Id */
+            client_id: string;
+            /** Client Secret */
+            client_secret: string;
+        };
+        /** GitHubOAuthAuthorizeUrlResponse */
+        GitHubOAuthAuthorizeUrlResponse: {
+            /** Url */
+            url: string;
+        };
+        /** GitHubOAuthRedirectUriResponse */
+        GitHubOAuthRedirectUriResponse: {
+            /** Redirect Uri */
+            redirect_uri: string;
         };
         /** GitLabOAuthAuthorizeRequest */
         GitLabOAuthAuthorizeRequest: {
@@ -4878,6 +4946,43 @@ export interface operations {
             };
         };
     };
+    post_github_oauth_authorize_url_api_v1_teams__team_id__git_connections_github_oauth_authorize_url_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: {
+                cogito_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubOAuthAuthorizeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubOAuthAuthorizeUrlResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_git_connection_by_id_api_v1_teams__team_id__git_connections__connection_id__get: {
         parameters: {
             query?: never;
@@ -5096,6 +5201,58 @@ export interface operations {
                 installation_id: number;
                 state: string;
                 setup_action?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_github_oauth_redirect_uri_api_v1_github_oauth_redirect_uri_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubOAuthRedirectUriResponse"];
+                };
+            };
+        };
+    };
+    github_oauth_callback_api_v1_github_oauth_callback_get: {
+        parameters: {
+            query?: {
+                code?: string | null;
+                state?: string | null;
             };
             header?: never;
             path?: never;

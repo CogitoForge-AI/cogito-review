@@ -9,12 +9,14 @@ from app.services.git_connection_flows.base import (
 from app.services.git_connection_flows.bitbucket_oauth_flow import BitbucketOAuthFlow
 from app.services.git_connection_flows.finalize import GitConnectionRevokeOutcome
 from app.services.git_connection_flows.github_app_flow import GithubAppFlow
+from app.services.git_connection_flows.github_oauth_flow import GithubOAuthFlow
 from app.services.git_connection_flows.gitlab_oauth_flow import GitLabOAuthFlow
 
 OAUTH_FLOWS: dict[str, OAuthConnectionFlow] = {
     "gitlab": GitLabOAuthFlow(),
     "azure-devops": AdoOAuthFlow(),
     "bitbucket": BitbucketOAuthFlow(),
+    "github": GithubOAuthFlow(),
 }
 
 GIT_APP_FLOWS: dict[str, GitAppConnectionFlow] = {

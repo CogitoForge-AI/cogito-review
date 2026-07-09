@@ -17,6 +17,11 @@ from app.services.bitbucket_webhook_provisioning import (
     bitbucket_oauth_webhook_auto_provision_enabled,
     provision_bitbucket_repo_webhook,
 )
+from app.services.github_webhook_provisioning import (
+    GitHubWebhookProvisionError,
+    github_oauth_webhook_auto_provision_enabled,
+    provision_github_repo_webhook,
+)
 from app.services.gitlab_webhook_provisioning import (
     GitLabWebhookProvisionError,
     gitlab_oauth_webhook_auto_provision_enabled,
@@ -207,6 +212,21 @@ def plan_webhook_on_create(
             bitbucket_webhook_secret=bitbucket_webhook_secret.strip()
         )
 
+    if git_provider == "github" and connection.auth_type == "oauth":
+        auto = github_oauth_webhook_auto_provision_enabled(connection)
+        if auto:
+            if not repo_full_name.strip():
+                msg = (
+                    "Repository path is required to configure a GitHub "
+                    "repository webhook."
+                )
+                raise ValueError(msg)
+            return WebhookCreatePlan(auto_provision=True)
+        if not github_webhook_secret.strip():
+            msg = "Webhook secret is required for GitHub repository integrations."
+            raise ValueError(msg)
+        return WebhookCreatePlan(github_webhook_secret=github_webhook_secret.strip())
+
     if git_provider == "github" and connection.auth_type == "app":
         return WebhookCreatePlan()
 
@@ -261,12 +281,22 @@ async def apply_webhook_auto_provision(
         )
         return {"bitbucket_webhook_secret": webhook_secret}
 
+    if provider == "github":
+        webhook_secret = await provision_github_repo_webhook(
+            conn,
+            connection=connection,
+            repo_full_name=integration.repo_full_name,
+            integration_id=integration.id,
+        )
+        return {"github_webhook_secret": webhook_secret}
+
     return {}
 
 
 __all__ = [
     "AdoWebhookProvisionError",
     "BitbucketWebhookProvisionError",
+    "GitHubWebhookProvisionError",
     "GitLabWebhookProvisionError",
     "WebhookCreatePlan",
     "apply_webhook_auto_provision",
